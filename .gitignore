@@ -1,0 +1,32 @@
+# Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+TestResults/
+*.nupkg
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+*.rsuser
+
+# Local configuration and databases
+appsettings.Local.json
+*.db
+*.db-shm
+*.db-wal
+
+# Runtime logs (folder is tracked, contents are not)
+logs/*
+!logs/.gitkeep
+!logs/README.md
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Personal coordinator workflow state (local to Berin; teammates and CI do not need this)
+.astack/
