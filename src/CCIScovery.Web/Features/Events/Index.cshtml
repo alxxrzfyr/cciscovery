@@ -1,0 +1,113 @@
+@model CCIScovery.Web.Features.Events.EventListViewModel
+@{
+    ViewData["Title"] = "Discover events";
+    var c = Model.Criteria;
+}
+
+<div class="mb-4">
+    <h1 class="h2 mb-1">Discover technology events</h1>
+    <p class="text-muted mb-0">Workshops, seminars and talks from CCIS organizations, in one place.</p>
+</div>
+
+<form method="get" asp-controller="Events" asp-action="Index" class="card card-body mb-4" role="search">
+    <div class="row g-3 align-items-end">
+        <div class="col-12 col-lg-4">
+            <label class="form-label" for="Search">Search</label>
+            <input class="form-control" id="Search" name="Search" value="@c.Search" placeholder="Title, venue or organization" />
+        </div>
+        <div class="col-6 col-lg-2">
+            <label class="form-label" for="OrganizationId">Organization</label>
+            <select class="form-select" id="OrganizationId" name="OrganizationId">
+                <option value="">All</option>
+                @foreach (var org in Model.Organizations)
+                {
+                    <option value="@org.OrganizationId" selected="@(c.OrganizationId == org.OrganizationId)">@org.ShortCode</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-lg-2">
+            <label class="form-label" for="Category">Category</label>
+            <select class="form-select" id="Category" name="Category">
+                <option value="">All</option>
+                @foreach (var value in Enum.GetValues<EventCategory>())
+                {
+                    <option value="@value" selected="@(c.Category == value)">@value.Label()</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-lg-2">
+            <label class="form-label" for="EventType">Type</label>
+            <select class="form-select" id="EventType" name="EventType">
+                <option value="">All</option>
+                @foreach (var value in Enum.GetValues<EventType>())
+                {
+                    <option value="@value" selected="@(c.EventType == value)">@value.Label()</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-lg-2">
+            <label class="form-label" for="DateFrom">From</label>
+            <input class="form-control" type="date" id="DateFrom" name="DateFrom" value="@c.DateFrom?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-6 col-lg-2">
+            <label class="form-label" for="DateTo">To</label>
+            <input class="form-control" type="date" id="DateTo" name="DateTo" value="@c.DateTo?.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="col-12 col-lg-auto d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Apply filters</button>
+            <a class="btn btn-outline-secondary" asp-controller="Events" asp-action="Index">Clear</a>
+        </div>
+    </div>
+</form>
+
+<p class="text-muted" aria-live="polite">@Model.TotalCount upcoming @(Model.TotalCount == 1 ? "event" : "events")</p>
+
+@if (Model.Events.Count == 0)
+{
+    <div class="alert alert-light border">No events match these filters. Try clearing a filter or searching a broader term.</div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var e in Model.Events)
+        {
+            var seatClass = e.RemainingSeats == 0 ? "seat-badge-full" : e.RemainingSeats <= 5 ? "seat-badge-low" : "seat-badge-open";
+            <div class="col-12 col-md-6 col-xl-4">
+                <article class="card event-card h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-2 d-flex flex-wrap gap-1">
+                            <span class="badge badge-org">@e.OrganizationShortCode</span>
+                            <span class="badge text-bg-light border">@e.Category.Label()</span>
+                            <span class="badge text-bg-light border">@e.EventType.Label()</span>
+                        </div>
+                        <h2 class="h5 card-title"><a asp-controller="Events" asp-action="Details" asp-route-id="@e.EventId">@e.Title</a></h2>
+                        <p class="mb-1 small"><strong>When:</strong> @PhilippineTime.ToLocal(e.StartDateUtc).ToString("ddd, MMM d, yyyy h:mm tt")</p>
+                        <p class="mb-3 small"><strong>Where:</strong> @e.Venue</p>
+                        <div class="mt-auto">
+                            <span class="badge @seatClass">@(e.RemainingSeats == 0 ? "Full" : $"{e.RemainingSeats} of {e.Capacity} seats left")</span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mt-4" aria-label="Event pages">
+            <ul class="pagination">
+                @for (var p = 1; p <= Model.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Page ? "active" : "")">
+                        <a class="page-link"
+                           asp-controller="Events" asp-action="Index"
+                           asp-route-Search="@c.Search" asp-route-OrganizationId="@c.OrganizationId"
+                           asp-route-Category="@c.Category" asp-route-EventType="@c.EventType"
+                           asp-route-DateFrom="@c.DateFrom?.ToString("yyyy-MM-dd")" asp-route-DateTo="@c.DateTo?.ToString("yyyy-MM-dd")"
+                           asp-route-Page="@p">@p</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}
