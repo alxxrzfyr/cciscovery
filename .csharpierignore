@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+**/Migrations/
+**/wwwroot/
+**/*.Designer.cs
+**/*.g.cs
+**/*.g.i.cs
+.astack/
