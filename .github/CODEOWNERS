@@ -1,0 +1,16 @@
+# Review ownership. Owners are requested automatically on pull requests that touch these paths.
+# Roles come from the team split in docs/team-workflow.md.
+#
+# Only handles that exist on GitHub are valid here. Berin owns the repository. To add the rest of the team, create a line
+# per path below with each member's real GitHub username (for example "/docs/ @their-username"), then enable
+# "Require review from Code Owners" in the branch protection ruleset for prod.
+#
+#   Charles   /src/CCIScovery.Web/Domain/  /src/CCIScovery.Web/Infrastructure/Data/Migrations/  *Controller.cs  *Query.cs
+#   Levy      /src/CCIScovery.Web/wwwroot/  *.cshtml
+#   Xander    /docs/  /README.md  /CONTRIBUTING.md
+#   Charlotte /tests/  /docs/qa-test-plan.md
+
+*                                   @alxxrzfyr
+/src/CCIScovery.Web/Infrastructure/ @alxxrzfyr
+/.github/                           @alxxrzfyr
+/scripts/                           @alxxrzfyr

@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+    branches: [prod, dev]
+  pull_request:
+    branches: [prod, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore local .NET tools
+        run: dotnet tool restore
+
+      - name: Verify C# formatting with CSharpier
+        run: dotnet csharpier check .
+
+      - name: Restore NuGet packages
+        run: dotnet restore CCIScovery.sln
+
+      - name: Build with warnings as errors
+        run: dotnet build CCIScovery.sln --no-restore --configuration Release /warnaserror
+
+      - name: Run unit and integration tests
+        run: dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
+
+      - name: Check documentation and repository hygiene
+        run: node scripts/verify-docs.mjs
