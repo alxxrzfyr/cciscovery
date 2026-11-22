@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@(ViewData["Title"] ?? "CCIScovery") | CCIScovery</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="d-flex flex-column min-vh-100">
+<header>
+    <nav class="navbar navbar-expand-md navbar-dark cci-navbar">
+        <div class="container">
+            <a class="navbar-brand fw-bold" asp-controller="Events" asp-action="Index">CCIS<span class="cci-accent">cover</span>y</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                    aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link" asp-controller="Events" asp-action="Index">Browse events</a></li>
+                    @if (User.IsInRole(AppRoles.Organization) || User.IsInRole(AppRoles.Administrator))
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a></li>
+                    }
+                    @if (User.IsInRole(AppRoles.Administrator))
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Index">Admin</a></li>
+                    }
+                </ul>
+                <ul class="navbar-nav align-items-md-center">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <li class="nav-item"><span class="navbar-text me-md-3">@User.Identity.Name</span></li>
+                        <li class="nav-item">
+                            <form asp-controller="Auth" asp-action="Logout" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-outline-light btn-sm">Log out</button>
+                            </form>
+                        </li>
+                    }
+                    else
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-controller="Auth" asp-action="Login">Log in</a></li>
+                        <li class="nav-item"><a class="btn btn-warning btn-sm ms-md-2" asp-controller="Auth" asp-action="Register">Register</a></li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </nav>
+</header>
+
+<main class="container flex-grow-1 py-4" role="main">
+    @RenderBody()
+</main>
+
+<footer class="cci-footer py-3 mt-auto">
+    <div class="container small">CCIScovery &middot; PUP CCIS Main Campus technology events</div>
+</footer>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
