@@ -1,0 +1,39 @@
+# Contributing to CCIScovery
+
+Thanks for contributing to CCIScovery. This guide covers how the team branches, formats C# code, builds vertical slices, and opens pull requests.
+
+## Prerequisites
+
+- .NET 10 SDK (`10.0.100` or newer `10.0.x`)
+- Microsoft SQL Server LocalDB (`MSSQLLocalDB`) or SQL Server
+- Git (`2.40+`)
+- Node.js 22+ (for running `node scripts/verify-docs.mjs`)
+
+After cloning, run `dotnet tool restore` from the repository root to install the pinned local `dotnet-ef` and `csharpier` tools. Full setup steps live in [`docs/runbook.md`](docs/runbook.md).
+
+## Workflow
+
+1. Sync `dev` (default branch) and branch from it:
+   - Feature slice: `feat/<slice>-<short-description>` (for example `feat/registrations-create`)
+   - Bug fix: `fix/<issue-number>-<short-description>`
+   - Documentation: `docs/<topic>`
+2. Follow [`docs/vertical-slicing-guide.md`](docs/vertical-slicing-guide.md) so your controller, handler, view models, and Razor views stay together inside `src/CCIScovery.Web/Features/<Slice>/`.
+3. Write unit tests under `tests/CCIScovery.Tests/Unit/` and integration tests under `tests/CCIScovery.Tests/Integration/` covering happy, denied, and invalid paths.
+4. Format all C# files with CSharpier and run the full check bar before pushing:
+   ```powershell
+   dotnet csharpier format .
+   dotnet csharpier check .
+   dotnet build CCIScovery.sln --configuration Release /warnaserror
+   dotnet test CCIScovery.sln --no-build --configuration Release
+   node scripts/verify-docs.mjs
+   ```
+5. Open a pull request against `dev` (or promote `dev` into `prod` at milestones) using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md). Keep one concern per PR and record only checks you actually ran. See [`docs/git-and-pr-guide.md`](docs/git-and-pr-guide.md) for the full branch-per-feature commands and a filled PR example.
+
+## Schema changes
+
+If you modify an entity or EF Core configuration:
+
+1. Create a descriptive migration: `dotnet ef migrations add <MigrationName> --project src/CCIScovery.Web --output-dir Infrastructure/Data/Migrations`.
+2. Test it against local `MSSQLLocalDB` with `dotnet ef database update --project src/CCIScovery.Web`.
+3. Never edit or delete a migration that has already been merged to `dev` or `prod`.
+4. Note the migration name in your PR's `Changes` and `Additional Notes` sections.
