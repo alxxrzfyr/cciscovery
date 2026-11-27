@@ -1,17 +1,47 @@
 # Review ownership. Owners are requested automatically on pull requests that touch these paths.
-# Roles come from the team split in docs/team-workflow.md.
+# Roles come from the team split in AGENTS.md, docs/roadmap.md, and docs/team-workflow.md.
 #
-# Only handles that exist on GitHub are valid here. Berin owns the repository. To add the rest of the team, create a line
-# per path below with each member's real GitHub username (for example "/docs/ @their-username"), then enable
-# "Require review from Code Owners" in the branch protection ruleset for prod.
-#
-#   Alex Berin (@alxxrzfyr)  /src/CCIScovery.Web/Views/  /src/CCIScovery.Web/wwwroot/  /src/CCIScovery.Web/Data/AppDbContext.cs  /.github/  /scripts/
-#   Levy Delos Reyes         Track A backend (Registrations*, Bookmarks*, Attendance*)
-#   Charles Galano           Track B backend (Organizations*, Admin*, /src/CCIScovery.Web/Models/, /src/CCIScovery.Web/Data/Migrations/)
-#   Xander Rodriguez         /docs/  /README.md  /CONTRIBUTING.md
-#   Charlotte Almieda        /tests/  /docs/qa-test-plan.md
+#   Alex Berin (@alxxrzfyr)         Coordinator, Frontend Lead, CI/CD, AppDbContext coordination
+#   Levy Delos Reyes (@solevyiel)   Track A backend (Registrations, Bookmarks/Schedule, Attendance)
+#   Charles Galano (@pharitaFan)    Track B backend (Organizations, Admin, Schema/Migrations, Azure)
+#   Xander Rodriguez (@xander-img)  Documentation & COMP 019 report (active once repo invite is accepted)
+#   Charlotte Almieda (@uyu3)       QA test plan & verification
 
-*                          @alxxrzfyr
-/src/CCIScovery.Web/Data/  @alxxrzfyr
-/.github/                  @alxxrzfyr
-/scripts/                  @alxxrzfyr
+# Default fallback owner (Project Coordinator)
+*                                                               @alxxrzfyr
+
+# Frontend UI & shared shell (Alex Berin)
+/src/CCIScovery.Web/Views/                                      @alxxrzfyr
+/src/CCIScovery.Web/wwwroot/                                    @alxxrzfyr
+
+# Domain models & Track B backend (Charles Galano + Coordinator)
+/src/CCIScovery.Web/Models/                                     @pharitaFan @alxxrzfyr
+/src/CCIScovery.Web/Controllers/OrganizationsController.cs      @pharitaFan @alxxrzfyr
+/src/CCIScovery.Web/Controllers/AdminController.cs              @pharitaFan @alxxrzfyr
+/src/CCIScovery.Web/Data/                                       @alxxrzfyr
+/src/CCIScovery.Web/Data/Migrations/                            @pharitaFan @alxxrzfyr
+/src/CCIScovery.Web/Data/AppDbContext.cs                        @alxxrzfyr @pharitaFan
+
+# Track A backend: Student Journey & Attendance (Levy Delos Reyes + Coordinator)
+# Placed after /Models/ so Track A ViewModels override the broader /Models/ rule.
+/src/CCIScovery.Web/Controllers/RegistrationsController.cs      @solevyiel @alxxrzfyr
+/src/CCIScovery.Web/Controllers/BookmarksController.cs          @solevyiel @alxxrzfyr
+/src/CCIScovery.Web/Controllers/AttendanceController.cs         @solevyiel @alxxrzfyr
+/src/CCIScovery.Web/Models/ViewModels/RegistrationViewModels.cs @solevyiel @alxxrzfyr
+/src/CCIScovery.Web/Models/ViewModels/BookmarkViewModels.cs     @solevyiel @alxxrzfyr
+/src/CCIScovery.Web/Models/ViewModels/AttendanceViewModels.cs   @solevyiel @alxxrzfyr
+/src/CCIScovery.Web/Helpers/ScheduleConflictDetector.cs         @solevyiel @alxxrzfyr
+
+# Documentation & COMP 019 alignment (Xander Rodriguez + Coordinator)
+/docs/                                                          @xander-img @alxxrzfyr
+/README.md                                                      @xander-img @alxxrzfyr
+/CONTRIBUTING.md                                                @xander-img @alxxrzfyr
+
+# QA & tests (Charlotte Almieda + Coordinator)
+# Placed after /docs/ so qa-test-plan.md overrides the broader /docs/ rule.
+/tests/                                                         @uyu3 @alxxrzfyr
+/docs/qa-test-plan.md                                           @uyu3 @alxxrzfyr
+
+# Repo automation, CI/CD & scripts (Alex Berin)
+/.github/                                                       @alxxrzfyr
+/scripts/                                                       @alxxrzfyr

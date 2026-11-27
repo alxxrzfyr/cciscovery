@@ -5,6 +5,16 @@ This guide documents how **Alex Berin (Frontend Lead)** implements the finalized
 > [!NOTE]
 > **UI concepts are already designed and owned by Alex Berin (Frontend Lead).** Alex owns all visual design implementation, typography, color tokens, and layout polish in `wwwroot/css/site.css`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`, and Stage 2 Razor views (`feat/ui-<feature>`). Backend developers must not edit `wwwroot/css/`, `wwwroot/js/`, or `_Layout.cshtml` or add custom styles to placeholder views.
 
+## Local UI concept reference (context only)
+
+The Frontend Lead may keep local UI concept reference files inside the gitignored `prototype/` directory at the repository root for **visual direction and context only** — not as a 1:1 content clone. To keep context small, the prototype is indexed in `prototype/README.md` and split by task (`prototype/01-shell-and-brand.jsx` for `FE-A1`, `prototype/02-events-and-details.jsx` for `FE-A2`, `prototype/03-auth-and-onboarding.jsx` for `FE-A3`, `prototype/04-student-workspace.jsx` for `FE-A4`, `prototype/05-org-and-admin.jsx` for `FE-A5`, `prototype/06-attendance-qr.jsx` for `FE-A6`, and `prototype/07-extras-not-in-mvp.jsx` as an out-of-scope mock archive).
+
+Agents working on `FE-A1`–`FE-A6` may inspect the relevant `prototype/0X-*.jsx` slice if present locally for visual inspiration only, and must:
+
+1. Never commit `prototype/` or introduce React or Node.js build tooling into the application.
+2. Never wire unbacked mock features from the prototype (artificial loading skeletons, Announcements, Notifications bell, Help Desk inbox, Forgot Password modal, or demo quick-login pills) that are outside [`feature-contracts.md`](feature-contracts.md).
+3. Translate visual styling strictly into standard ASP.NET Core MVC Razor views, local Bootstrap 5 (`wwwroot/lib/`), `wwwroot/css/site.css`, and `wwwroot/js/site.js` while preserving every backend `@model`, `asp-action`, `asp-for`/`name`, `TempData` key, and integration test assertion.
+
 ## Backend-to-Frontend handoff contract
 
 CCIScovery separates backend functionality from UI polish using a 2-stage handoff:

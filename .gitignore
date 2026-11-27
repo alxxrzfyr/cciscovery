@@ -30,3 +30,6 @@ Thumbs.db
 
 # Personal coordinator workflow state (local to Berin; teammates and CI do not need this)
 .astack/
+
+# Local-only UI concept prototype (visual reference for Frontend Lead; never committed)
+prototype/
