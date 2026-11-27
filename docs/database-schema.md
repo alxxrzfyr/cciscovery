@@ -1,6 +1,6 @@
 # Database Schema
 
-> **Ownership note:** **Charles Galano** owns database schema evolution (`Models/` entities and `Data/Migrations/`, coordinated with **Alex Berin** on `AppDbContext`); **Levy Delos Reyes** does not modify the database schema or create migrations. The current **5-table MVP baseline** (`AspNetUsers`/Identity, `Organizations`, `Events`, `Registrations`, `Bookmarks`) supports all remaining feature slices without mandatory schema changes.
+> **Ownership note:** **Charles Galano** owns database schema evolution (`Models/` entities and `Data/Migrations/`, coordinated with **Alex Berin** on `AppDbContext`) as well as provisioning and inspecting **Azure SQL Database** (via Azure Portal Query Editor or SSMS, with optional assist from Levy); **Levy Delos Reyes** does not modify the database schema or create migrations. The current **5-table MVP baseline** (`AspNetUsers`/Identity, `Organizations`, `Events`, `Registrations`, `Bookmarks`) supports all remaining feature slices without mandatory schema changes.
 
 CCIScovery uses **Entity Framework Core 10 (Code-First)** targeting **Microsoft SQL Server** (**Azure SQL Database** in cloud production, **SQL Server LocalDB** for local development and offline fallback) via `AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>`. All entity configurations are defined cleanly in `OnModelCreating` inside `src/CCIScovery.Web/Data/AppDbContext.cs`.
 

@@ -4,7 +4,10 @@ CCIScovery is designed to run **all-in-one on Microsoft Azure** (**Azure App Ser
 
 - **No Vercel or Cloudflare required:** Azure App Service hosts the `.NET 10` ASP.NET Core MVC web app directly on `https://<app-name>.azurewebsites.net` with managed HTTPS.
 - **No SSMS required to run the app:** Your app connects directly to Azure SQL Database using an environment variable. SSMS (or Azure Portal Query Editor) is only an optional viewer for inspecting tables.
-- **Zero risk to live cloud data during development:** Levy and Charles continue developing strictly against local `MSSQLLocalDB`. Only Alex Berin (`@alxxrzfyr`) manages Azure resources, environment variables, and `prod` deployments.
+- **Role split for cloud setup:**
+  - **Charles Galano** (with optional assist from **Levy Delos Reyes**) owns **Part 1** & **Part 5**: creating the Azure SQL Server + `CCIScoveryDb`, configuring the firewall, connecting SSMS, optionally verifying EF Core migrations via gitignored `appsettings.Local.json`, and sharing the Azure SQL connection string **privately** (never in Git) with Alex.
+  - **Alex Berin (`@alxxrzfyr`)** owns **Parts 2–4**: Azure App Service hosting, pasting environment variables in Azure Portal, and triggering `prod` deployments.
+  - **Daily AI coding safety:** During `BE-L*` and `BE-C*` coding tasks, Levy and Charles switch back to `MSSQLLocalDB` so coding agents never touch live Azure SQL data.
 
 ---
 
@@ -42,6 +45,7 @@ In the [Azure Portal](https://portal.azure.com/) under your **Azure for Students
    - Click **+ Add your client IPv4 address** if you want to inspect the database from your laptop using SSMS or Visual Studio.
    - Click **Save**.
 4. Open **CCIScoveryDb → Settings → Connection strings → ADO.NET (SQL authentication)** and copy the connection string (replace `{your_password}` with your SQL admin password).
+5. *(Optional local verification by Charles before App Service is ready)* Copy [`src/CCIScovery.Web/appsettings.Example.json`](../src/CCIScovery.Web/appsettings.Example.json) to `src/CCIScovery.Web/appsettings.Local.json` (gitignored), paste the Azure SQL connection string there, and run `dotnet ef database update --project src/CCIScovery.Web` to push the baseline tables to Azure SQL. Delete or revert `appsettings.Local.json` back to LocalDB afterward, and send the connection string **privately** to Alex for Part 2.
 
 ---
 
