@@ -1,13 +1,19 @@
 ## Summary
 
 <!--
+PR Title format: [<TASK-ID>] <Short imperative title>
+Examples:
+- [FE-A1] Implement design system foundation and shared shell
+- [BE-L1] Add student registration create and cancel
+- [BE-C1] Add organization dashboard and draft event CRUD
+
 Two to four sentences:
 - What does this PR accomplish?
 - Why is it needed?
 - What is the resulting state?
 
 Describe the PR as a whole. Do not repeat the Changes section.
-Confirm the linked Issue and that Closes is accurate. Open as a draft if the PR is not ready.
+GitHub Issues are optional for roadmap tasks (used mainly for QA bug reports). Open as a draft if the PR is not ready.
 -->
 
 [Concise summary.]

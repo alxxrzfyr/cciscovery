@@ -14,10 +14,10 @@ After cloning, run `dotnet tool restore` from the repository root to install the
 ## Workflow
 
 1. Check [`docs/roadmap.md`](docs/roadmap.md) for your assigned **Task ID** and file allowlist, and keep **one Task ID per branch and PR** so parallel backend and frontend tracks never overlap.
-2. Sync `dev` (default branch) and branch from it:
-   - Feature slice: `feat/<slice>-<short-description>` (for example `feat/registrations-create`)
-   - Bug fix: `fix/<issue-number>-<short-description>`
-   - Documentation: `docs/<topic>`
+2. Sync `dev` (default branch) and branch from it using `<type>/<task-id>-<short-name>`:
+   - Feature slice: `feat/<task-id>-<short-name>` (for example `feat/be-l1-registrations-create-cancel`, `feat/fe-a1-design-shell`)
+   - Bug fix: `fix/<short-name>`
+   - Documentation: `docs/<task-id>-<short-name>` (for example `docs/doc-x1-comp019-alignment`)
 3. Follow [`docs/mvc-development-guide.md`](docs/mvc-development-guide.md) and [`docs/feature-contracts.md`](docs/feature-contracts.md) so controllers, view models, and Razor views follow standard ASP.NET Core MVC conventions under `src/CCIScovery.Web/`.
 4. Write unit tests under `tests/CCIScovery.Tests/Unit/` and integration tests under `tests/CCIScovery.Tests/Integration/` covering happy, denied, and invalid paths.
 5. Format all C# files with CSharpier and run the full check bar before pushing:
@@ -28,7 +28,7 @@ After cloning, run `dotnet tool restore` from the repository root to install the
    dotnet test CCIScovery.sln --no-build --configuration Release
    node scripts/verify-docs.mjs
    ```
-6. Open a pull request against `dev` (or promote `dev` into `prod` at milestones) using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md). Keep one Task ID per PR and record only checks you actually ran. See [`docs/git-and-pr-guide.md`](docs/git-and-pr-guide.md) for the full branch-per-feature commands and a filled PR example.
+6. Open a pull request against `dev` titled `[<TASK-ID>] <Short imperative title>` (for example `[BE-L1] Add student registration create and cancel`) using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md). Keep one Task ID per PR and record only checks you actually ran. See [`docs/git-and-pr-guide.md`](docs/git-and-pr-guide.md) for the full branch-per-task commands and a filled PR example.
 
 ## Schema changes
 

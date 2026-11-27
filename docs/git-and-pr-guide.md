@@ -8,10 +8,9 @@ CCIScovery uses a **one-branch-per-task** (**One Task ID = One Branch = One PR**
 | --- | --- | --- |
 | `prod` | Protected production and final-demo release branch | Pull requests only from `dev`; protected by GitHub branch ruleset (see below) |
 | `dev` | **Default branch** and shared integration branch for completed features | Pull requests from feature/fix/docs branches |
-| `feat/<feature>-<short-name>` | One Stage 1 backend Task ID or focused MVC feature | Created from latest `dev` |
-| `feat/ui-<feature>` | One Stage 2 frontend UI polish Task ID | Created from latest `dev` |
-| `fix/<issue>-<short-name>` | Targeted bug fix referencing a GitHub issue | Created from latest `dev` |
-| `docs/<topic>` | Documentation, README, or COMP 019 report updates | Created from latest `dev` |
+| `feat/<task-id>-<short-name>` | One Task ID from `docs/roadmap.md` (backend Stage 1 or frontend Stage 2) | Created from latest `dev` |
+| `fix/<short-name>` | Targeted bug fix (optionally referencing a QA bug issue) | Created from latest `dev` |
+| `docs/<task-id>-<short-name>` | Documentation or QA Task ID updates | Created from latest `dev` |
 
 ### `prod` branch protection ruleset (GitHub Settings → Rules → Rulesets)
 
@@ -23,12 +22,12 @@ Apply these rules on `prod` once the remote repository is created:
 
 ### Example feature branch names (2-stage parallel workflow)
 
-- `feat/registrations-create-cancel` (Levy Delos Reyes: Track A student registration and seat updates)
-- `feat/organizations-draft-events` (Charles Galano: Track B organization `Draft` → `PendingApproval` event workflow)
-- `feat/admin-event-approval` (Charles Galano: Track B administrator approval and return-for-revision workflow)
-- `feat/attendance-qr-checkin` (Levy Delos Reyes: Track A QR ticket and organizer check-in scanner)
-- `feat/ui-design-system` (Alex Berin: Stage 2 shared design system, `_Layout.cshtml`, `wwwroot/css/`, and `wwwroot/js/`)
-- `feat/ui-events-discovery` (Alex Berin: Stage 2 Event Discovery & Details UI polish)
+- `feat/be-l1-registrations-create-cancel` (Levy Delos Reyes: Track A student registration and seat updates)
+- `feat/be-c1-org-draft-create-edit` (Charles Galano: Track B organization `Draft` event creation and editing)
+- `feat/be-c3-admin-events-moderation` (Charles Galano: Track B administrator approval and return workflow)
+- `feat/be-l5-attendance-qr-checkin` (Levy Delos Reyes: Track A QR ticket and organizer check-in scanner)
+- `feat/fe-a1-design-shell` (Alex Berin: Stage 2 shared design system, `_Layout.cshtml`, `wwwroot/css/`, and `wwwroot/js/`)
+- `feat/fe-a2-events-discovery` (Alex Berin: Stage 2 Event Discovery & Details UI polish)
 
 ## Creating a branch per task (step by step)
 
@@ -39,13 +38,13 @@ From the repository root (`cciscovery/`):
 git checkout dev
 git pull origin dev
 
-# 2. Create one branch for your feature or task
-git checkout -b feat/registrations-create-cancel
+# 2. Create one branch for your assigned Task ID
+git checkout -b feat/be-l1-registrations-create-cancel
 
 # 3. Build your feature and commit logically as you go
 git status
-git add src/CCIScovery.Web/Controllers/RegistrationsController.cs src/CCIScovery.Web/Views/Registrations tests/CCIScovery.Tests/Integration/RegistrationsTests.cs
-git commit -m "feat(registrations): add student event registration and seat check"
+git add src/CCIScovery.Web/Controllers/RegistrationsController.cs src/CCIScovery.Web/Models/ViewModels/RegistrationViewModels.cs tests/CCIScovery.Tests/Integration/RegistrationsTests.cs
+git commit -m "feat(be-l1): add student event registration create and cancel"
 
 # 4. Sync with dev before opening the PR
 git fetch origin
@@ -58,8 +57,8 @@ dotnet build CCIScovery.sln --configuration Release /warnaserror
 dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
 node scripts/verify-docs.mjs
 
-# 6. Push your feature branch and open a PR into dev
-git push -u origin feat/registrations-create-cancel
+# 6. Push your feature branch and open a PR into dev titled: [BE-L1] Add student registration create and cancel
+git push -u origin feat/be-l1-registrations-create-cancel
 ```
 
 ## Pull request standard (`pr-style`)
@@ -68,8 +67,12 @@ A pull request is an engineering record (**why, what changed, what was proven, a
 
 ### Title rules
 
-- Short, sentence-case, imperative, specific, and no trailing period (for example: `Add student event registration with duplicate prevention`).
-- If the title needs **"and"** to cover two unrelated features, split the PR into two smaller PRs.
+- Format: `[<TASK-ID>] <Short imperative title>` — uppercase Task ID in square brackets, sentence-case, imperative, specific, and no trailing period.
+- Examples:
+  - `[FE-A1] Implement design system foundation and shared shell`
+  - `[BE-L1] Add student registration create and cancel`
+  - `[BE-C1] Add organization dashboard and draft event CRUD`
+- If the title needs **"and"** to cover two unrelated features, split the PR into two smaller PRs. GitHub Issues are optional for roadmap tasks (used mainly for QA bug reports).
 
 ### Required section order
 

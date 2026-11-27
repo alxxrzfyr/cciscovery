@@ -170,14 +170,15 @@ cciscovery/
 
 | Type | Pattern | Target base | Example |
 | --- | --- | --- | --- |
-| ![Feature](https://img.shields.io/badge/feat-2563EB?style=flat-square) | `feat/<slice>-<short-name>` | `dev` | `feat/organizations-event-submission`, `feat/admin-event-approval` |
-| ![Fix](https://img.shields.io/badge/fix-D97706?style=flat-square) | `fix/<issue>-<short-name>` | `dev` | `fix/18-seat-count-after-cancel` |
-| ![Docs](https://img.shields.io/badge/docs-6366F1?style=flat-square) | `docs/<topic>` | `dev` | `docs/comp019-solid-mapping` |
+| ![Feature](https://img.shields.io/badge/feat-2563EB?style=flat-square) | `feat/<task-id>-<short-name>` | `dev` | `feat/be-l1-registrations-create-cancel`, `feat/fe-a1-design-shell` |
+| ![Fix](https://img.shields.io/badge/fix-D97706?style=flat-square) | `fix/<short-name>` | `dev` | `fix/seat-count-after-cancel` |
+| ![Docs](https://img.shields.io/badge/docs-6366F1?style=flat-square) | `docs/<task-id>-<short-name>` | `dev` | `docs/doc-x1-comp019-alignment` |
 | ![Release](https://img.shields.io/badge/prod-DC2626?style=flat-square) | `dev` → `prod` | `prod` | Milestone release PR after full QA and CI pass |
 
 ### Pre-PR verification checklist
 
-- [ ] Branch created from up-to-date `dev` and focused on one vertical slice or fix
+- [ ] Branch created from up-to-date `dev` (`<type>/<task-id>-<short-name>`) and focused on one Task ID
+- [ ] PR titled `[<TASK-ID>] <Short imperative title>` (for example: `[BE-L1] Add student registration create and cancel`)
 - [ ] Formatted cleanly with `dotnet csharpier format .` and verified with `dotnet csharpier check .`
 - [ ] Passed `dotnet build CCIScovery.sln --configuration Release /warnaserror` (0 warnings, 0 errors)
 - [ ] Passed `dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal`
@@ -193,7 +194,7 @@ From the repository root (`cciscovery/`):
 # Create a feature branch from dev (default branch)
 git checkout dev
 git pull origin dev
-git checkout -b feat/registrations-create-cancel
+git checkout -b feat/be-l1-registrations-create-cancel
 
 # Format and run all standing checks before pushing
 dotnet csharpier format .
@@ -202,8 +203,8 @@ dotnet build CCIScovery.sln --configuration Release /warnaserror
 dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
 node scripts/verify-docs.mjs
 
-# Push and open a PR targeting dev
-git push -u origin feat/registrations-create-cancel
+# Push and open a PR targeting dev titled: [BE-L1] Add student registration create and cancel
+git push -u origin feat/be-l1-registrations-create-cancel
 ```
 
 </details>

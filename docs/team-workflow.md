@@ -19,23 +19,23 @@ CCIScovery uses a **2-stage feature-sliced parallel workflow** (see [`roadmap.md
 - **Parallel Backend Tracks (Stage 1):**
   - **Track A (Levy Delos Reyes):** Student Journey & Attendance (`Registrations`, `Bookmarks` & Personal Schedule, `Attendance`).
   - **Track B (Charles Galano):** Organization, Admin & Schema Evolution (`Organizations`, `Admin`, plus any coordinated `Models/` or `Data/Migrations/` changes).
-  - Backend PRs (`feat/<feature>-<short-name>`) deliver controllers, view models, pure helpers (when needed), **minimal unstyled functional `.cshtml` views** (bare semantic HTML with exact `asp-action`, `asp-for`/`name`, and antiforgery bindings), and xUnit unit/integration tests. Backend developers never edit `wwwroot/css/`, `wwwroot/js/`, or `Views/Shared/_Layout.cshtml`.
+  - Backend PRs (`feat/<task-id>-<short-name>`, PR title `[<TASK-ID>] <Short imperative title>`) deliver controllers, view models, pure helpers (when needed), **minimal unstyled functional `.cshtml` views** (bare semantic HTML with exact `asp-action`, `asp-for`/`name`, and antiforgery bindings), and xUnit unit/integration tests. Backend developers never edit `wwwroot/css/`, `wwwroot/js/`, or `Views/Shared/_Layout.cshtml`.
 - **Frontend UI Polish (Stage 2):**
-  - **Alex Berin (`@alxxrzfyr`)** owns all `feat/ui-<feature>` PRs, replacing or styling Razor views and shared assets in `Views/` and `wwwroot/` with the already-designed UI concepts while preserving every backend `@model`, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery binding so integration tests stay green.
+  - **Alex Berin (`@alxxrzfyr`)** owns all `feat/fe-a*-<short-name>` PRs (PR title `[FE-A*] <Short imperative title>`), replacing or styling Razor views and shared assets in `Views/` and `wwwroot/` with the already-designed UI concepts while preserving every backend `@model`, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery binding so integration tests stay green.
 - **One Task ID = One Branch = One PR:** Each contributor picks one Task ID from [`roadmap.md`](roadmap.md) (`BE-L1..L5`, `BE-C1..C5`, `FE-A1..A6`, `QA-CH1..CH2`, `DOC-X1..X2`) per branch and stops once that task's acceptance criteria and all 5 checks pass.
 
 ## Git branching strategy
 
 - **`prod`:** Protected production/demo release branch with branch rules enabled (no direct pushes, required PR review, required green CI status checks, no force-push or deletion). Receives merges only from `dev` at milestones.
 - **`dev`:** Default repository branch and shared integration branch for completed features during active sprints.
-- **Feature branches (`feat/<feature>-<short-name>` or `feat/ui-<feature>`):** One Task ID per branch created from `dev` (for example `feat/registrations-create-cancel`, `feat/organizations-draft-events`, `feat/ui-design-system`).
-- **Bug fix branches (`fix/<issue>-<short-name>`):** Targeted fixes referencing a GitHub issue number created from `dev`.
-- **Documentation branches (`docs/<topic>`):** Updates to `docs/`, `README.md`, or COMP 019 artifacts created from `dev`.
+- **Feature branches (`feat/<task-id>-<short-name>`):** One Task ID per branch created from `dev` in lowercase kebab-case (for example `feat/be-l1-registrations-create-cancel`, `feat/be-c1-org-draft-create-edit`, `feat/fe-a1-design-shell`).
+- **Bug fix branches (`fix/<short-name>`):** Targeted fixes (optionally referencing a QA bug issue) created from `dev`.
+- **Documentation branches (`docs/<task-id>-<short-name>`):** Documentation or QA Task ID updates (for example `docs/doc-x1-comp019-alignment`) created from `dev`.
 
 ## Pull request and formatting rules
 
 1. Format all C# changes with CSharpier (`dotnet csharpier format .`) before pushing; CI fails if `dotnet csharpier check .` finds diffs.
-2. Fill out `.github/PULL_REQUEST_TEMPLATE.md` honestly (`Summary`, `Changes`, conditional `Breaking Changes` / `Screenshots`, `Testing & Verification`, `Additional Notes`). Never tick a check that did not run.
+2. Title every PR as `[<TASK-ID>] <Short imperative title>` (for example `[BE-L1] Add student registration create and cancel`), and fill out `.github/PULL_REQUEST_TEMPLATE.md` honestly (`Summary`, `Changes`, conditional `Breaking Changes` / `Screenshots`, `Testing & Verification`, `Additional Notes`). Never tick a check that did not run.
 3. Keep each PR scoped to a single Task ID so teammates can review it in one sitting.
 4. Require at least one teammate review plus green GitHub Actions CI before merging.
 
