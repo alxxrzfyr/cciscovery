@@ -1,54 +1,185 @@
-/*
- * Temporary starter styles only.
- * No color palette or font family is finalized yet. Xander, Charlotte, and Levy
- * can replace these CSS variables and add typography once the UI direction settles.
- */
 :root {
-  --cci-primary: #800000;
-  --cci-primary-dark: #5c0000;
-  --cci-accent: #f4b400;
-  --cci-surface: #faf8f6;
+  --cci-canvas: #0c0e14;
+  --cci-primary: #1d4ed8;
+  --cci-primary-dark: #0b1b5e;
+  --cci-accent: #facc15;
+  --cci-accent-hover: #eab308;
+  --cci-ink: #111827;
+  --cci-surface: #1b1f27;
+  --cci-surface-raised: #242936;
+  --cci-text: #f8fafc;
+  --cci-text-secondary: #cbd5e1;
+  --cci-text-muted: #94a3b8;
+  --cci-border: rgb(255 255 255 / 10%);
+  --cci-control-border: #68768b;
+  --cci-radius: 0.75rem;
+  --cci-display-font: Georgia, "Times New Roman", serif;
 }
 
-body {
-  background-color: var(--cci-surface);
+[data-bs-theme="dark"] {
+  --bs-font-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bs-body-color: var(--cci-text);
+  --bs-body-color-rgb: 248, 250, 252;
+  --bs-body-bg: var(--cci-canvas);
+  --bs-body-bg-rgb: 12, 14, 20;
+  --bs-emphasis-color: var(--cci-text);
+  --bs-emphasis-color-rgb: 248, 250, 252;
+  --bs-secondary-color: var(--cci-text-muted);
+  --bs-secondary-color-rgb: 148, 163, 184;
+  --bs-secondary-bg: var(--cci-surface);
+  --bs-secondary-bg-rgb: 27, 31, 39;
+  --bs-tertiary-color: var(--cci-text-secondary);
+  --bs-tertiary-bg: var(--cci-surface-raised);
+  --bs-tertiary-bg-rgb: 36, 41, 54;
+  --bs-border-color: var(--cci-border);
+  --bs-border-color-translucent: var(--cci-border);
+  --bs-link-color: #a8c3ff;
+  --bs-link-color-rgb: 168, 195, 255;
+  --bs-link-hover-color: #d4e1ff;
+  --bs-link-hover-color-rgb: 212, 225, 255;
+  --bs-form-invalid-color: #ffa6a6;
+  --bs-form-invalid-border-color: #ffa6a6;
+  --bs-code-color: #a8c3ff;
+}
+
+html {
+  scroll-padding-top: 5.5rem;
+}
+
+:focus-visible,
+:is(.btn, .nav-link, .page-link, .navbar-toggler, .btn-close, .form-control, .form-select, .form-check-input):focus-visible {
+  outline: 2px solid var(--cci-accent);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+.cci-ambient-top {
+  background-image: radial-gradient(ellipse at 48% 0%, #10247a, transparent 69%),
+    linear-gradient(180deg, #0d1e6b, transparent);
+  background-repeat: no-repeat;
+  background-size: 100% 21rem, 100% 15rem;
+}
+
+.cci-skip-link {
+  position: fixed;
+  z-index: 1030;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-radius: var(--bs-border-radius);
+  color: var(--cci-ink);
+  background: var(--cci-accent);
+}
+
+.cci-skip-link:hover {
+  color: var(--cci-ink);
 }
 
 .cci-navbar {
-  background-color: var(--cci-primary);
+  --bs-navbar-color: var(--cci-text-secondary);
+  --bs-navbar-hover-color: var(--cci-text);
+  --bs-navbar-brand-color: #fff;
+  --bs-navbar-brand-hover-color: #fff;
+  --bs-navbar-toggler-border-color: var(--cci-control-border);
+  background: var(--cci-primary-dark);
+  border-bottom: 1px solid var(--cci-border);
 }
 
-.cci-navbar .cci-accent {
-  color: var(--cci-accent);
+@supports (backdrop-filter: blur(12px)) {
+  .cci-navbar {
+    background: rgb(11 27 94 / 93%);
+    backdrop-filter: blur(12px);
+  }
 }
 
-.cci-footer {
-  background-color: var(--cci-primary-dark);
-  color: #f1e6e6;
+.cci-navbar .navbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  font: 700 1.5rem var(--cci-display-font);
+  letter-spacing: -0.025em;
 }
 
-.btn-primary {
-  --bs-btn-bg: var(--cci-primary);
-  --bs-btn-border-color: var(--cci-primary);
-  --bs-btn-hover-bg: var(--cci-primary-dark);
-  --bs-btn-hover-border-color: var(--cci-primary-dark);
-  --bs-btn-active-bg: var(--cci-primary-dark);
-  --bs-btn-active-border-color: var(--cci-primary-dark);
-  --bs-btn-disabled-bg: var(--cci-primary);
-  --bs-btn-disabled-border-color: var(--cci-primary);
+.cci-navbar .navbar-toggler {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
 }
 
-a {
-  color: var(--cci-primary);
+.cci-navbar .nav-link,
+.cci-navbar .btn,
+.cci-error-card .btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.cci-navbar .navbar-collapse,
+.cci-navbar-auth {
+  min-width: 0;
+}
+
+.cci-navbar-auth {
+  gap: 0.25rem 0.75rem;
+}
+
+.cci-navbar .navbar-text {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--cci-text-muted);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 992px) {
+  .cci-navbar .nav-link,
+  .cci-navbar .btn {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .cci-navbar .navbar-collapse.show {
+    max-height: calc(100dvh - 4.5rem);
+    overflow-y: auto;
+  }
+
+  .cci-navbar .navbar-nav {
+    padding: 0.4rem;
+  }
+
+  .cci-navbar-auth {
+    border-top: 1px solid var(--cci-border);
+  }
+}
+
+.cci-card,
+.cci-glass-card,
+.cci-footer-card {
+  background: var(--cci-surface);
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius);
+}
+
+.cci-glass-card {
+  background: linear-gradient(145deg, rgb(29 78 216 / 12%), transparent 70%),
+    rgb(27 31 39 / 93%);
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 22%);
+}
+
+.card {
+  --bs-card-bg: var(--cci-surface);
+  --bs-card-border-color: var(--cci-border);
+  --bs-card-border-radius: var(--cci-radius);
 }
 
 .event-card {
-  border-top: 4px solid var(--cci-accent);
-  transition: box-shadow 0.15s ease-in-out;
+  border-top: 2px solid var(--cci-accent);
 }
 
-.event-card:hover {
-  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.12);
+@media (hover: hover) and (pointer: fine) {
+  .event-card:hover {
+    box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 30%);
+  }
 }
 
 .event-card .card-title a {
@@ -57,27 +188,200 @@ a {
 }
 
 .event-card .card-title a:hover,
-.event-card .card-title a:focus {
-  color: var(--cci-primary);
+.event-card .card-title a:focus-visible {
+  color: var(--bs-link-hover-color);
   text-decoration: underline;
 }
 
 .badge-org {
-  background-color: var(--cci-primary);
-  color: #fff;
-}
-
-.seat-badge-full {
-  background-color: #6c757d;
+  background: var(--cci-primary);
   color: #fff;
 }
 
 .seat-badge-open {
-  background-color: #1e6b3a;
-  color: #fff;
+  background: #174735;
+  color: #c6f6d5;
 }
 
 .seat-badge-low {
-  background-color: #b45309;
-  color: #fff;
+  background: #553b15;
+  color: #ffdf95;
+}
+
+.seat-badge-full {
+  background: #383f50;
+  color: #e2e8f0;
+}
+
+.btn-cci-gold,
+.btn-primary,
+.btn-warning {
+  --bs-btn-color: var(--cci-ink);
+  --bs-btn-bg: var(--cci-accent);
+  --bs-btn-border-color: var(--cci-accent);
+  --bs-btn-hover-color: var(--cci-ink);
+  --bs-btn-hover-bg: var(--cci-accent-hover);
+  --bs-btn-hover-border-color: var(--cci-accent-hover);
+  --bs-btn-active-color: var(--cci-ink);
+  --bs-btn-active-bg: var(--cci-accent-hover);
+  --bs-btn-active-border-color: var(--cci-accent-hover);
+  --bs-btn-disabled-color: var(--cci-ink);
+  --bs-btn-disabled-bg: var(--cci-accent);
+  --bs-btn-disabled-border-color: var(--cci-accent);
+  --bs-btn-font-weight: 650;
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--cci-text-secondary);
+  --bs-btn-border-color: var(--cci-control-border);
+  --bs-btn-hover-bg: #475569;
+  --bs-btn-hover-border-color: var(--cci-control-border);
+}
+
+.form-control,
+.form-select,
+.form-check-input {
+  background-color: var(--cci-surface);
+  border-color: var(--cci-control-border);
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--cci-surface);
+  border-color: var(--cci-accent);
+}
+
+.form-control::placeholder {
+  color: var(--cci-text-muted);
+}
+
+.text-muted {
+  color: var(--cci-text-muted) !important;
+}
+
+.text-danger {
+  color: var(--bs-form-invalid-color) !important;
+}
+
+.breadcrumb {
+  --bs-breadcrumb-divider-color: var(--cci-text-muted);
+  --bs-breadcrumb-item-active-color: var(--cci-text-secondary);
+}
+
+.pagination {
+  --bs-pagination-bg: var(--cci-surface);
+  --bs-pagination-hover-bg: var(--cci-surface-raised);
+  --bs-pagination-focus-bg: var(--cci-surface-raised);
+  --bs-pagination-active-bg: var(--cci-primary);
+  --bs-pagination-active-border-color: var(--cci-primary);
+  --bs-pagination-disabled-color: var(--cci-text-muted);
+  --bs-pagination-disabled-bg: var(--cci-surface);
+  flex-wrap: wrap;
+}
+
+.alert-light {
+  --bs-alert-color: var(--cci-text-secondary);
+  --bs-alert-bg: var(--cci-surface);
+  --bs-alert-border-color: var(--cci-border);
+  --bs-alert-link-color: var(--cci-text);
+}
+
+.table {
+  --bs-table-color: var(--cci-text);
+  --bs-table-bg: var(--cci-surface);
+  --bs-table-striped-bg: var(--cci-surface-raised);
+  --bs-table-hover-bg: #30394b;
+  --bs-table-border-color: var(--cci-border);
+}
+
+.cci-timeline {
+  --cci-timeline-gutter: 1.75rem;
+  position: relative;
+}
+
+.cci-timeline-row {
+  position: relative;
+  padding-inline-start: var(--cci-timeline-gutter);
+}
+
+.cci-timeline-spine {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0.375rem;
+  width: 1px;
+  background: var(--cci-control-border);
+  pointer-events: none;
+}
+
+.cci-timeline-node {
+  position: absolute;
+  inset-block-start: 0.45rem;
+  inset-inline-start: 0;
+  width: calc(0.75rem + 1px);
+  aspect-ratio: 1;
+  border: 2px solid var(--cci-accent);
+  border-radius: 50%;
+  background: var(--cci-canvas);
+}
+
+@media (max-width: 575.98px) {
+  .cci-timeline {
+    --cci-timeline-gutter: 0rem;
+  }
+
+  .cci-timeline-spine,
+  .cci-timeline-node {
+    display: none;
+  }
+}
+
+.cci-flash-stack .alert {
+  margin-bottom: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.cci-flash-stack .alert:last-child {
+  margin-bottom: 1.5rem;
+}
+
+.cci-flash-stack .btn-close {
+  inset: 50% 0.5rem auto auto;
+  box-sizing: border-box;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  opacity: 0.8;
+  transform: translateY(-50%);
+}
+
+.cci-flash-stack .btn-close:hover {
+  opacity: 1;
+}
+
+.cci-footer-card {
+  padding: clamp(1.5rem, 3vw, 2.25rem) 1rem;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 145%, #172469, transparent 73%), var(--cci-surface);
+}
+
+.cci-footer-class {
+  margin-bottom: 0.25rem;
+  color: var(--cci-accent);
+  font: 700 1.25rem var(--cci-display-font);
+}
+
+.cci-footer-campus {
+  max-width: 36rem;
+  margin: 1rem auto 0;
+}
+
+.cci-error-card {
+  max-width: 36rem;
+  padding: clamp(1.5rem, 7vw, 3.5rem);
+  overflow-wrap: anywhere;
+}
+
+.cci-error-card h1 {
+  font-family: var(--cci-display-font);
+  font-weight: 700;
 }

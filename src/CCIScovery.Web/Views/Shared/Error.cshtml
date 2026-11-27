@@ -1,18 +1,20 @@
 @model CCIScovery.Web.Models.ViewModels.ErrorViewModel
 @{
-    ViewData["Title"] = Model.StatusCode == 404 ? "Page not found" : "Something went wrong";
+    var isNotFound = Model.StatusCode == 404;
+    ViewData["Title"] = isNotFound ? "Page not found" : "Something went wrong";
 }
 
-<div class="text-center py-5">
-    <h1 class="display-5">@(Model.StatusCode == 404 ? "We could not find that page" : "Something went wrong")</h1>
-    <p class="lead text-muted">
-        @(Model.StatusCode == 404
-            ? "The event or page may have been removed, or it has not been approved yet."
-            : "The problem was logged. Please try again in a moment.")
+<div class="cci-glass-card cci-error-card text-center mx-auto">
+    <span class="badge badge-org mb-3">@(isNotFound ? "404" : "Error")</span>
+    <h1>@ViewData["Title"]</h1>
+    <p class="text-muted">
+        @(isNotFound
+            ? "This page may have moved, or the event may be unavailable."
+            : "We logged the problem. Please try again in a moment.")
     </p>
     @if (Model.ShowRequestId)
     {
-        <p class="small text-muted">Request ID: <code>@Model.RequestId</code></p>
+        <p class="small text-muted">Request ID <code>@Model.RequestId</code></p>
     }
-    <a class="btn btn-primary" asp-controller="Events" asp-action="Index">Back to events</a>
+    <a class="btn btn-cci-gold mt-2" asp-controller="Events" asp-action="Index">Back to events</a>
 </div>
