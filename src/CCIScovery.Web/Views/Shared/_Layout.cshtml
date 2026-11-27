@@ -1,5 +1,13 @@
+@{
+    var flashMessages = new[]
+    {
+        (Text: TempData["SuccessMessage"] as string, Style: "alert-success", Role: "status"),
+        (Text: TempData["ErrorMessage"] as string, Style: "alert-danger", Role: "alert"),
+        (Text: TempData["InfoMessage"] as string, Style: "alert-info", Role: "status")
+    };
+}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,17 +15,32 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body class="d-flex flex-column min-vh-100">
-<header>
-    <nav class="navbar navbar-expand-md navbar-dark cci-navbar">
+<body class="d-flex flex-column min-vh-100 cci-ambient-top">
+<a class="cci-skip-link visually-hidden-focusable" href="#main-content">Skip to main content</a>
+<header class="sticky-top">
+    <nav class="navbar navbar-expand-lg cci-navbar" aria-label="Main navigation">
         <div class="container">
-            <a class="navbar-brand fw-bold" asp-controller="Events" asp-action="Index">CCIS<span class="cci-accent">cover</span>y</a>
+            <a class="navbar-brand" asp-controller="Events" asp-action="Index">
+                <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor"
+                     stroke-width="1.5" aria-hidden="true" focusable="false">
+                    <rect x="10" y="3" width="3" height="8" rx="1.5" />
+                    <circle cx="19" cy="6" r="1.8" />
+                    <rect x="24" y="7" width="3" height="7" rx="1.5" />
+                    <rect x="3" y="13" width="7" height="3" rx="1.5" />
+                    <circle cx="14" cy="15" r="1.8" />
+                    <rect x="19" y="18" width="10" height="3" rx="1.5" />
+                    <circle cx="7" cy="23" r="1.8" />
+                    <rect x="12" y="21" width="3" height="8" rx="1.5" />
+                    <rect x="19" y="26" width="7" height="3" rx="1.5" />
+                </svg>
+                <span>CCIScovery</span>
+            </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-                    aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                    aria-controls="mainNav" aria-expanded="false" aria-label="Toggle main navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="mainNav">
-                <ul class="navbar-nav me-auto">
+                <ul class="navbar-nav me-lg-auto">
                     <li class="nav-item"><a class="nav-link" asp-controller="Events" asp-action="Index">Browse events</a></li>
                     @if (User.IsInRole(AppRoles.Organization) || User.IsInRole(AppRoles.Administrator))
                     {
@@ -28,20 +51,20 @@
                         <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Index">Admin</a></li>
                     }
                 </ul>
-                <ul class="navbar-nav align-items-md-center">
+                <ul class="navbar-nav cci-navbar-auth align-items-lg-center">
                     @if (User.Identity?.IsAuthenticated == true)
                     {
-                        <li class="nav-item"><span class="navbar-text me-md-3">@User.Identity.Name</span></li>
+                        <li class="nav-item"><span class="navbar-text">@User.Identity.Name</span></li>
                         <li class="nav-item">
-                            <form asp-controller="Auth" asp-action="Logout" method="post" class="d-inline">
-                                <button type="submit" class="btn btn-outline-light btn-sm">Log out</button>
+                            <form asp-controller="Auth" asp-action="Logout" method="post">
+                                <button type="submit" class="btn btn-outline-light">Log out</button>
                             </form>
                         </li>
                     }
                     else
                     {
                         <li class="nav-item"><a class="nav-link" asp-controller="Auth" asp-action="Login">Log in</a></li>
-                        <li class="nav-item"><a class="btn btn-warning btn-sm ms-md-2" asp-controller="Auth" asp-action="Register">Register</a></li>
+                        <li class="nav-item"><a class="btn btn-cci-gold" asp-controller="Auth" asp-action="Register">Register</a></li>
                     }
                 </ul>
             </div>
@@ -49,16 +72,33 @@
     </nav>
 </header>
 
-<main class="container flex-grow-1 py-4" role="main">
+<main id="main-content" class="container flex-grow-1 py-4 py-lg-5" tabindex="-1">
+    <div class="cci-flash-stack">
+        @foreach (var flash in flashMessages)
+        {
+            if (!string.IsNullOrWhiteSpace(flash.Text))
+            {
+                <div class="alert @flash.Style alert-dismissible fade show" role="@flash.Role">
+                    @flash.Text
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
+                </div>
+            }
+        }
+    </div>
     @RenderBody()
 </main>
 
-<footer class="cci-footer py-3 mt-auto">
-    <div class="container small">CCIScovery &middot; PUP CCIS Main Campus technology events</div>
+<footer class="container mt-auto pb-4">
+    <div class="cci-footer-card">
+        <p class="cci-footer-class">BSCS 2-4</p>
+        <p class="mb-1 fw-semibold">Applications Development and Emerging Technologies</p>
+        <p class="cci-footer-campus small text-muted">College of Computer and Information Sciences, Polytechnic University of the Philippines - Main Campus</p>
+    </div>
 </footer>
 
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
