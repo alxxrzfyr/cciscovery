@@ -1,93 +1,209 @@
 # Feature Contracts
 
-This document tracks the live baseline and the remaining feature contracts to build under `src/CCIScovery.Web/`. Before starting a feature, follow [`mvc-development-guide.md`](mvc-development-guide.md) and [`frontend-ui-guide.md`](frontend-ui-guide.md).
+This document is the authoritative **Stage 1 ↔ Stage 2 Contract Boundary** for `src/CCIScovery.Web/`. Before starting any Task ID, follow [`roadmap.md`](roadmap.md), [`mvc-development-guide.md`](mvc-development-guide.md), [`frontend-ui-guide.md`](frontend-ui-guide.md), and [ADR 0004](decisions/0004-standard-mvc-folder-structure.md).
+
+## Contract boundary & 2-stage handoff rules
+
+1. **Stage 1 (Backend Task PR — Levy or Charles):** Owns the `sealed` Controller, `sealed` ViewModels, pure Helpers, xUnit tests, and **minimal unstyled placeholder `.cshtml` views** (bare semantic HTML + exact `asp-action`, `asp-for`/`name`, and antiforgery).
+2. **Stage 2 (Frontend UI PR — Alex Berin):** Replaces/styles the Razor views in `Views/` and `wwwroot/`, preserving every `@model`, route, `asp-action`, `asp-for`/`name`, and antiforgery binding defined below.
+3. **Standard `TempData` flash alert keys (wired in `FE-A1` inside `Views/Shared/_Layout.cshtml`):**
+   - `TempData["SuccessMessage"]` — completed mutations (registered, cancelled, bookmarked, saved, submitted, approved, verified, checked in)
+   - `TempData["ErrorMessage"]` — rejected transitions, capacity/race failures, invalid input, self-demotion guard
+   - `TempData["InfoMessage"]` — idempotent or informational notices (already checked in, returned event notice)
+
+---
 
 ## Current status
 
-| Feature | Status | Entry routes | Owners | Primary files |
-| --- | --- | --- | --- | --- |
-| `Events` | **Live (tracer bullet)** | `GET /`, `GET /Events`, `GET /Events/Details/{id}` | Scaffold baseline | `Controllers/EventsController.cs`, `Models/ViewModels/EventViewModels.cs`, `Views/Events/` |
-| `Auth` | **Live** | `GET/POST /Auth/Login`, `/Auth/Register`, `POST /Auth/Logout`, `GET /Auth/AccessDenied` | Scaffold baseline | `Controllers/AuthController.cs`, `Models/ViewModels/AuthViewModels.cs`, `Views/Auth/` |
-| `Registrations` | Ready to build | `POST /Registrations/Create`, `POST /Registrations/Cancel/{id}`, `GET /Registrations/Mine` | Charles, Levy | Contract below |
-| `Bookmarks` | Ready to build | `POST /Bookmarks/Toggle`, `GET /Bookmarks/Mine`, `GET /Schedule` | Charles, Levy | Contract below |
-| `Attendance` | Ready to build | `GET /Attendance/Ticket/{registrationId}`, `GET /Attendance/Scan/{eventId}`, `POST /Attendance/CheckIn` | Charles, Levy, Charlotte | Contract below |
-| `Organizations` | Entry stub live | `GET /Organizations/Manage` (+ CRUD routes to add) | Charles, Levy, Xander | `Controllers/OrganizationsController.cs`, `Views/Organizations/Manage.cshtml` |
-| `Admin` | Dashboard counts live | `GET /Admin` (+ approval/verification routes to add) | Charles, Levy | `Controllers/AdminController.cs`, `Views/Admin/Index.cshtml` |
-| `Shared` | **Live** | `_Layout.cshtml`, `Error.cshtml`, `_ValidationScriptsPartial.cshtml` | Levy | `Controllers/ErrorController.cs`, `Views/Shared/` |
+| Feature | Status | Entry routes | Backend Owner (Stage 1) | Frontend Owner (Stage 2) | Task IDs | Primary files |
+| --- | --- | --- | --- | --- | --- | --- |
+| `Events` | **Live (tracer bullet)** (`BE-L2` hook pending) | `GET /`, `GET /Events`, `GET /Events/Details/{id}` | Scaffold baseline (`BE-L2`: Levy Delos Reyes) | Alex Berin (`FE-A2`, `FE-A4`) | `BE-L2`, `FE-A2`, `FE-A4` | `Controllers/EventsController.cs`, `Models/ViewModels/EventViewModels.cs`, `Views/Events/` |
+| `Auth` | **Live** | `GET/POST /Auth/Login`, `/Auth/Register`, `POST /Auth/Logout`, `GET /Auth/AccessDenied` | Scaffold baseline | Alex Berin (`FE-A3`) | `FE-A3` | `Controllers/AuthController.cs`, `Models/ViewModels/AuthViewModels.cs`, `Views/Auth/` |
+| `Registrations` | Ready to build | `POST /Registrations/Create`, `POST /Registrations/Cancel/{id}`, `GET /Registrations/Mine` | Levy Delos Reyes | Alex Berin | `BE-L1`, `BE-L2`, `FE-A4` | `Controllers/RegistrationsController.cs`, `Models/ViewModels/RegistrationViewModels.cs`, `Views/Registrations/Mine.cshtml` |
+| `Bookmarks` | Ready to build | `POST /Bookmarks/Toggle`, `GET /Bookmarks/Mine`, `GET /Schedule` | Levy Delos Reyes | Alex Berin | `BE-L3`, `BE-L4`, `FE-A4` | `Controllers/BookmarksController.cs`, `Models/ViewModels/BookmarkViewModels.cs`, `Helpers/ScheduleConflictDetector.cs`, `Views/Bookmarks/` |
+| `Attendance` | Ready to build | `GET /Attendance/Ticket/{registrationId}`, `GET /Attendance/Scan/{eventId}`, `POST /Attendance/CheckIn` | Levy Delos Reyes (QA: Charlotte Almieda) | Alex Berin | `BE-L5`, `FE-A6` | `Controllers/AttendanceController.cs`, `Models/ViewModels/AttendanceViewModels.cs`, `Views/Attendance/` |
+| `Organizations` | Entry stub live | `GET /Organizations/Manage`, `GET/POST /Organizations/Events/Create`, `Edit/{id}`, `POST Submit/{id}`, `GET Participants/{id}`, `GET/POST Profile` | Charles Galano | Alex Berin | `BE-C1`, `BE-C2`, `FE-A5` | `Controllers/OrganizationsController.cs`, `Models/ViewModels/OrganizationViewModels.cs`, `Views/Organizations/` |
+| `Admin` | Dashboard counts live | `GET /Admin`, `GET /Admin/Events/Pending`, `POST Approve/{id}`, `Return/{id}`, `GET /Admin/Organizations`, `POST Verify/{id}`, `GET /Admin/Users`, `POST SetRole` | Charles Galano | Alex Berin | `BE-C3`, `BE-C4`, `BE-C5`, `FE-A5` | `Controllers/AdminController.cs`, `Models/ViewModels/AdminViewModels.cs`, `Views/Admin/` |
+| `Shared` | **Live** | `_Layout.cshtml`, `Error.cshtml`, `_ValidationScriptsPartial.cshtml` | Scaffold baseline | Alex Berin | `FE-A1` | `Controllers/ErrorController.cs`, `Views/Shared/`, `wwwroot/` |
 
 ---
 
-## Registrations
+## Shared & Events Contracts (`FE-A1`, `FE-A2`, `BE-L2`)
 
-**Owner:** Charles (backend), Levy (views). **Status:** not started.
-
-Lets a signed-in student register for an approved event, see their registration status, and cancel.
-
-- **Routes:** `POST /Registrations/Create` (body: `eventId`), `POST /Registrations/Cancel/{id}`, `GET /Registrations/Mine`.
-- **Policy:** `AppPolicies.RequireStudent` on every action. All POSTs use `[ValidateAntiForgeryToken]`.
-- **Entities touched:** `Registration` (create, update status), `Event` (read capacity and deadline).
-- **Rules, in this order:** the event is `Approved`; today is not past `RegistrationDeadlineUtc`; confirmed registrations are below `Capacity`; the student has no `Confirmed` registration for it. If the student has a `Cancelled` row for the same event, flip it back to `Confirmed` instead of inserting, because `(UserId, EventId)` is unique.
-- **Seats:** compute with `EventCapacityCalculator`; do not duplicate the formula. Handle the last-seat race by catching `DbUpdateException` and re-checking the count.
-- **Token:** generate `CheckInToken` with `RandomNumberGenerator`, hex encoded. Never reuse or derive it from the user id.
-- **Done when:** a student registers once, seats left drops by one on the Event Details page, a second attempt shows a friendly message (not a 500), a cancelled registration frees its seat, a student cannot cancel someone else's registration, integration tests under `tests/CCIScovery.Tests/Integration/` cover each rule, and `Views/Events/Details.cshtml` swaps the disabled button for the real form.
+- **Shared Flash Alerts (`FE-A1`):** `Views/Shared/_Layout.cshtml` renders dismissible Bootstrap alert banners whenever `TempData["SuccessMessage"]`, `TempData["ErrorMessage"]`, or `TempData["InfoMessage"]` is non-empty.
+- **Event Details Student Status Hook (`BE-L2`):**
+  - Scoped additions to `EventDetailViewModel` (`src/CCIScovery.Web/Models/ViewModels/EventViewModels.cs`):
+    - `public bool IsRegistered { get; init; }`
+    - `public int? CurrentRegistrationId { get; init; }`
+    - `public bool IsBookmarked { get; init; }`
+  - `EventsController.Details(int id, CancellationToken)` checks the signed-in user's ID (when authenticated) via `AsNoTracking()` queries to populate `IsRegistered` (`RegistrationStatus.Confirmed`), `CurrentRegistrationId`, and `IsBookmarked`. Anonymous requests leave them `false`/`null`/`false`.
 
 ---
 
-## Bookmarks
+## Registrations (`BE-L1`, `BE-L2`, `FE-A4`)
 
-**Owner:** Charles (backend), Levy (views). **Status:** not started.
+**Backend Owner:** Levy Delos Reyes (`BE-L1`, `BE-L2`). **Frontend Owner:** Alex Berin (`FE-A4`). **Status:** not started.
 
-Lets a signed-in student save events and see a personal schedule of bookmarked and registered events.
+Lets a signed-in student register for an approved event, see their registrations, and cancel.
 
-- **Routes:** `POST /Bookmarks/Toggle` (body: `eventId`), `GET /Bookmarks/Mine`, `GET /Schedule`.
-- **Policy:** `AppPolicies.RequireStudent`. POSTs use `[ValidateAntiForgeryToken]`.
-- **Entities touched:** `Bookmark` (create, delete), `Registration` (read, for the schedule), `Event` (read).
-- **Rules:** only `Approved` events can be bookmarked; toggling twice removes the bookmark; `(UserId, EventId)` is unique, so treat a unique violation as "already bookmarked".
-- **Schedule:** merge bookmarked and `Confirmed` registered events, order by `StartDateUtc`, and flag overlapping times (the conflict warning enhancement).
-- **Done when:** a student can bookmark and unbookmark from the event card and details page, `/Schedule` lists upcoming bookmarked and registered events in date order, another student's bookmarks are never visible, and integration tests cover toggle on, toggle off, a pending event rejected, and anonymous access redirected to login.
-
----
-
-## Attendance
-
-**Owner:** Charles (backend), Levy (views), Charlotte (QA). **Status:** not started.
-
-Shows a student their event-specific QR code and lets an organizer scan it to record attendance.
-
-- **Routes:** `GET /Attendance/Ticket/{registrationId}` (student), `GET /Attendance/Scan/{eventId}` and `POST /Attendance/CheckIn` (organizer).
-- **Policies:** ticket uses `RequireStudent` and must verify the registration belongs to the signed-in user; scanning uses `RequireOrganizerOrAdmin` and must verify the organizer's `OrganizationId` owns the event (administrators may scan any event).
-- **Entities touched:** `Registration` (read token, set `AttendanceStatus` and `CheckedInAtUtc`).
-- **QR payload:** the opaque `CheckInToken` only. Do not put names, emails or ids in the code.
-- **Rules:** token must exist, belong to this event, and have `Status = Confirmed`; a second scan of a `Present` registration returns "already checked in" and does not change the timestamp.
-- **Rendering:** generate the QR image server side or with a small, vetted library and justify the dependency in an ADR.
-- **Done when:** a valid scan flips the registration to `Present` and records the time, a token from another event or a cancelled registration or an unknown token is rejected with a clear message, a student cannot open another student's ticket, and integration tests cover each rule.
-
----
-
-## Organizations
-
-**Owner:** Charles (backend), Levy (views), Xander (UI/UX). **Status:** workspace entry point only.
-
-`OrganizationsController.Manage` proves the role boundary (organization representatives and administrators only). The rest of the organizer experience belongs here.
-
-- **Routes:** `GET /Organizations/Manage` (exists), `GET/POST /Organizations/Events/Create`, `GET/POST /Organizations/Events/Edit/{id}`, `POST /Organizations/Events/Submit/{id}`, `GET /Organizations/Events/Participants/{id}`, `GET/POST /Organizations/Profile`.
-- **Policy:** `AppPolicies.RequireOrganizerOrAdmin`. Every query must scope to `ApplicationUser.OrganizationId`; administrators may see all.
-- **Entities touched:** `Event` (create, update), `Organization` (profile), `Registration` (read participants).
-- **Workflow:** create saves `Draft`; submit moves to `PendingApproval`; an organizer can edit only `Draft` or returned events. Only `AdminController` moves an event to `Approved`.
-- **Validation:** end after start, deadline before start, capacity at least 1, map URL must be `https://`.
-- **Done when:** an organizer creates an event, submits it, and it appears for the administrator but not on the public list; an organizer cannot see or edit another organization's events (covered by a test); and the participants page lists confirmed registrants with seats left.
+- **Routes & HTTP Methods:**
+  - `POST /Registrations/Create` (`BE-L1`)
+  - `POST /Registrations/Cancel/{id:int}` (`BE-L1`)
+  - `GET /Registrations/Mine` (`BE-L2`)
+- **Policy:** `[Authorize(Policy = AppPolicies.RequireStudent)]` on `RegistrationsController`. All `POST` actions use `[ValidateAntiForgeryToken]`.
+- **POST Form Input Names:**
+  - `Create`: `eventId` (`int eventId`), optional `returnUrl` (`string? returnUrl`, guarded with `Url.IsLocalUrl`)
+  - `Cancel`: route `id` (`int id`), optional `returnUrl` (`string? returnUrl`, guarded with `Url.IsLocalUrl`)
+- **ViewModel Contract (`src/CCIScovery.Web/Models/ViewModels/RegistrationViewModels.cs`):**
+  - `public sealed record StudentRegistrationItemViewModel(int RegistrationId, int EventId, string EventTitle, string OrganizationShortCode, DateTime StartDateUtc, DateTime EndDateUtc, string Venue, RegistrationStatus Status, AttendanceStatus AttendanceStatus);`
+  - `public sealed class MyRegistrationsViewModel { public required IReadOnlyList<StudentRegistrationItemViewModel> Registrations { get; init; } }`
+- **TempData Keys & Redirects:**
+  - `Create` redirects to `Events/Details/{eventId}` (or `Registrations/Mine` / validated local `returnUrl`) with `TempData["SuccessMessage"]` on success or `TempData["ErrorMessage"]` when closed/full/duplicate.
+  - `Cancel` redirects to `Registrations/Mine` (or validated local `returnUrl`) with `TempData["SuccessMessage"]` (or `TempData["ErrorMessage"]` if invalid).
+- **Entities & Helpers touched:** `Registration` (create, update status), `Event` (read capacity and deadline), `EventCapacityCalculator` (`Helpers/EventCapacityCalculator.cs`).
+- **Rules, in this order:**
+  1. The event exists and `Status == EventStatus.Approved` (otherwise `NotFound()`).
+  2. `nowUtc <= RegistrationDeadlineUtc` (`TimeProvider`).
+  3. Confirmed registrations are below `Capacity` using `EventCapacityCalculator.IsRegistrationOpen(...)` — do not duplicate the formula.
+  4. The student has no `Confirmed` registration for this event. If the student has a `Cancelled` row for `(UserId, EventId)`, flip `Status` back to `RegistrationStatus.Confirmed`, reset `AttendanceStatus = AttendanceStatus.Pending`, `CheckedInAtUtc = null`, and generate a fresh `CheckInToken` instead of inserting, because `(UserId, EventId)` is unique.
+  5. Handle the last-seat race by catching `DbUpdateException`, re-checking capacity/existing row, and returning a friendly `TempData["ErrorMessage"]` (never a 500).
+  6. Generate `CheckInToken` with `RandomNumberGenerator.GetHexString(32)` (or `Convert.ToHexString(RandomNumberGenerator.GetBytes(16))`), never derived from `UserId`.
+  7. `Cancel` verifies `registration.UserId == currentUserId` (otherwise `NotFound()` / `Forbid()`).
+- **Done when:** a student registers once, seats left drops by one on `Events/Details/{id}`, a second attempt shows a friendly message, cancelling frees the seat, a student cannot cancel another student's registration, `BE-L1`/`BE-L2` integration tests in `tests/CCIScovery.Tests/Integration/RegistrationsTests.cs` pass, and `FE-A4` wires the live forms in `Views/Events/Details.cshtml` & `Views/Registrations/Mine.cshtml`.
 
 ---
 
-## Admin
+## Bookmarks & Personal Schedule (`BE-L3`, `BE-L4`, `FE-A4`)
 
-**Owner:** Charles (backend), Levy (views). **Status:** dashboard counts only.
+**Backend Owner:** Levy Delos Reyes (`BE-L3`, `BE-L4`). **Frontend Owner:** Alex Berin (`FE-A4`). **Status:** not started.
 
-`AdminController.Index` shows live counts and proves the administrator-only boundary. Moderation and account management belong here.
+Lets a signed-in student save approved events and view a chronological personal schedule with overlap conflict warnings.
 
-- **Routes:** `GET /Admin/Events/Pending`, `POST /Admin/Events/Approve/{id}`, `POST /Admin/Events/Return/{id}`, `GET /Admin/Organizations`, `POST /Admin/Organizations/Verify/{id}`, `GET /Admin/Users`, `POST /Admin/Users/SetRole`.
-- **Policy:** `AppPolicies.RequireAdministrator` for every action. POSTs use `[ValidateAntiForgeryToken]`.
-- **Entities touched:** `Event` (status), `Organization` (status), `ApplicationUser` and Identity roles.
-- **Rules:** only `PendingApproval` events can be approved or returned; a returned event needs a reason shown to the organizer; only `Verified` organizations may submit events; an administrator cannot remove their own Administrator role.
-- **Audit:** log who approved or returned what at Information level with the event id (no personal data).
-- **Done when:** the core demo flow works end to end (organization publishes, admin approves, event appears in discovery), and a student or organizer posting to any admin action is denied (covered by tests).
+- **Routes & HTTP Methods:**
+  - `POST /Bookmarks/Toggle` (`BE-L3`)
+  - `GET /Bookmarks/Mine` (`BE-L3`)
+  - `GET /Schedule` (`[HttpGet("/Schedule")]` on `BookmarksController`, `BE-L4`)
+- **Policy:** `[Authorize(Policy = AppPolicies.RequireStudent)]`. All `POST` actions use `[ValidateAntiForgeryToken]`.
+- **POST Form Input Names:**
+  - `Toggle`: `eventId` (`int eventId`), optional `returnUrl` (`string? returnUrl`, guarded with `Url.IsLocalUrl`)
+- **ViewModel & Helper Contracts (`src/CCIScovery.Web/Models/ViewModels/BookmarkViewModels.cs`, `src/CCIScovery.Web/Helpers/ScheduleConflictDetector.cs`):**
+  - `public sealed record BookmarkedEventItemViewModel(int EventId, string Title, string OrganizationShortCode, EventCategory Category, DateTime StartDateUtc, DateTime EndDateUtc, string Venue, int Capacity, int ConfirmedRegistrations, DateTime SavedAtUtc);`
+  - `public sealed class MyBookmarksViewModel { public required IReadOnlyList<BookmarkedEventItemViewModel> Bookmarks { get; init; } }`
+  - `public sealed record ScheduleItemViewModel(int EventId, string Title, string OrganizationShortCode, DateTime StartDateUtc, DateTime EndDateUtc, string Venue, bool IsRegistered, bool IsBookmarked, bool HasConflict, IReadOnlyList<string> ConflictingEventTitles);`
+  - `public sealed class PersonalScheduleViewModel { public required IReadOnlyList<ScheduleItemViewModel> Items { get; init; } }`
+  - `ScheduleConflictDetector` (pure `public static class` in `Helpers/`): detects overlapping intervals (`a.StartDateUtc < b.EndDateUtc && b.StartDateUtc < a.EndDateUtc`) across distinct events so unit tests cover exact boundaries (adjacent end == start does not conflict).
+- **TempData Keys & Redirects:**
+  - `Toggle`: `TempData["SuccessMessage"]` ("Event bookmarked." / "Bookmark removed.") or `TempData["ErrorMessage"]` if unavailable; redirects to local `returnUrl` or `Bookmarks/Mine`.
+- **Entities touched:** `Bookmark` (create, delete), `Registration` (read `Confirmed` for `/Schedule`), `Event` (read `Approved`).
+- **Rules:**
+  - Only `EventStatus.Approved` events can be bookmarked (return `NotFound()` or reject unapproved events).
+  - Toggling an existing bookmark deletes it; toggling an absent bookmark inserts it. Catch `DbUpdateException` on concurrent double-toggle and report `TempData["InfoMessage"]` / `"SuccessMessage"` cleanly.
+  - `/Schedule` merges upcoming `Bookmarked` and `Confirmed` `Registered` `Approved` events, deduplicates by `EventId` (`IsRegistered` / `IsBookmarked` flags), orders by `StartDateUtc`, and marks overlapping items via `ScheduleConflictDetector`.
+- **Done when:** a student toggles bookmarks on/off, `/Bookmarks/Mine` and `/Schedule` show only the signed-in student's events in `StartDateUtc` order with accurate conflict flags, unit tests in `ScheduleConflictDetectorTests.cs` and integration tests in `BookmarksTests.cs` pass, and `FE-A4` styles the views.
+
+---
+
+## Attendance (`BE-L5`, `FE-A6`)
+
+**Backend Owner:** Levy Delos Reyes (`BE-L5`). **QA:** Charlotte Almieda. **Frontend Owner:** Alex Berin (`FE-A6`). **Status:** not started.
+
+Shows a student their event-specific QR ticket and lets an organizer/administrator scan it to record attendance.
+
+- **Routes & HTTP Methods:**
+  - `GET /Attendance/Ticket/{registrationId:int}` (student, `BE-L5`)
+  - `GET /Attendance/Scan/{eventId:int}` (organizer/admin, `BE-L5`)
+  - `POST /Attendance/CheckIn` (organizer/admin, `BE-L5`)
+- **Policies:**
+  - `Ticket`: `[Authorize(Policy = AppPolicies.RequireStudent)]` — must verify `registration.UserId == currentUserId` and `registration.Status == RegistrationStatus.Confirmed` (otherwise `NotFound()`).
+  - `Scan` and `CheckIn`: `[Authorize(Policy = AppPolicies.RequireOrganizerOrAdmin)]` with `[ValidateAntiForgeryToken]` on `CheckIn` — must verify the signed-in organizer's `ApplicationUser.OrganizationId == event.OrganizationId` (`Administrator` may access any event).
+- **POST Form Input Names:**
+  - `CheckIn`: `eventId` (`int eventId`), `token` (`string token`)
+- **ViewModel Contract (`src/CCIScovery.Web/Models/ViewModels/AttendanceViewModels.cs`):**
+  - `public sealed class AttendanceTicketViewModel { public required int RegistrationId { get; init; } public required int EventId { get; init; } public required string EventTitle { get; init; } public required string OrganizationShortCode { get; init; } public required DateTime StartDateUtc { get; init; } public required string Venue { get; init; } public required string CheckInToken { get; init; } public required AttendanceStatus AttendanceStatus { get; init; } public string? QrSvgOrDataUri { get; init; } }`
+  - `public sealed class AttendanceScanViewModel { public required int EventId { get; init; } public required string EventTitle { get; init; } public required int ConfirmedCount { get; init; } public required int PresentCount { get; init; } public string? Token { get; set; } }`
+- **TempData Keys & Redirects:**
+  - `CheckIn` redirects to `Attendance/Scan/{eventId}` with `TempData["SuccessMessage"]` on check-in, `TempData["InfoMessage"]` when already `Present`, or `TempData["ErrorMessage"]` when token is unknown, belongs to another event, or registration is `Cancelled`.
+- **Entities touched:** `Registration` (read `CheckInToken`, set `AttendanceStatus = AttendanceStatus.Present` and `CheckedInAtUtc = clock.GetUtcNow().UtcDateTime`).
+- **QR payload & Package Gate:** Encode the opaque `CheckInToken` **only** (never names, emails, or IDs). If adding a small QR library NuGet package (e.g. QRCoder) instead of pure SVG/client rendering, **pause and obtain Alex Berin's ADR approval** in `docs/decisions/` before editing `Directory.Packages.props` or `.csproj`.
+- **Rules:** token must exist, belong to `eventId`, and have `Status == RegistrationStatus.Confirmed`; a second scan of an already `Present` registration returns an "already checked in" `TempData["InfoMessage"]` and preserves the original `CheckedInAtUtc`.
+- **Done when:** valid scan flips `AttendanceStatus` to `Present` with timestamp, invalid/other-event/cancelled tokens are rejected cleanly, cross-student ticket access and cross-org scan access are blocked, and `AttendanceTests.cs` + `FE-A6` pass.
+
+---
+
+## Organizations (`BE-C1`, `BE-C2`, `FE-A5`)
+
+**Backend Owner:** Charles Galano (`BE-C1`, `BE-C2`). **Frontend Owner:** Alex Berin (`FE-A5`). **Status:** workspace entry point only (`Manage` live).
+
+`OrganizationsController.Manage` proves the `RequireOrganizerOrAdmin` boundary. This feature delivers draft creation/editing, submission for approval, participant rosters, and organization profile updates.
+
+- **Routes & HTTP Methods:**
+  - `GET /Organizations/Manage` (exists; upgraded in `BE-C1` to list org events)
+  - `GET /Organizations/Events/Create` & `POST /Organizations/Events/Create` (`BE-C1`)
+  - `GET /Organizations/Events/Edit/{id:int}` & `POST /Organizations/Events/Edit/{id:int}` (`BE-C1`)
+  - `POST /Organizations/Events/Submit/{id:int}` (`BE-C2`)
+  - `GET /Organizations/Events/Participants/{id:int}` (`BE-C2`)
+  - `GET /Organizations/Profile` & `POST /Organizations/Profile` (`BE-C2`)
+- **Policy:** `[Authorize(Policy = AppPolicies.RequireOrganizerOrAdmin)]`. Every `POST` uses `[ValidateAntiForgeryToken]`. Every query and mutation scopes to `ApplicationUser.OrganizationId` (`Administrator` may access all organizations).
+- **POST Form Input Names:**
+  - `Create` / `Edit`: `Title`, `Description`, `Category`, `EventType`, `StartDateLocal`, `EndDateLocal`, `RegistrationDeadlineLocal`, `Venue`, `VenueMapUrl`, `Capacity` (converted from Philippine time UTC+8 to UTC before saving)
+  - `Submit`: route `id` (`int id`)
+  - `Profile`: `Name`, `ShortCode`, `Description`, `ContactEmail`
+- **ViewModel Contracts (`src/CCIScovery.Web/Models/ViewModels/OrganizerWorkspaceViewModel.cs` & `OrganizationViewModels.cs`):**
+  - Upgrade `OrganizerWorkspaceViewModel` (keeping `FullName` and `OrganizationName` compatibility) or compose `OrganizerEventRowViewModel(int EventId, string Title, EventStatus Status, DateTime StartDateUtc, int Capacity, int ConfirmedRegistrations)` + `OrganizationStatus? OrganizationStatus` for `Manage.cshtml`.
+  - `OrganizationEventInputModel` (`sealed class` with data annotations for `Title`, `Description`, `Category`, `EventType`, `StartDateLocal`, `EndDateLocal`, `RegistrationDeadlineLocal`, `Venue`, `VenueMapUrl`, `Capacity`, plus `int? EventId` for edit).
+  - `EventParticipantRowViewModel(int RegistrationId, string FullName, string? StudentNumber, string? ProgramCode, AttendanceStatus AttendanceStatus, DateTime RegisteredAtUtc)` and `EventParticipantsViewModel` (`EventId`, `EventTitle`, `Capacity`, `ConfirmedCount`, `RemainingSeats`, `Participants`).
+  - `OrganizationProfileInputModel` (`OrganizationId`, `Name`, `ShortCode`, `Description`, `ContactEmail`, `Status`).
+- **TempData Keys & Redirects:**
+  - `Create` / `Edit` / `Submit` / `Profile` redirect to `Organizations/Manage` (or `Organizations/Profile`) with `TempData["SuccessMessage"]` on success or `TempData["ErrorMessage"]` when organization is unverified/unlinked or status transition is invalid.
+- **Entities touched:** `Event` (create/update), `Organization` (read/update profile), `Registration` (read participants).
+- **Workflow & Validation Rules:**
+  - `Create` always saves `EventStatus.Draft` with `CreatedByUserId` and `OrganizationId` set from the signed-in user.
+  - `Edit` is permitted only when `Event.OrganizationId` matches and `Status` is `EventStatus.Draft` or `EventStatus.Rejected` (returned). Never allow an organizer action to set `EventStatus.Approved`.
+  - `Submit` moves `Draft`/`Rejected` → `EventStatus.PendingApproval` **only** when `Organization.Status == OrganizationStatus.Verified` (otherwise reject with `TempData["ErrorMessage"]`).
+  - Validation: `EndDateUtc > StartDateUtc`, `RegistrationDeadlineUtc <= StartDateUtc`, `Capacity >= 1`, and if `VenueMapUrl` is provided, `Uri.TryCreate(..., UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps`.
+- **Done when:** an organizer creates a draft, edits it, submits it when verified, views confirmed participants with remaining seats, cannot view/edit/submit another organization's event, and `OrganizationsTests.cs` + `FE-A5` pass.
+
+---
+
+## Admin (`BE-C3`, `BE-C4`, `BE-C5`, `FE-A5`)
+
+**Backend Owner:** Charles Galano (`BE-C3`, `BE-C4`, `BE-C5`). **Frontend Owner:** Alex Berin (`FE-A5`). **Status:** dashboard counts only (`Index` live).
+
+`AdminController.Index` shows live counts and proves the `RequireAdministrator` boundary. Moderation and role assignment belong here.
+
+- **Routes & HTTP Methods:**
+  - `GET /Admin` (exists)
+  - `GET /Admin/Events/Pending` (`BE-C3`)
+  - `POST /Admin/Events/Approve/{id:int}` (`BE-C3`)
+  - `POST /Admin/Events/Return/{id:int}` (`BE-C3`)
+  - `GET /Admin/Organizations` (`BE-C4`)
+  - `POST /Admin/Organizations/Verify/{id:int}` (`BE-C4`)
+  - `GET /Admin/Users` (`BE-C5`)
+  - `POST /Admin/Users/SetRole` (`BE-C5`)
+- **Policy:** `[Authorize(Policy = AppPolicies.RequireAdministrator)]` on `AdminController`. All `POST` actions use `[ValidateAntiForgeryToken]`.
+- **POST Form Input Names:**
+  - `Approve`: route `id` (`int id`)
+  - `Return`: route `id` (`int id`), `reason` (`string reason`)
+  - `Verify`: route `id` (`int id`)
+  - `SetRole`: `userId` (`int userId`), `role` (`string role`), optional `organizationId` (`int? organizationId`)
+- **ViewModel Contracts (`src/CCIScovery.Web/Models/ViewModels/AdminViewModels.cs`):**
+  - `PendingEventModerationItemViewModel(int EventId, string Title, string OrganizationName, string OrganizationShortCode, EventCategory Category, DateTime StartDateUtc, DateTime EndDateUtc, int Capacity, string Venue)`
+  - `AdminPendingEventsViewModel { public required IReadOnlyList<PendingEventModerationItemViewModel> Events { get; init; } }`
+  - `AdminOrganizationItemViewModel(int OrganizationId, string Name, string ShortCode, string? ContactEmail, OrganizationStatus Status, int EventCount, DateTime CreatedAtUtc)`
+  - `AdminOrganizationsViewModel { public required IReadOnlyList<AdminOrganizationItemViewModel> Organizations { get; init; } }`
+  - `AdminUserItemViewModel(int UserId, string FullName, string Email, string Role, int? OrganizationId, string? OrganizationName)`
+  - `AdminUsersViewModel { public required IReadOnlyList<AdminUserItemViewModel> Users { get; init; } public required IReadOnlyList<OrganizationOption> Organizations { get; init; } }`
+- **TempData Keys & Redirects:**
+  - `Approve` / `Return` redirect to `Admin/Events/Pending` with `TempData["SuccessMessage"]` / `TempData["InfoMessage"]` (or `TempData["ErrorMessage"]` if not `PendingApproval` or missing reason).
+  - `Verify` redirects to `Admin/Organizations` with `TempData["SuccessMessage"]`.
+  - `SetRole` redirects to `Admin/Users` with `TempData["SuccessMessage"]` or `TempData["ErrorMessage"]` (self-demotion guard or invalid role).
+- **BE-C3 Baseline 5-Table Schema Note:**
+  - `src/CCIScovery.Web/Models/Event.cs` has **no** `ReturnReason` column in the 5-table MVP baseline (`AspNetUsers`, `Organizations`, `Events`, `Registrations`, `Bookmarks`).
+  - Do **not** add a column or EF Core migration in `BE-C3`. On `POST /Admin/Events/Return/{id}`, validate `reason`, set `Event.Status = EventStatus.Rejected` and `UpdatedAtUtc = clock.GetUtcNow().UtcDateTime`, emit a structured `[LoggerMessage]` Information audit log with `EventId` and the return reason (never logging user PII), and set a `TempData["InfoMessage"]` / `TempData["SuccessMessage"]` notice.
+- **Entities touched:** `Event` (`Status`), `Organization` (`Status`), `ApplicationUser` and Identity roles (`UserManager<ApplicationUser>`).
+- **Rules:**
+  - Only `EventStatus.PendingApproval` events can be approved (`EventStatus.Approved`) or returned (`EventStatus.Rejected`).
+  - Log approvals and returns via `[LoggerMessage]` at `Information` level with `EventId` (no personal data).
+  - `Verify` moves `OrganizationStatus.Pending` → `OrganizationStatus.Verified`.
+  - `SetRole` validates `role` against `AppRoles.All` and blocks an administrator from removing their own `AppRoles.Administrator` role.
+- **Done when:** the core demo flow works end to end (organization creates & submits, admin approves, event appears in public discovery), non-admin access to every `/Admin/*` route is denied, self-demotion is blocked, and `AdminTests.cs` + `FE-A5` pass.

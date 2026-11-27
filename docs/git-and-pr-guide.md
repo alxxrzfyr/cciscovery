@@ -1,6 +1,6 @@
 # Branching & Pull Request Guide
 
-CCIScovery uses a **one-branch-per-feature** workflow paired with a structured pull request template ([`.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md)) so every change is reviewable in one sitting and maps cleanly to COMP 019's Git evaluation rubric.
+CCIScovery uses a **one-branch-per-task** (**One Task ID = One Branch = One PR**) workflow paired with [`docs/roadmap.md`](roadmap.md) and a structured pull request template ([`.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md)) so every change is reviewable in one sitting and maps cleanly to COMP 019's Git evaluation rubric.
 
 ## Branching model
 
@@ -8,7 +8,8 @@ CCIScovery uses a **one-branch-per-feature** workflow paired with a structured p
 | --- | --- | --- |
 | `prod` | Protected production and final-demo release branch | Pull requests only from `dev`; protected by GitHub branch ruleset (see below) |
 | `dev` | **Default branch** and shared integration branch for completed features | Pull requests from feature/fix/docs branches |
-| `feat/<feature>-<short-name>` | One focused MVC feature | Created from latest `dev` |
+| `feat/<feature>-<short-name>` | One Stage 1 backend Task ID or focused MVC feature | Created from latest `dev` |
+| `feat/ui-<feature>` | One Stage 2 frontend UI polish Task ID | Created from latest `dev` |
 | `fix/<issue>-<short-name>` | Targeted bug fix referencing a GitHub issue | Created from latest `dev` |
 | `docs/<topic>` | Documentation, README, or COMP 019 report updates | Created from latest `dev` |
 
@@ -20,15 +21,16 @@ Apply these rules on `prod` once the remote repository is created:
 - Require status checks to pass (`build-and-test` from `.github/workflows/ci.yml`) and require branches to be up to date before merging.
 - Require conversation resolution before merging.
 
-### Example feature branch names
+### Example feature branch names (2-stage parallel workflow)
 
-- `feat/registrations-create-cancel` (Charles & Levy: Student registration and seat updates)
-- `feat/organizations-event-submission` (Charles & Levy: Organization `Draft` → `PendingApproval` workflow)
-- `feat/admin-event-approval` (Charles & Levy: Administrator approval and return-for-revision workflow)
-- `feat/attendance-qr-checkin` (Charles, Levy & Charlotte: QR ticket and organizer check-in scanner)
-- `feat/bookmarks-personal-schedule` (Charles & Levy: Student bookmarks and personal schedule)
+- `feat/registrations-create-cancel` (Levy Delos Reyes: Track A student registration and seat updates)
+- `feat/organizations-draft-events` (Charles Galano: Track B organization `Draft` → `PendingApproval` event workflow)
+- `feat/admin-event-approval` (Charles Galano: Track B administrator approval and return-for-revision workflow)
+- `feat/attendance-qr-checkin` (Levy Delos Reyes: Track A QR ticket and organizer check-in scanner)
+- `feat/ui-design-system` (Alex Berin: Stage 2 shared design system, `_Layout.cshtml`, `wwwroot/css/`, and `wwwroot/js/`)
+- `feat/ui-events-discovery` (Alex Berin: Stage 2 Event Discovery & Details UI polish)
 
-## Creating a branch per feature (step by step)
+## Creating a branch per task (step by step)
 
 From the repository root (`cciscovery/`):
 

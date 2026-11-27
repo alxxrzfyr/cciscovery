@@ -1,6 +1,6 @@
 # Database Schema
 
-> **Ownership note:** Charles owns database schema evolution (coordinated with Berin on `AppDbContext` and migrations). This scaffold intentionally stops at the 5-table MVP baseline from the project brief (`AspNetUsers`/Identity, `Organizations`, `Events`, `Registrations`, `Bookmarks`) so Charles can evolve columns, indexes, or additional enhancement tables cleanly without undoing speculative schema work.
+> **Ownership note:** **Charles Galano** owns database schema evolution (`Models/` entities and `Data/Migrations/`, coordinated with **Alex Berin** on `AppDbContext`); **Levy Delos Reyes** does not modify the database schema or create migrations. The current **5-table MVP baseline** (`AspNetUsers`/Identity, `Organizations`, `Events`, `Registrations`, `Bookmarks`) supports all remaining feature slices without mandatory schema changes.
 
 CCIScovery uses **Entity Framework Core 10 (Code-First)** targeting **Microsoft SQL Server** (`AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>`). All entity configurations are defined cleanly in `OnModelCreating` inside `src/CCIScovery.Web/Data/AppDbContext.cs`.
 

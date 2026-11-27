@@ -1,9 +1,20 @@
 # Frontend & UI Guide
 
-This guide helps Levy (Frontend), Xander (Documentation & UI/UX), and Charlotte (UI/UX & QA) build consistent, responsive, accessible Razor views across all CCIScovery features without needing a Node.js asset pipeline.
+This guide documents how **Alex Berin (Frontend Lead)** implements the finalized UI concepts across every workspace (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`), and how **Levy Delos Reyes (Track A)** and **Charles Galano (Track B)** hand off minimal functional Razor views without needing a Node.js asset pipeline.
 
 > [!NOTE]
-> **No color palette or font family is finalized yet.** The starter variables in `wwwroot/css/site.css` (`--cci-primary`, `--cci-primary-dark`, `--cci-accent`, `--cci-surface`) are temporary placeholders purely to keep the tracer-bullet pages legible. Replace them and add typography in `wwwroot/css/site.css` (and `Views/Shared/_Layout.cshtml`) once wireframes and branding decisions are settled.
+> **UI concepts are already designed and owned by Alex Berin (Frontend Lead).** Alex owns all visual design implementation, typography, color tokens, and layout polish in `wwwroot/css/site.css`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`, and Stage 2 Razor views (`feat/ui-<feature>`). Backend developers must not edit `wwwroot/css/`, `wwwroot/js/`, or `_Layout.cshtml` or add custom styles to placeholder views.
+
+## Backend-to-Frontend handoff contract
+
+CCIScovery separates backend functionality from UI polish using a 2-stage handoff:
+
+1. **Stage 1 — Backend functional views (Levy & Charles):**
+   - Provide a minimal, unstyled `.cshtml` view using bare semantic HTML so controller actions and `WebApplicationFactory` integration tests run end to end.
+   - Lock down the exact `@model` type, route targets (`asp-action` / `asp-controller`), form input names (`asp-for` / `name`), `[ValidateAntiForgeryToken]` antiforgery bindings, and standard `TempData` flash keys (`TempData["SuccessMessage"]`, `TempData["ErrorMessage"]`, `TempData["InfoMessage"]`).
+2. **Stage 2 — Final UI implementation (Alex Berin):**
+   - Replaces or styles the placeholder `.cshtml` views and shared assets in a dedicated `feat/ui-<feature>` PR using the finalized UI concepts (starting with `FE-A1` design system & `_Layout.cshtml`).
+   - Preserves every backend `@model`, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery binding so existing integration tests remain green.
 
 ## Layout and asset wiring
 
@@ -13,11 +24,11 @@ This guide helps Levy (Frontend), Xander (Documentation & UI/UX), and Charlotte 
 
 ## Semantic CSS hooks (`wwwroot/css/site.css`)
 
-Keep styling driven by semantic class names rather than inline styles so changing the palette or font later requires editing only `site.css`:
+Keep styling driven by semantic class names in `wwwroot/css/site.css` rather than inline styles so design updates remain centralized:
 
 | Hook | Purpose |
 | --- | --- |
-| `--cci-primary`, `--cci-primary-dark`, `--cci-accent`, `--cci-surface` | Starter theme variables for navbar, buttons, links, card accents, and background (safe to restyle anytime) |
+| `--cci-primary`, `--cci-primary-dark`, `--cci-accent`, `--cci-surface` | Theme variables in `site.css` for navbar, buttons, links, card accents, and surfaces |
 | `.event-card` | Discovery event card container and hover elevation |
 | `.badge-org` | Organization short-code badge (`AWSCC`, `GDG`, `ASCII`, etc.) |
 | `.seat-badge-open`, `.seat-badge-low`, `.seat-badge-full` | Seat availability status badges (`>5`, `1–5`, and `0` seats left) |
@@ -33,5 +44,5 @@ Keep styling driven by semantic class names rather than inline styles so changin
 
 - [ ] Every `<input>` and `<select>` has an explicit `<label for="...">` or `asp-for`
 - [ ] One `<h1>` per page with logical `<h2>`/`<h3>` hierarchy
-- [ ] Readable text contrast once the final palette is chosen (WCAG AA: `>= 4.5:1` for normal text)
+- [ ] Readable text contrast across the finalized palette (WCAG AA: `>= 4.5:1` for normal text)
 - [ ] Keyboard focus order and mobile layout verified at `375px` viewport width before opening a PR

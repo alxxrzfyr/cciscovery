@@ -5,10 +5,11 @@
 # per path below with each member's real GitHub username (for example "/docs/ @their-username"), then enable
 # "Require review from Code Owners" in the branch protection ruleset for prod.
 #
-#   Charles   /src/CCIScovery.Web/Models/  /src/CCIScovery.Web/Data/Migrations/  *Controller.cs
-#   Levy      /src/CCIScovery.Web/wwwroot/  *.cshtml
-#   Xander    /docs/  /README.md  /CONTRIBUTING.md
-#   Charlotte /tests/  /docs/qa-test-plan.md
+#   Alex Berin (@alxxrzfyr)  /src/CCIScovery.Web/Views/  /src/CCIScovery.Web/wwwroot/  /src/CCIScovery.Web/Data/AppDbContext.cs  /.github/  /scripts/
+#   Levy Delos Reyes         Track A backend (Registrations*, Bookmarks*, Attendance*)
+#   Charles Galano           Track B backend (Organizations*, Admin*, /src/CCIScovery.Web/Models/, /src/CCIScovery.Web/Data/Migrations/)
+#   Xander Rodriguez         /docs/  /README.md  /CONTRIBUTING.md
+#   Charlotte Almieda        /tests/  /docs/qa-test-plan.md
 
 *                          @alxxrzfyr
 /src/CCIScovery.Web/Data/  @alxxrzfyr

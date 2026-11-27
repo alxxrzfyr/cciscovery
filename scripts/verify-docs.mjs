@@ -16,7 +16,7 @@ const requiredFiles = [
   '.github/PULL_REQUEST_TEMPLATE.md', '.github/CODEOWNERS', '.github/workflows/ci.yml',
   '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/feature_request.yml', '.github/ISSUE_TEMPLATE/bug_report.yml',
   'logs/.gitkeep', 'logs/README.md',
-  'docs/README.md', 'docs/architecture.md', 'docs/runbook.md', 'docs/database-schema.md', 'docs/mvc-development-guide.md', 'docs/feature-contracts.md',
+  'docs/README.md', 'docs/architecture.md', 'docs/runbook.md', 'docs/database-schema.md', 'docs/mvc-development-guide.md', 'docs/feature-contracts.md', 'docs/roadmap.md',
   'docs/git-and-pr-guide.md', 'docs/frontend-ui-guide.md', 'docs/team-workflow.md', 'docs/qa-test-plan.md', 'docs/comp019-mapping.md', 'docs/decisions/README.md',
   'docs/decisions/0001-vertical-slice-architecture.md',
   'docs/decisions/0002-aspnet-core-identity-with-ef-core-sql-server.md',

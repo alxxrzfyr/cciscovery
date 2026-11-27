@@ -6,11 +6,14 @@ COMP 019 (*Applications Development and Emerging Technologies*) requires the fin
 
 | SDLC phase | Timeline | Repository evidence |
 | --- | --- | --- |
-| **Planning & Requirements** | Nov 22 – 25 | `docs/team-workflow.md`, `docs/architecture.md`, `docs/feature-contracts.md`, `.github/ISSUE_TEMPLATE/feature_request.yml` |
+| **Planning & Requirements** | Nov 22 – 25 | `docs/team-workflow.md`, `docs/architecture.md`, `docs/feature-contracts.md`, `docs/roadmap.md`, `.github/ISSUE_TEMPLATE/feature_request.yml` |
 | **Design** | Nov 22 – 25 | `docs/database-schema.md` (ERD), `docs/decisions/0001..0004` (ADRs), `docs/mvc-development-guide.md` |
-| **Implementation** | Nov 26 – Dec 8 | `src/CCIScovery.Web/Models/`, `Data/`, `Helpers/`, `Controllers/`, and `Views/` |
+| **Implementation** | Nov 26 – Dec 8 | `docs/roadmap.md`, `src/CCIScovery.Web/Models/`, `Data/`, `Helpers/`, `Controllers/`, and `Views/` (2-stage feature-sliced parallel workflow: Backend Track A by Levy, Backend Track B by Charles, Frontend UI by Alex) |
 | **Testing & QA** | Continuous (Nov 22 – Dec 12) | `tests/CCIScovery.Tests/`, `docs/qa-test-plan.md`, `.github/workflows/ci.yml` |
 | **Deployment & Handover** | Dec 13 – 15 | `docs/runbook.md`, `README.md`, `CHANGELOG.md`, `logs/` |
+
+> [!NOTE]
+> Implementation uses a **2-stage feature-sliced parallel workflow** tracked in [`docs/roadmap.md`](roadmap.md): Stage 1 delivers backend controllers, view models, minimal unstyled placeholder views, and xUnit tests across **Track A** (Levy Delos Reyes) and **Track B** (Charles Galano); Stage 2 implements the finalized Razor UI concepts and assets across every workspace (**Frontend Lead**: Alex Berin).
 
 ## 2. Model-View-Controller (MVC)
 

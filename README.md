@@ -219,8 +219,9 @@ git push -u origin feat/registrations-create-cancel
 | [Database schema](docs/database-schema.md) | Baseline ERD, constraints, delete rules, and seed data (owned by Charles) |
 | [MVC development guide](docs/mvc-development-guide.md) | Step-by-step recipe for building new MVC features |
 | [Feature contracts](docs/feature-contracts.md) | Live status and acceptance contracts for upcoming features |
+| [Development roadmap](docs/roadmap.md) | Per-person Task IDs, file allowlists, and strict guardrails for parallel development |
 | [Branching & PR guide](docs/git-and-pr-guide.md) | Branch-per-feature workflow, commit discipline, and PR template guide |
-| [Frontend & UI guide](docs/frontend-ui-guide.md) | Razor view conventions, Bootstrap 5 layout, accessibility, and placeholder styling notes |
+| [Frontend & UI guide](docs/frontend-ui-guide.md) | Razor view conventions, Bootstrap 5 layout, UI concept implementation (Alex Berin), and backend handoff contract |
 | [Team workflow](docs/team-workflow.md) | Role assignments, Git branching strategy, PR standards, and timeline |
 | [QA test plan](docs/qa-test-plan.md) | Criteria for Finals verification matrix and student usability script |
 | [COMP 019 mapping](docs/comp019-mapping.md) | SDLC, MVC, SOLID, Git, and QA mapping for the course documentation report |
@@ -238,11 +239,11 @@ Built by the PUP CCIS AppDev Group for **COMP 019 (Applications Development and 
 
 | Member | Primary role | Assignment |
 | --- | --- | --- |
-| **Levy Delos Reyes** | Lead / Frontend Developer | Razor views and Bootstrap 5 frontend |
-| **Alex Berin** | Project Coordinator / Backend Developer | `AppDbContext`, EF configurations, GitHub repository, and CI |
-| **Charles Galano** | Business Analyst / Backend Developer | Database schema evolution and backend feature slices |
-| **Xander Rodriguez** | Documentation & UI/UX Contributor | Requirements, documentation, and UI/UX |
-| **Almieda (Charlotte)** | QA Tester / UI/UX Designer | Test cases, usability testing, and QA verification |
+| **Alex Berin** (`@alxxrzfyr`) | Project Coordinator & Frontend Lead (All Frontend) | All Razor UI & assets (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`), implementing UI concepts across every workspace, plus GitHub repo, CI/CD, `.github/`, PR reviews, and `AppDbContext` coordination |
+| **Levy Delos Reyes** | Backend Developer (Track A: Student Journey & Attendance) | `Registrations`, `Bookmarks` & Personal Schedule, and `Attendance` backend (`Controllers/`, `Models/ViewModels/`, pure `Helpers/`, minimal unstyled placeholder views, and xUnit tests) |
+| **Charles Galano** | Backend Developer (Track B: Organization, Admin & Schema Evolution) | `Organizations` and `Admin` backend (`Controllers/`, `Models/ViewModels/`, minimal unstyled placeholder views, and xUnit tests) plus database schema evolution (`Models/` entities & `Data/Migrations/`, coordinated with Alex Berin) |
+| **Xander Rodriguez** | Business Analyst & Documentation | `docs/` narrative alignment, user stories, requirements, and COMP 019 final report |
+| **Charlotte Almieda** | QA Tester & Usability | `docs/qa-test-plan.md`, Criteria for Finals manual verification, 5+ student usability tests, and bug reports |
 
 <br>
 
