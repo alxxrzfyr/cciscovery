@@ -17,7 +17,7 @@ After cloning, run `dotnet tool restore` from the repository root to install the
    - Feature slice: `feat/<slice>-<short-description>` (for example `feat/registrations-create`)
    - Bug fix: `fix/<issue-number>-<short-description>`
    - Documentation: `docs/<topic>`
-2. Follow [`docs/vertical-slicing-guide.md`](docs/vertical-slicing-guide.md) so your controller, handler, view models, and Razor views stay together inside `src/CCIScovery.Web/Features/<Slice>/`.
+2. Follow [`docs/mvc-development-guide.md`](docs/mvc-development-guide.md) and [`docs/feature-contracts.md`](docs/feature-contracts.md) so controllers, view models, and Razor views follow standard ASP.NET Core MVC conventions under `src/CCIScovery.Web/`.
 3. Write unit tests under `tests/CCIScovery.Tests/Unit/` and integration tests under `tests/CCIScovery.Tests/Integration/` covering happy, denied, and invalid paths.
 4. Format all C# files with CSharpier and run the full check bar before pushing:
    ```powershell
@@ -33,7 +33,7 @@ After cloning, run `dotnet tool restore` from the repository root to install the
 
 If you modify an entity or EF Core configuration:
 
-1. Create a descriptive migration: `dotnet ef migrations add <MigrationName> --project src/CCIScovery.Web --output-dir Infrastructure/Data/Migrations`.
+1. Create a descriptive migration: `dotnet ef migrations add <MigrationName> --project src/CCIScovery.Web --output-dir Data/Migrations`.
 2. Test it against local `MSSQLLocalDB` with `dotnet ef database update --project src/CCIScovery.Web`.
 3. Never edit or delete a migration that has already been merged to `dev` or `prod`.
 4. Note the migration name in your PR's `Changes` and `Additional Notes` sections.

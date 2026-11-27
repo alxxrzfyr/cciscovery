@@ -7,8 +7,8 @@ CCIScovery uses a **one-branch-per-feature** workflow paired with a structured p
 | Branch | Purpose | Rule |
 | --- | --- | --- |
 | `prod` | Protected production and final-demo release branch | Pull requests only from `dev`; protected by GitHub branch ruleset (see below) |
-| `dev` | **Default branch** and shared integration branch for completed vertical slices | Pull requests from feature/fix/docs branches |
-| `feat/<slice>-<short-name>` | One vertical slice or focused capability | Created from latest `dev` |
+| `dev` | **Default branch** and shared integration branch for completed features | Pull requests from feature/fix/docs branches |
+| `feat/<feature>-<short-name>` | One focused MVC feature | Created from latest `dev` |
 | `fix/<issue>-<short-name>` | Targeted bug fix referencing a GitHub issue | Created from latest `dev` |
 | `docs/<topic>` | Documentation, README, or COMP 019 report updates | Created from latest `dev` |
 
@@ -37,12 +37,12 @@ From the repository root (`cciscovery/`):
 git checkout dev
 git pull origin dev
 
-# 2. Create one branch for your slice or task
+# 2. Create one branch for your feature or task
 git checkout -b feat/registrations-create-cancel
 
-# 3. Build your slice and commit logically as you go
+# 3. Build your feature and commit logically as you go
 git status
-git add src/CCIScovery.Web/Features/Registrations tests/CCIScovery.Tests/Integration/RegistrationsTests.cs
+git add src/CCIScovery.Web/Controllers/RegistrationsController.cs src/CCIScovery.Web/Views/Registrations tests/CCIScovery.Tests/Integration/RegistrationsTests.cs
 git commit -m "feat(registrations): add student event registration and seat check"
 
 # 4. Sync with dev before opening the PR
@@ -94,18 +94,18 @@ Do not add extra headings (`Motivation`, `Description`, `What/Why/How`, `Risks`,
 ```markdown
 ## Summary
 
-Adds the Registrations vertical slice so signed-in students can register for approved events and cancel existing registrations. This completes the core student participation step and enforces real-time seat updates on the Event Details page.
+Adds student event registration so signed-in students can register for approved events and cancel existing registrations. This completes the core student participation step and enforces real-time seat updates on the Event Details page.
 
 Closes #14
 
 ## Changes
 
 - Added
-  - Student registration creation (`POST /Registrations/Create`), cancellation (`POST /Registrations/Cancel/{id}`), and personal list (`GET /Registrations/Mine`) under `Features/Registrations/`.
+  - Student registration creation (`POST /Registrations/Create`), cancellation (`POST /Registrations/Cancel/{id}`), and personal list (`GET /Registrations/Mine`) in `RegistrationsController` and `Views/Registrations/`.
   - Cryptographic `CheckInToken` generation per confirmed registration.
   - Integration tests covering registration, seat decrement, duplicate rejection, cancellation, and cross-user denial.
 - Updated
-  - Enabled the live registration form button on `Features/Events/Details.cshtml` for authenticated students.
+  - Enabled the live registration form button on `Views/Events/Details.cshtml` for authenticated students.
 
 ## Testing & Verification
 
@@ -118,7 +118,7 @@ Closes #14
 ## Additional Notes
 
 - No new EF Core migration is required; uses existing `Registrations` table and `UNIQUE (UserId, EventId)` index.
-- QR ticket rendering is deferred to the `Attendance` slice (#16).
+- QR ticket rendering is deferred to the `Attendance` feature (#16).
 ```
 
 </details>

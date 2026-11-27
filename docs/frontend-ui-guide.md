@@ -1,15 +1,15 @@
 # Frontend & UI Guide
 
-This guide helps Levy (Frontend), Xander (Documentation & UI/UX), and Charlotte (UI/UX & QA) build consistent, responsive, accessible Razor views across all CCIScovery vertical slices without needing a Node.js asset pipeline.
+This guide helps Levy (Frontend), Xander (Documentation & UI/UX), and Charlotte (UI/UX & QA) build consistent, responsive, accessible Razor views across all CCIScovery features without needing a Node.js asset pipeline.
 
 > [!NOTE]
-> **No color palette or font family is finalized yet.** The starter variables in `wwwroot/css/site.css` (`--cci-primary`, `--cci-primary-dark`, `--cci-accent`, `--cci-surface`) are temporary placeholders purely to keep the tracer-bullet pages legible. Replace them and add typography in `wwwroot/css/site.css` (and `Features/Shared/_Layout.cshtml`) once wireframes and branding decisions are settled.
+> **No color palette or font family is finalized yet.** The starter variables in `wwwroot/css/site.css` (`--cci-primary`, `--cci-primary-dark`, `--cci-accent`, `--cci-surface`) are temporary placeholders purely to keep the tracer-bullet pages legible. Replace them and add typography in `wwwroot/css/site.css` (and `Views/Shared/_Layout.cshtml`) once wireframes and branding decisions are settled.
 
 ## Layout and asset wiring
 
 - **Bootstrap 5 & jQuery Validation** are bundled locally under `src/CCIScovery.Web/wwwroot/lib/`, so pages render offline and Visual Studio **F5** works with zero external build step.
-- **Global Razor defaults**: `src/CCIScovery.Web/Features/_ViewImports.cshtml` registers TagHelpers and shared namespaces (`Domain.Enums`, `Infrastructure.Display`, `Infrastructure.Time`), while `Features/_ViewStart.cshtml` applies `Features/Shared/_Layout.cshtml` to every view under `Features/`.
-- **Slice view placement**: Put views directly beside their controller (for example `Features/Registrations/Mine.cshtml`). Never create a root `Views/` folder.
+- **Global Razor defaults**: `src/CCIScovery.Web/Views/_ViewImports.cshtml` registers TagHelpers and shared namespaces (`Helpers`, `Models.Enums`, `Models.ViewModels`), while `Views/_ViewStart.cshtml` applies `Views/Shared/_Layout.cshtml` to every view under `Views/`.
+- **View placement**: Place Razor views in `src/CCIScovery.Web/Views/<Controller>/<Action>.cshtml` (for example `Views/Registrations/Mine.cshtml`).
 
 ## Semantic CSS hooks (`wwwroot/css/site.css`)
 
@@ -24,7 +24,7 @@ Keep styling driven by semantic class names rather than inline styles so changin
 
 ## Conventions for Razor views
 
-1. **Always declare a strongly-typed `@model`** using the full namespace (for example `@model CCIScovery.Web.Features.Events.EventListViewModel`).
+1. **Always declare a strongly-typed `@model`** using the full namespace (for example `@model CCIScovery.Web.Models.ViewModels.EventListViewModel`).
 2. **Format dates in Philippine time (`UTC+8`)** using `@PhilippineTime.ToLocal(utcDate)` and format enums using `@value.Label()` so `TechTalk` renders as `Tech Talk`.
 3. **Wire client-side validation & antiforgery** on every form view via `@section Scripts { <partial name="_ValidationScriptsPartial" /> }` and ASP.NET Core `<form asp-action="...">` TagHelpers.
 4. **Sanitize user-supplied URLs**: Render external links (such as `VenueMapUrl`) only after checking `Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps`, with `target="_blank" rel="noopener noreferrer"`.

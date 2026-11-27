@@ -2,7 +2,7 @@
 
 > **Ownership note:** Charles owns database schema evolution (coordinated with Berin on `AppDbContext` and migrations). This scaffold intentionally stops at the 5-table MVP baseline from the project brief (`AspNetUsers`/Identity, `Organizations`, `Events`, `Registrations`, `Bookmarks`) so Charles can evolve columns, indexes, or additional enhancement tables cleanly without undoing speculative schema work.
 
-CCIScovery uses **Entity Framework Core 10 (Code-First)** targeting **Microsoft SQL Server** (`AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>`). All configurations live as one-entity-per-file `IEntityTypeConfiguration<T>` classes under `src/CCIScovery.Web/Infrastructure/Data/Configurations/`.
+CCIScovery uses **Entity Framework Core 10 (Code-First)** targeting **Microsoft SQL Server** (`AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>`). All entity configurations are defined cleanly in `OnModelCreating` inside `src/CCIScovery.Web/Data/AppDbContext.cs`.
 
 ## Entity-Relationship Diagram
 

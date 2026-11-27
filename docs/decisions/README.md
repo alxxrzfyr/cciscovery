@@ -6,9 +6,10 @@ This directory records consequential architectural decisions for CCIScovery: cho
 
 | ID | Title | Status | Date |
 | --- | --- | --- | --- |
-| [0001](0001-vertical-slice-architecture.md) | Vertical Slice Architecture inside ASP.NET Core MVC | Accepted | 2026-11-22 |
+| [0001](0001-vertical-slice-architecture.md) | Vertical Slice Architecture inside ASP.NET Core MVC | Superseded by [0004](0004-standard-mvc-folder-structure.md) | 2026-11-22 |
 | [0002](0002-aspnet-core-identity-with-ef-core-sql-server.md) | ASP.NET Core Identity with EF Core Code-First on SQL Server | Accepted | 2026-11-22 |
 | [0003](0003-net10-lts-bootstrap5-and-serilog-file-logging.md) | .NET 10 LTS, Bootstrap 5, Serilog File Logging, and CSharpier | Accepted | 2026-11-22 |
+| [0004](0004-standard-mvc-folder-structure.md) | Standard ASP.NET Core MVC Folder Structure | Accepted | 2026-11-27 |
 
 ## When to write a new ADR
 

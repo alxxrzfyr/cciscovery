@@ -68,7 +68,7 @@ node scripts/verify-docs.mjs
 A pass means:
 - `csharpier check` exits `0` with zero unformatted `.cs` files.
 - `dotnet build` reports `0 Warning(s)` and `0 Error(s)`.
-- `dotnet test` passes all unit tests (`EventCapacityCalculator`, `FeatureViewLocationExpander`, normalization) and integration tests (`/health`, security headers, SQL `UNIQUE` & FK constraints, Auth/RBAC boundaries, and Event Discovery filters/visibility).
+- `dotnet test` passes all unit tests (`EventCapacityCalculator`, `ModelAndHelperTests`) and integration tests (`/health`, security headers, SQL `UNIQUE` & FK constraints, Auth/RBAC boundaries, and Event Discovery filters/visibility).
 - `verify-docs.mjs` exits `0` with all required files present, zero stub markers, and zero broken relative links.
 
 ## Release
@@ -76,7 +76,7 @@ A pass means:
 Before merging to `prod` or preparing the final COMP 019 presentation build:
 
 1. Run the four Verify commands above cleanly on the target branch.
-2. Confirm any new EF Core model changes have a corresponding migration in `src/CCIScovery.Web/Infrastructure/Data/Migrations/` and that `dotnet ef database update --project src/CCIScovery.Web` succeeds on a clean database.
+2. Confirm any new EF Core model changes have a corresponding migration in `src/CCIScovery.Web/Data/Migrations/` and that `dotnet ef database update --project src/CCIScovery.Web` succeeds on a clean database.
 3. Confirm `appsettings.json` keeps `Database:AutoMigrate: false` and `Database:SeedDemoData: false` so production deployments never auto-seed demo credentials.
 4. Check GitHub Actions CI (`ci.yml`) is green on the pull request and PR description follows `.github/PULL_REQUEST_TEMPLATE.md`.
 

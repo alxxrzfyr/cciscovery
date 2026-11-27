@@ -1,16 +1,10 @@
 using System.Globalization;
-using CCIScovery.Web.Domain.Entities;
-using CCIScovery.Web.Domain.Enums;
-using CCIScovery.Web.Features.Events;
-using CCIScovery.Web.Infrastructure.Data;
-using CCIScovery.Web.Infrastructure.Health;
-using CCIScovery.Web.Infrastructure.Logging;
-using CCIScovery.Web.Infrastructure.Mvc;
-using CCIScovery.Web.Infrastructure.Options;
-using CCIScovery.Web.Infrastructure.Security;
+using CCIScovery.Web.Data;
+using CCIScovery.Web.Helpers;
+using CCIScovery.Web.Models;
+using CCIScovery.Web.Models.Enums;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
@@ -96,19 +90,14 @@ builder
         policy.RequireRole(AppRoles.Organization, AppRoles.Administrator)
     );
 
-// 4. Vertical-slice MVC, operational health checks, and feature handlers
+// 4. Standard ASP.NET Core MVC & operational health checks
 builder.Services.AddProblemDetails();
 builder.Services.AddControllersWithViews();
-builder.Services.Configure<RazorViewEngineOptions>(options =>
-    options.ViewLocationExpanders.Add(new FeatureViewLocationExpander())
-);
 
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
 builder.Services.AddHostedService<DatabaseInitializer>();
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<ListEventsQuery>();
-builder.Services.AddScoped<EventDetailsQuery>();
 
 var app = builder.Build();
 

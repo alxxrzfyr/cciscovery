@@ -1,6 +1,6 @@
 # ADR 0001: Vertical Slice Architecture inside ASP.NET Core MVC
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0004](0004-standard-mvc-folder-structure.md)
 - **Date:** 2026-11-22
 - **Deciders:** CCIScovery Team (AppDev Group, COMP 019)
 

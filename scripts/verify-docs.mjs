@@ -14,17 +14,15 @@ const requiredFiles = [
   'README.md', 'LICENSE', 'CONTRIBUTING.md', 'CHANGELOG.md', 'AGENTS.md', '.gitignore', '.editorconfig', '.gitattributes', 'global.json',
   'Directory.Build.props', 'Directory.Packages.props', 'dotnet-tools.json', '.csharpierrc.json', '.csharpierignore',
   '.github/PULL_REQUEST_TEMPLATE.md', '.github/CODEOWNERS', '.github/workflows/ci.yml',
-  '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/feature_slice.yml', '.github/ISSUE_TEMPLATE/bug_report.yml',
+  '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/feature_request.yml', '.github/ISSUE_TEMPLATE/bug_report.yml',
   'logs/.gitkeep', 'logs/README.md',
-  'docs/README.md', 'docs/architecture.md', 'docs/runbook.md', 'docs/database-schema.md', 'docs/vertical-slicing-guide.md',
+  'docs/README.md', 'docs/architecture.md', 'docs/runbook.md', 'docs/database-schema.md', 'docs/mvc-development-guide.md', 'docs/feature-contracts.md',
   'docs/git-and-pr-guide.md', 'docs/frontend-ui-guide.md', 'docs/team-workflow.md', 'docs/qa-test-plan.md', 'docs/comp019-mapping.md', 'docs/decisions/README.md',
   'docs/decisions/0001-vertical-slice-architecture.md',
   'docs/decisions/0002-aspnet-core-identity-with-ef-core-sql-server.md',
   'docs/decisions/0003-net10-lts-bootstrap5-and-serilog-file-logging.md',
-  'src/CCIScovery.Web/Features/README.md', 'tests/CCIScovery.Tests/README.md',
-  'src/CCIScovery.Web/Features/Registrations/README.md', 'src/CCIScovery.Web/Features/Bookmarks/README.md',
-  'src/CCIScovery.Web/Features/Attendance/README.md', 'src/CCIScovery.Web/Features/Organizations/README.md',
-  'src/CCIScovery.Web/Features/Admin/README.md',
+  'docs/decisions/0004-standard-mvc-folder-structure.md',
+  'tests/CCIScovery.Tests/README.md',
 ];
 for (const file of requiredFiles) if (!exists(file)) fail(`Missing required file: ${file}`);
 

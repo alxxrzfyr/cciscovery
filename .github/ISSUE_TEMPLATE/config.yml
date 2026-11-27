@@ -2,4 +2,4 @@ blank_issues_enabled: false
 contact_links:
   - name: Read the docs first
     url: https://github.com/alxxrzfyr/cciscovery/blob/dev/docs/README.md
-    about: Architecture, runbook and the vertical slicing guide answer most setup questions.
+    about: Architecture, runbook, and the MVC development guide answer most setup questions.

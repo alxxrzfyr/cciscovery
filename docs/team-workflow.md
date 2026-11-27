@@ -6,17 +6,17 @@ CCIScovery is developed by the five-member AppDev Group for **COMP 019 – Appli
 
 | Member | Brief role | Secondary role | Primary repository ownership |
 | --- | --- | --- | --- |
-| **Delos Reyes (Charles)** | Lead / Backend Developer | Database & workflows | `Domain/`, EF Core migrations, backend handlers for `Registrations`, `Bookmarks`, `Attendance`, `Organizations`, `Admin` |
-| **Berin** | Project Coordinator | Backend Developer | `AppDbContext`, EF configurations, GitHub repository, CI/CD, PR & issue templates, code reviews |
-| **Rodriguez (Levy)** | Documentation | Frontend Contributor | Razor views (`.cshtml`), `wwwroot/css/`, `wwwroot/js/`, responsive Bootstrap 5 UI across all slices |
+| **Delos Reyes (Charles)** | Lead / Backend Developer | Database & workflows | `Models/`, EF Core migrations (`Data/Migrations/`), backend logic for `Registrations`, `Bookmarks`, `Attendance`, `Organizations`, `Admin` |
+| **Berin** | Project Coordinator | Backend Developer | `AppDbContext`, GitHub repository, CI/CD, PR & issue templates, code reviews |
+| **Rodriguez (Levy)** | Documentation | Frontend Contributor | Razor views (`Views/**/*.cshtml`), `wwwroot/css/`, `wwwroot/js/`, responsive Bootstrap 5 UI |
 | **Galano (Xander)** | Business Analyst | Documentation & UI/UX | `docs/`, `README.md`, user stories, wireframes, COMP 019 final report alignment |
 | **Almieda (Charlotte)** | QA Tester | UI/UX Designer | `tests/`, `docs/qa-test-plan.md`, use cases, bug reports, usability testing |
 
 ## Git branching strategy
 
 - **`prod`:** Protected production/demo release branch with branch rules enabled (no direct pushes, required PR review, required green CI status checks, no force-push or deletion). Receives merges only from `dev` at milestones.
-- **`dev`:** Default repository branch and shared integration branch for completed vertical slices during active sprints.
-- **Feature branches (`feat/<slice>-<short-name>`):** One vertical slice or tightly scoped task per branch created from `dev` (for example `feat/registrations-create-cancel`, `feat/attendance-qr-checkin`).
+- **`dev`:** Default repository branch and shared integration branch for completed features during active sprints.
+- **Feature branches (`feat/<feature>-<short-name>`):** One focused MVC feature or task per branch created from `dev` (for example `feat/registrations-create-cancel`, `feat/attendance-qr-checkin`).
 - **Bug fix branches (`fix/<issue>-<short-name>`):** Targeted fixes referencing a GitHub issue number created from `dev`.
 - **Documentation branches (`docs/<topic>`):** Updates to `docs/`, `README.md`, or COMP 019 artifacts created from `dev`.
 

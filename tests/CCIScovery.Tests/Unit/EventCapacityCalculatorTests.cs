@@ -1,5 +1,5 @@
-using CCIScovery.Web.Domain.Enums;
-using CCIScovery.Web.Features.Events;
+using CCIScovery.Web.Helpers;
+using CCIScovery.Web.Models.Enums;
 
 namespace CCIScovery.Tests.Unit;
 

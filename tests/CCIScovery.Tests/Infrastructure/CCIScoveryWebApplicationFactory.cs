@@ -1,4 +1,4 @@
-using CCIScovery.Web.Infrastructure.Data;
+using CCIScovery.Web.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
