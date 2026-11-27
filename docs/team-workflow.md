@@ -6,9 +6,9 @@ CCIScovery is developed by the five-member AppDev Group for **COMP 019 – Appli
 
 | Member | Brief role | Track / Secondary focus | Primary repository ownership |
 | --- | --- | --- | --- |
-| **Alex Berin** (`@alxxrzfyr`) | Project Coordinator & Frontend Lead | All Frontend UI & App Service | All Razor UI & assets (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`) implementing finalized UI concepts, plus GitHub repo, CI/CD, `.github/`, PR reviews, Azure App Service hosting, and `AppDbContext` coordination |
+| **Alex Berin** (`@alxxrzfyr`) | Project Coordinator & Frontend Lead | All Frontend UI & CI/CD | All Razor UI & assets (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`) implementing finalized UI concepts, plus GitHub repo, CI/CD, `.github/`, PR reviews, and `AppDbContext` coordination |
 | **Levy Delos Reyes** | Backend Developer | Track A: Student Journey & Attendance | `Registrations`, `Bookmarks` & Personal Schedule, and `Attendance` backend (`Controllers/`, `Models/ViewModels/`, pure `Helpers/`, minimal unstyled placeholder views, and xUnit tests) |
-| **Charles Galano** | Backend Developer | Track B: Organization, Admin & Database | `Organizations` and `Admin` backend (`Controllers/`, `Models/ViewModels/`, minimal unstyled placeholder views, and xUnit tests), database schema evolution (`Models/` entities & `Data/Migrations/`, coordinated with Alex Berin), and **Azure SQL Database + SSMS** setup |
+| **Charles Galano** | Backend Developer | Track B: Organization, Admin & Cloud/DB | `Organizations` and `Admin` backend (`Controllers/`, `Models/ViewModels/`, minimal unstyled placeholder views, and xUnit tests), database schema evolution (`Models/` entities & `Data/Migrations/`, coordinated with Alex Berin), and **Azure account (Azure SQL, SSMS & App Service portal/env vars)** |
 | **Xander Rodriguez** | Business Analyst & Documentation | COMP 019 Alignment | `docs/` narrative alignment, user stories, requirements, and COMP 019 final report |
 | **Charlotte Almieda** | QA Tester & Usability | Verification & Usability | `docs/qa-test-plan.md`, Criteria for Finals manual verification, 5+ student usability tests, and bug reports |
 

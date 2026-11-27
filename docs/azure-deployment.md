@@ -5,8 +5,8 @@ CCIScovery is designed to run **all-in-one on Microsoft Azure** (**Azure App Ser
 - **No Vercel or Cloudflare required:** Azure App Service hosts the `.NET 10` ASP.NET Core MVC web app directly on `https://<app-name>.azurewebsites.net` with managed HTTPS.
 - **No SSMS required to run the app:** Your app connects directly to Azure SQL Database using an environment variable. SSMS (or Azure Portal Query Editor) is only an optional viewer for inspecting tables.
 - **Role split for cloud setup:**
-  - **Charles Galano** (with optional assist from **Levy Delos Reyes**) owns **Part 1** & **Part 5**: creating the Azure SQL Server + `CCIScoveryDb`, configuring the firewall, connecting SSMS, optionally verifying EF Core migrations via gitignored `appsettings.Local.json`, and sharing the Azure SQL connection string **privately** (never in Git) with Alex.
-  - **Alex Berin (`@alxxrzfyr`)** owns **Parts 2–4**: Azure App Service hosting, pasting environment variables in Azure Portal, and triggering `prod` deployments.
+  - **Charles Galano** (with optional assist from **Levy Delos Reyes**) owns the **Azure account** (**Parts 1, 2, 4 & 5**): creating Azure SQL Server + `CCIScoveryDb`, configuring the firewall, connecting SSMS, creating the Azure App Service + pasting environment variables in Azure Portal, and sharing the App Service name + Publish Profile **privately** (never in Git) with Alex.
+  - **Alex Berin (`@alxxrzfyr`)** owns **Part 3** (GitHub Actions CI/CD, adding `AZURE_WEBAPP_NAME` / `AZURE_WEBAPP_PUBLISH_PROFILE` to GitHub Settings, and triggering `prod` deployments).
   - **Daily AI coding safety:** During `BE-L*` and `BE-C*` coding tasks, Levy and Charles switch back to `MSSQLLocalDB` so coding agents never touch live Azure SQL data.
 
 ---
