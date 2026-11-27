@@ -2,8 +2,9 @@
     ViewData["Title"] = "Access denied";
 }
 
-<div class="text-center py-5">
-    <h1 class="display-6">You do not have access to this page</h1>
-    <p class="lead text-muted">Your account role does not allow this action. If you think this is a mistake, contact a CCIS administrator.</p>
-    <a class="btn btn-primary" asp-controller="Events" asp-action="Index">Back to events</a>
+<div class="cci-glass-card cci-error-card text-center mx-auto">
+    <span class="badge badge-org mb-3">403</span>
+    <h1>You do not have access to this page</h1>
+    <p class="text-muted">Your account role does not allow this action. If this was unexpected, contact a CCIS administrator.</p>
+    <a class="btn btn-cci-gold mt-2" asp-controller="Events" asp-action="Index">Back to events</a>
 </div>
