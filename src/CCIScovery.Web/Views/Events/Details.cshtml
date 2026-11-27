@@ -1,3 +1,4 @@
+@using System.Globalization
 @model CCIScovery.Web.Models.ViewModels.EventDetailViewModel
 @{
     ViewData["Title"] = Model.Title;
@@ -8,64 +9,86 @@
         && mapUri.Scheme == Uri.UriSchemeHttps
             ? mapUri.AbsoluteUri
             : null;
+    var schedule = new[]
+    {
+        (Label: "Starts", Utc: Model.StartDateUtc),
+        (Label: "Ends", Utc: Model.EndDateUtc),
+        (Label: "Register by", Utc: Model.RegistrationDeadlineUtc)
+    };
 }
 
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
+<nav class="mb-4" aria-label="Breadcrumb">
+    <ol class="breadcrumb small mb-0">
         <li class="breadcrumb-item"><a asp-controller="Events" asp-action="Index">Events</a></li>
-        <li class="breadcrumb-item active" aria-current="page">@Model.Title</li>
+        <li class="breadcrumb-item active text-break" aria-current="page">@Model.Title</li>
     </ol>
 </nav>
 
 <div class="row g-4">
     <div class="col-lg-8">
-        <div class="mb-2 d-flex flex-wrap gap-1">
-            <span class="badge badge-org">@Model.OrganizationShortCode</span>
-            <span class="badge text-bg-light border">@Model.Category.Label()</span>
-            <span class="badge text-bg-light border">@Model.EventType.Label()</span>
-        </div>
-        <h1 class="h2">@Model.Title</h1>
-        <p class="text-muted">Hosted by @Model.OrganizationName</p>
-        <p style="white-space: pre-line">@Model.Description</p>
+        <article class="cci-card p-3 p-sm-4 p-xl-5">
+            <header class="border-bottom pb-4 mb-4">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge badge-org">@Model.OrganizationShortCode</span>
+                    <span class="badge bg-body-tertiary text-body-tertiary border">@Model.Category.Label()</span>
+                    <span class="badge bg-body-tertiary text-body-tertiary border">@Model.EventType.Label()</span>
+                </div>
+                <h1 class="display-5 fw-semibold text-break mb-2">@Model.Title</h1>
+                <p class="text-muted text-break mb-0">Hosted by @Model.OrganizationName</p>
+            </header>
+            <h2 class="h5 mb-3">About this event</h2>
+            <p class="text-body-tertiary text-break mb-0" style="white-space: pre-line">@Model.Description</p>
+        </article>
     </div>
 
-    <aside class="col-lg-4">
-        <div class="card">
-            <div class="card-body">
-                <h2 class="h6 text-uppercase text-muted">Schedule</h2>
-                <p class="mb-1"><strong>Starts:</strong> @PhilippineTime.ToLocal(Model.StartDateUtc).ToString("ddd, MMM d, yyyy h:mm tt")</p>
-                <p class="mb-1"><strong>Ends:</strong> @PhilippineTime.ToLocal(Model.EndDateUtc).ToString("ddd, MMM d, yyyy h:mm tt")</p>
-                <p class="mb-3"><strong>Register by:</strong> @PhilippineTime.ToLocal(Model.RegistrationDeadlineUtc).ToString("ddd, MMM d, yyyy h:mm tt")</p>
-
-                <h2 class="h6 text-uppercase text-muted">Venue</h2>
-                <p class="mb-3">
-                    @Model.Venue
-                    @if (safeMapUrl is not null)
+    <aside class="col-lg-4" aria-label="Event information">
+        <div class="cci-glass-card p-3 p-sm-4">
+            <section aria-labelledby="event-schedule">
+                <h2 id="event-schedule" class="h5 mb-1">Schedule</h2>
+                <p class="small text-muted mb-3">Philippine time (UTC+8)</p>
+                <dl class="row g-2 small mb-0">
+                    @foreach (var entry in schedule)
                     {
-                        <br />
-                        <a href="@safeMapUrl" target="_blank" rel="noopener noreferrer">Open in maps</a>
+                        var local = PhilippineTime.ToLocal(entry.Utc);
+                        var stamp = new DateTimeOffset(local.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+                        <dt class="col-4 fw-semibold">@entry.Label</dt>
+                        <dd class="col-8 mb-0 text-body-tertiary"><time datetime="@stamp">@local.ToString("ddd, dd MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></dd>
                     }
-                </p>
+                </dl>
+            </section>
 
-                <h2 class="h6 text-uppercase text-muted">Seats</h2>
-                <p class="mb-1"><span class="badge @seatClass">@(Model.RemainingSeats == 0 ? "Full" : $"{Model.RemainingSeats} of {Model.Capacity} seats left")</span></p>
+            <section class="border-top mt-4 pt-3" aria-labelledby="event-venue">
+                <h2 id="event-venue" class="h5 mb-2">Venue</h2>
+                <p class="small text-body-tertiary text-break mb-0">@Model.Venue</p>
+                @if (safeMapUrl is not null)
+                {
+                    <a class="d-inline-block small py-2" href="@safeMapUrl" target="_blank" rel="noopener noreferrer">Open in maps</a>
+                }
+            </section>
+
+            <section class="border-top mt-4 pt-3" aria-labelledby="event-seats">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h2 id="event-seats" class="h5 mb-0">Seats</h2>
+                    <span class="badge @seatClass">@(Model.RemainingSeats == 0 ? "Full" : $"{Model.RemainingSeats} of {Model.Capacity} seats left")</span>
+                </div>
                 <div class="progress mb-3" role="progressbar" aria-label="Seats filled" aria-valuenow="@Model.PercentFilled" aria-valuemin="0" aria-valuemax="100">
                     <div class="progress-bar" style="width: @(Model.PercentFilled)%; background-color: var(--cci-primary)"></div>
                 </div>
 
                 @if (!Model.RegistrationOpen)
                 {
-                    <button class="btn btn-secondary w-100" disabled>Registration closed</button>
+                    <button type="button" class="btn btn-secondary w-100 py-2" disabled>Registration closed</button>
                 }
                 else if (User.Identity?.IsAuthenticated == true)
                 {
-                    <button class="btn btn-primary w-100" disabled title="Student event registration is scheduled in the Registrations feature">Registration opens soon</button>
+                    <button type="button" class="btn btn-cci-gold w-100 py-2" disabled aria-describedby="registration-note" title="Online registration for this event is not available yet">Registration opens soon</button>
+                    <p id="registration-note" class="small text-muted mt-2 mb-0">Online registration is not available yet.</p>
                 }
                 else
                 {
-                    <a class="btn btn-primary w-100" asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@Context.Request.Path">Sign in to register</a>
+                    <a class="btn btn-cci-gold w-100 py-2" asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@Context.Request.Path">Sign in to register</a>
                 }
-            </div>
+            </section>
         </div>
     </aside>
 </div>
