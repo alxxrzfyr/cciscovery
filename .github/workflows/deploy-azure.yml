@@ -1,0 +1,63 @@
+name: deploy-azure
+
+# Ready-to-trigger Azure App Service deployment workflow (manual dispatch for now).
+# Once AZURE_WEBAPP_NAME (Repository Variable) and AZURE_WEBAPP_PUBLISH_PROFILE (Repository Secret)
+# are configured in GitHub Settings, you may optionally uncomment the push trigger below
+# to auto-deploy whenever prod is updated:
+#
+# on:
+#   push:
+#     branches: [prod]
+#   workflow_dispatch:
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore NuGet packages
+        run: dotnet restore CCIScovery.sln
+
+      - name: Build with warnings as errors
+        run: dotnet build CCIScovery.sln --no-restore --configuration Release /warnaserror
+
+      - name: Run unit and integration tests
+        run: dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
+
+      - name: Publish CCIScovery.Web
+        run: dotnet publish src/CCIScovery.Web/CCIScovery.Web.csproj --configuration Release --output ./publish
+
+      - name: Verify Azure deployment configuration
+        env:
+          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          HAS_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE != '' }}
+        run: |
+          if [ -z "$AZURE_WEBAPP_NAME" ] || [ "$HAS_PUBLISH_PROFILE" != "true" ]; then
+            echo "::error::Configure Repository Variable AZURE_WEBAPP_NAME and Repository Secret AZURE_WEBAPP_PUBLISH_PROFILE in GitHub Settings before running deploy-azure."
+            exit 1
+          fi
+
+      - name: Deploy to Azure App Service
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ./publish

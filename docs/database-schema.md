@@ -2,7 +2,7 @@
 
 > **Ownership note:** **Charles Galano** owns database schema evolution (`Models/` entities and `Data/Migrations/`, coordinated with **Alex Berin** on `AppDbContext`); **Levy Delos Reyes** does not modify the database schema or create migrations. The current **5-table MVP baseline** (`AspNetUsers`/Identity, `Organizations`, `Events`, `Registrations`, `Bookmarks`) supports all remaining feature slices without mandatory schema changes.
 
-CCIScovery uses **Entity Framework Core 10 (Code-First)** targeting **Microsoft SQL Server** (`AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>`). All entity configurations are defined cleanly in `OnModelCreating` inside `src/CCIScovery.Web/Data/AppDbContext.cs`.
+CCIScovery uses **Entity Framework Core 10 (Code-First)** targeting **Microsoft SQL Server** (**Azure SQL Database** in cloud production, **SQL Server LocalDB** for local development and offline fallback) via `AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>, int>`. All entity configurations are defined cleanly in `OnModelCreating` inside `src/CCIScovery.Web/Data/AppDbContext.cs`.
 
 ## Entity-Relationship Diagram
 
@@ -97,7 +97,7 @@ Foreign-key delete behaviors are explicitly chosen to avoid SQL Server multiple 
 - `Bookmarks.UserId → AspNetUsers.Id`: `Restrict`
 - `Bookmarks.EventId → Events.EventId`: `Cascade`
 
-## Seeded local development data
+## Seeded local development & cloud bootstrap data
 
 When `ASPNETCORE_ENVIRONMENT=Development` and `Database:SeedDemoData=true`, `DemoDataSeeder` idempotently creates:
 
@@ -105,3 +105,5 @@ When `ASPNETCORE_ENVIRONMENT=Development` and `Database:SeedDemoData=true`, `Dem
 - **8 CCIS organizations**: `AWSCC`, `GDG`, `ASCII`, `IBITS`, `TPG`, `MCC`, `JBECP` (`Verified`), and `CNCP` (`Pending`).
 - **3 demo accounts**: `admin@cciscovery.local` (`Admin@123!`), `org.awscc@cciscovery.local` (`OrgRep@123!`), and `student@cciscovery.local` (`Student@123!`).
 - **6 sample events**: 5 `Approved` events across varied categories/types/capacities (including one 1-seat full hackathon and one workshop with 1 confirmed registration) plus 1 `PendingApproval` event (`MCC Game Dev Night (Pending Review)`) verifying unapproved events stay hidden from public discovery.
+
+In cloud `Production` (Azure App Service + Azure SQL Database), `Database:SeedDemoData` is refused. Instead, setting `Database__SeedOrganizations=true` populates the 8 canonical CCIS organizations without demo credentials, and `Database__BootstrapAdminEmail` + `Database__BootstrapAdminPassword` create the initial `Administrator` account (see [`azure-deployment.md`](azure-deployment.md)).

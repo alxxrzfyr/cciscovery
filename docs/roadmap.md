@@ -133,10 +133,10 @@ Stop immediately after <TASK_ID> is verified.
 
 | Task ID | Window | Owner | Scope & Deliverables | Done When |
 | --- | --- | --- | --- | --- |
-| `DOC-X1` | Dec 1 – Dec 10 | Xander Rodriguez | COMP 019 mapping & documentation alignment (`docs/comp019-mapping.md`, `docs/architecture.md`, `docs/database-schema.md`, `README.md`) | User stories, requirements traceability, and implemented MVC workflows align with live code and pass `node scripts/verify-docs.mjs` |
+| `DOC-X1` | Dec 1 – Dec 10 | Xander Rodriguez | Formal COMP 019 report drafting in **Google Docs** (using repo `docs/` as technical reference) + repo alignment (`docs/comp019-mapping.md`, `docs/architecture.md`, `docs/database-schema.md`, `README.md`) | Google Docs sections, user stories, requirements traceability, and implemented MVC workflows align with live code and pass `node scripts/verify-docs.mjs` |
 | `QA-CH1` | Dec 9 – Dec 12 | Charlotte Almieda | Criteria for Finals QA matrix (`docs/qa-test-plan.md`): end-to-end role checks (`Student`, `Organization`, `Administrator`), boundary validation, and regression logging | Every feature slice verified against acceptance criteria with all defects logged and re-tested |
 | `QA-CH2` | Dec 9 – Dec 12 | Charlotte Almieda | 5+ student usability tests & responsive/accessibility audit (`375px` viewport, keyboard navigation, contrast) | Usability findings documented in `docs/qa-test-plan.md` and critical UX issues resolved before demo freeze |
-| `DOC-X2` | Dec 11 – Dec 14 | Xander Rodriguez | COMP 019 final report compilation & PDF export | Final submission package matches frozen `prod` demo and passes documentation review |
+| `DOC-X2` | Dec 11 – Dec 14 | Xander Rodriguez | COMP 019 final report compilation & PDF export from **Google Docs** | Final submission PDF matches frozen `prod` demo and passes documentation review |
 
 ---
 
@@ -147,4 +147,4 @@ Stop immediately after <TASK_ID> is verified.
 | **Nov 27 – Dec 1** | **Core Event Lifecycle & UI Foundation** | `FE-A1`, `FE-A2`, `FE-A3`, `BE-L1`, `BE-L2`, `BE-C1`, `BE-C2`, `BE-C3` | Design shell live; students register/cancel and see status on details; organizers create/edit/submit events; admins approve/return pending events |
 | **Dec 2 – Dec 6** | **Moderation, Bookmarks, Schedule & Attendance** | `FE-A4`, `FE-A5`, `BE-L3`, `BE-L4`, `BE-L5`, `BE-C4`, `BE-C5` | Bookmarks and `/Schedule` conflict detection live; QR ticket & check-in backend complete; org verification & user role management live; Student, Org, and Admin UIs styled |
 | **Dec 7 – Dec 12** | **Attendance UI, QA, Usability Testing & Bug Fixes** | `FE-A6`, `QA-CH1`, `QA-CH2`, `DOC-X1` | QR ticket & scanner UI styled; `375px` and WCAG AA verified; Criteria for Finals QA pass and 5+ student usability tests completed; bugs fixed |
-| **Dec 13 – Dec 15** | **Demo Freeze & Final Submission** | `DOC-X2`, `dev` → `prod` merge, rehearsal | Demo database & seed accounts verified on `prod`; COMP 019 PDF exported and submitted before Dec 15, 2026 11:59 PM |
+| **Dec 13 – Dec 15** | **Demo Freeze & Final Submission** | `DOC-X2`, `dev` → `prod` merge, Azure cutover, rehearsal | Azure App Service + Azure SQL Database live (`docs/azure-deployment.md`) with LocalDB offline fallback verified; COMP 019 PDF exported and submitted before Dec 15, 2026 11:59 PM |

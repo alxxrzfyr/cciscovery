@@ -39,20 +39,22 @@ public static class DemoDataSeeder
         }
     }
 
-    public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    /// <summary>Idempotently ensures the 8 canonical PUP CCIS student organizations exist without creating demo credentials.</summary>
+    public static async Task EnsureOrganizationsAsync(
+        IServiceProvider services,
+        CancellationToken cancellationToken = default
+    )
     {
-        await EnsureRolesAsync(services, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
-        if (await db.Organizations.AnyAsync(cancellationToken))
-        {
-            return;
-        }
+        var existingCodes = (
+            await db.Organizations.AsNoTracking().Select(o => o.ShortCode).ToListAsync(cancellationToken)
+        ).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var organizations = new[]
+        var canonical = new[]
         {
             Org("AWSCC", "AWS Cloud Club", OrganizationStatus.Verified),
             Org("GDG", "Google Developer Group", OrganizationStatus.Verified),
@@ -63,8 +65,77 @@ public static class DemoDataSeeder
             Org("JBECP", "JBECP", OrganizationStatus.Verified),
             Org("CNCP", "CNCP", OrganizationStatus.Pending),
         };
-        db.Organizations.AddRange(organizations);
-        await db.SaveChangesAsync(cancellationToken);
+
+        var missing = canonical.Where(o => !existingCodes.Contains(o.ShortCode)).ToList();
+        if (missing.Count > 0)
+        {
+            db.Organizations.AddRange(missing);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>Idempotently ensures an initial Administrator account exists from environment configuration.</summary>
+    public static async Task EnsureBootstrapAdminAsync(
+        IServiceProvider services,
+        string email,
+        string password,
+        string? fullName,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await EnsureRolesAsync(services, cancellationToken);
+
+        using var scope = services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var normalizedEmail = email.Trim();
+
+        var existing = await users.FindByEmailAsync(normalizedEmail);
+        if (existing is not null)
+        {
+            if (!await users.IsInRoleAsync(existing, AppRoles.Administrator))
+            {
+                Ensure(await users.AddToRoleAsync(existing, AppRoles.Administrator));
+            }
+            return;
+        }
+
+        var user = new ApplicationUser
+        {
+            UserName = normalizedEmail,
+            Email = normalizedEmail,
+            EmailConfirmed = true,
+            FullName = string.IsNullOrWhiteSpace(fullName) ? "CCIScovery Administrator" : fullName.Trim(),
+        };
+
+        Ensure(await users.CreateAsync(user, password));
+
+        var roleResult = await users.AddToRoleAsync(user, AppRoles.Administrator);
+        if (!roleResult.Succeeded)
+        {
+            await users.DeleteAsync(user);
+            Ensure(roleResult);
+        }
+    }
+
+    public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        await EnsureRolesAsync(services, cancellationToken);
+        await EnsureOrganizationsAsync(services, cancellationToken);
+
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+
+        if (await db.Events.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var organizations = await db.Organizations.ToListAsync(cancellationToken);
         var byCode = organizations.ToDictionary(o => o.ShortCode);
 
         var admin = await CreateUserAsync(
@@ -192,7 +263,7 @@ public static class DemoDataSeeder
         {
             ShortCode = code,
             Name = name,
-            Description = $"Demo profile for {name}. Replace with the organization's real description.",
+            Description = $"Official PUP CCIS student technology organization: {name}.",
             Status = status,
         };
 
@@ -244,6 +315,12 @@ public static class DemoDataSeeder
         int? organizationId
     )
     {
+        var existing = await users.FindByEmailAsync(email);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
         var user = new ApplicationUser
         {
             UserName = email,

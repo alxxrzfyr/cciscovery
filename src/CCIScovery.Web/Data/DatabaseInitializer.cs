@@ -38,6 +38,30 @@ public sealed partial class DatabaseInitializer(
         // Public registration depends on Student/Organization/Administrator roles even when demo seeding is off.
         await DemoDataSeeder.EnsureRolesAsync(services, cancellationToken);
 
+        if (settings.SeedOrganizations)
+        {
+            LogSeedingOrganizations(logger);
+            await DemoDataSeeder.EnsureOrganizationsAsync(services, cancellationToken);
+        }
+
+        var hasEmail = !string.IsNullOrWhiteSpace(settings.BootstrapAdminEmail);
+        var hasPassword = !string.IsNullOrWhiteSpace(settings.BootstrapAdminPassword);
+        if (hasEmail && hasPassword)
+        {
+            LogBootstrappingAdmin(logger);
+            await DemoDataSeeder.EnsureBootstrapAdminAsync(
+                services,
+                settings.BootstrapAdminEmail!,
+                settings.BootstrapAdminPassword!,
+                settings.BootstrapAdminFullName,
+                cancellationToken
+            );
+        }
+        else if (hasEmail || hasPassword)
+        {
+            LogBootstrapAdminIncomplete(logger);
+        }
+
         if (settings.SeedDemoData)
         {
             if (environment.IsProduction())
@@ -55,6 +79,21 @@ public sealed partial class DatabaseInitializer(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Applying EF Core migrations")]
     private static partial void LogApplyingMigrations(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Ensuring canonical CCIS organizations exist")]
+    private static partial void LogSeedingOrganizations(ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Ensuring configured bootstrap administrator account exists"
+    )]
+    private static partial void LogBootstrappingAdmin(ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Database:BootstrapAdminEmail and Database:BootstrapAdminPassword must both be set; skipping bootstrap administrator creation"
+    )]
+    private static partial void LogBootstrapAdminIncomplete(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Database:SeedDemoData is ignored in Production")]
     private static partial void LogSeedIgnoredInProduction(ILogger logger);

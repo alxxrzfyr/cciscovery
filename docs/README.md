@@ -6,6 +6,7 @@ This folder is the engineering reference for CCIScovery, the centralized technol
 
 - **[Architecture](architecture.md):** System overview, standard ASP.NET Core MVC structure, ownership boundaries, state lifecycles, principles, domain vocabulary, and accepted ADRs.
 - **[Runbook](runbook.md):** Local prerequisites, Visual Studio and CLI setup, SQL Server LocalDB configuration, EF Core migrations, verification commands, troubleshooting, and recovery.
+- **[Azure deployment & fallback](azure-deployment.md):** Step-by-step guide for hosting CCIScovery on Azure App Service + Azure SQL Database, inspecting tables in Query Editor or SSMS, and using LocalDB as an offline fallback.
 - **[Database schema](database-schema.md):** Baseline Entity-Relationship Diagram (ERD), table definitions, foreign-key delete rules, unique constraints, and local development seed accounts (schema evolution owned by Charles).
 - **[MVC development guide](mvc-development-guide.md):** Step-by-step recipe for adding new MVC features across `Controllers/`, `Models/`, and `Views/` without stepping on other teammates' branches.
 - **[Feature contracts](feature-contracts.md):** Live status and acceptance contracts for `Registrations`, `Bookmarks`, `Attendance`, `Organizations`, and `Admin`.

@@ -130,7 +130,8 @@ Read [`docs/architecture.md`](docs/architecture.md) for boundary rules, state li
 | --- | --- | --- |
 | Web framework | ASP.NET Core MVC (.NET 10.0 LTS, C# 14) | Server-rendered Razor views, routing, antiforgery, and MVC controllers |
 | Data access | Entity Framework Core 10 (Code-First) | Strongly-typed migrations, entity configurations, and SQL projections |
-| Database | Microsoft SQL Server (LocalDB / SQL Server) | Primary relational store; in-memory SQLite enforces relational rules during CI tests |
+| Database | Microsoft SQL Server (Azure SQL / LocalDB) | Primary cloud relational store on Azure SQL Database; LocalDB for local dev and offline fallback |
+| Hosting | Azure App Service (.NET 10) | Managed cloud web host with built-in HTTPS and GitHub Actions deployment |
 | Auth & RBAC | ASP.NET Core Identity | Password hashing, lockout, `HttpOnly` cookies, and `Student`/`Organization`/`Administrator` policies |
 | Frontend UI | Bootstrap 5 + Razor | Responsive academic UI with zero Node.js build step in Visual Studio |
 | Logging | Serilog (`Serilog.AspNetCore`) | Console output, request logging, and 14-day rolling files in `logs/` |
@@ -216,6 +217,7 @@ git push -u origin feat/registrations-create-cancel
 | [Documentation hub](docs/README.md) | Overview and reading order for teammates |
 | [Architecture](docs/architecture.md) | Standard ASP.NET Core MVC layout, boundaries, state lifecycles, and vocabulary |
 | [Runbook](docs/runbook.md) | Setup, LocalDB migrations, verification commands, troubleshooting, and recovery |
+| [Azure deployment & fallback](docs/azure-deployment.md) | Azure App Service + Azure SQL setup, SSMS/Query Editor, and LocalDB fallback |
 | [Database schema](docs/database-schema.md) | Baseline ERD, constraints, delete rules, and seed data (owned by Charles) |
 | [MVC development guide](docs/mvc-development-guide.md) | Step-by-step recipe for building new MVC features |
 | [Feature contracts](docs/feature-contracts.md) | Live status and acceptance contracts for upcoming features |

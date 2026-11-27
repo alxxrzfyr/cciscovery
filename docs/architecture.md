@@ -2,18 +2,19 @@
 
 ## Overview
 
-CCIScovery is a single-deployable **ASP.NET Core MVC (.NET 10.0 LTS)** web application backed by **Microsoft SQL Server** through **Entity Framework Core (Code-First)**. The application follows standard ASP.NET Core MVC conventions with `Controllers/`, `Models/`, `Views/`, `Data/`, and `Helpers/` inside `src/CCIScovery.Web/`.
+CCIScovery is a single-deployable **ASP.NET Core MVC (.NET 10.0 LTS)** web application backed by **Microsoft SQL Server** (**Azure SQL Database** in cloud production, with **SQL Server LocalDB** for local development and offline fallback) through **Entity Framework Core (Code-First)**. The application follows standard ASP.NET Core MVC conventions with `Controllers/`, `Models/`, `Views/`, `Data/`, and `Helpers/` inside `src/CCIScovery.Web/`.
 
 Three roles share one application (`Student`, `Organization`, and `Administrator`), and their navigation, actions, and access rights are enforced centrally through ASP.NET Core Identity and named authorization policies.
 
 ```mermaid
 flowchart LR
-    Browser["Browser (Bootstrap 5 + Razor)"] --> MVC["ASP.NET Core MVC Pipeline"]
-    MVC --> Sec["SecurityHeaders + Antiforgery + Identity Auth"]
+    Browser["Browser (Bootstrap 5 + Razor)"] --> Host["Azure App Service / Local Kestrel"]
+    Host --> MVC["ASP.NET Core MVC Pipeline"]
+    MVC --> Sec["ForwardedHeaders + SecurityHeaders + Antiforgery + Identity Auth"]
     Sec --> Ctrl["Controllers + Views (Events, Auth, Admin, Organizations)"]
-    Ctrl --> Db["AppDbContext (EF Core Code-First)"]
-    Db --> Sql["Microsoft SQL Server (LocalDB / SQL Server)"]
-    MVC --> Logs["Serilog Daily Rolling Logs (logs/)"]
+    Ctrl --> Db["AppDbContext (EF Core Code-First + SQL Retry)"]
+    Db --> Sql["Azure SQL Database (Cloud) / LocalDB (Fallback)"]
+    MVC --> Logs["Serilog Console / Rolling Logs (logs/)"]
     MVC --> Health["GET /health (DB readiness probe)"]
 ```
 

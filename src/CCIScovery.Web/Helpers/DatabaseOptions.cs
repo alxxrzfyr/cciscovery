@@ -6,4 +6,8 @@ public sealed class DatabaseOptions
 
     public bool AutoMigrate { get; init; }
     public bool SeedDemoData { get; init; }
+    public bool SeedOrganizations { get; init; }
+    public string? BootstrapAdminEmail { get; init; }
+    public string? BootstrapAdminPassword { get; init; }
+    public string? BootstrapAdminFullName { get; init; }
 }

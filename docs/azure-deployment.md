@@ -1,0 +1,138 @@
+# Azure App Service & Azure SQL Deployment Guide
+
+CCIScovery is designed to run **all-in-one on Microsoft Azure** (**Azure App Service** + **Azure SQL Database**) for live cloud hosting, while keeping **SQL Server LocalDB** as a zero-config local development environment and offline defense fallback.
+
+- **No Vercel or Cloudflare required:** Azure App Service hosts the `.NET 10` ASP.NET Core MVC web app directly on `https://<app-name>.azurewebsites.net` with managed HTTPS.
+- **No SSMS required to run the app:** Your app connects directly to Azure SQL Database using an environment variable. SSMS (or Azure Portal Query Editor) is only an optional viewer for inspecting tables.
+- **Zero risk to live cloud data during development:** Levy and Charles continue developing strictly against local `MSSQLLocalDB`. Only Alex Berin (`@alxxrzfyr`) manages Azure resources, environment variables, and `prod` deployments.
+
+---
+
+## Architecture overview
+
+```text
+Student / Org / Admin Browser
+        │
+        ▼ (HTTPS)
+Azure App Service (.NET 10)  ──► ForwardedHeaders + ASP.NET Core MVC
+        │
+        ▼ (ConnectionStrings__DefaultConnection env var + EnableRetryOnFailure)
+Azure SQL Database (CCIScoveryDb)
+        ▲
+        │ (Optional viewer only: Firewall IP allowed)
+Azure Portal Query Editor / SSMS / Visual Studio SQL Object Explorer
+```
+
+Local fallback uses the exact same codebase with `Server=(localdb)\mssqllocaldb` from [`src/CCIScovery.Web/appsettings.json`](../src/CCIScovery.Web/appsettings.json).
+
+---
+
+## Part 1: Create Azure SQL Server & Database
+
+In the [Azure Portal](https://portal.azure.com/) under your **Azure for Students** subscription:
+
+1. Create a **Resource Group** (for example `rg-cciscovery`, region **Southeast Asia** or **East Asia**).
+2. Create an **Azure SQL Database**:
+   - **Database name:** `CCIScoveryDb`
+   - **Server:** Create new server (for example `sql-cciscovery-<unique>`), choose **Use SQL authentication**, and save your **Server admin login** and **Password** in a safe password manager (never commit them to Git).
+   - **Compute + storage:** Select the **Free SQL Database offer** (if eligible) or **Basic** tier.
+3. Open your new **SQL server** → **Security → Networking**:
+   - Under **Public network access**, choose **Selected networks**.
+   - Check **Allow Azure services and resources to access this server** (required so Azure App Service can connect).
+   - Click **+ Add your client IPv4 address** if you want to inspect the database from your laptop using SSMS or Visual Studio.
+   - Click **Save**.
+4. Open **CCIScoveryDb → Settings → Connection strings → ADO.NET (SQL authentication)** and copy the connection string (replace `{your_password}` with your SQL admin password).
+
+---
+
+## Part 2: Create Azure App Service & Configure Environment Variables
+
+1. In the same Resource Group, create a **Web App** (Azure App Service):
+   - **Name:** `cciscovery` (or `cciscovery-pup` if taken — your URL will be `https://<name>.azurewebsites.net`)
+   - **Publish:** `Code`
+   - **Runtime stack:** `.NET 10 (LTS)`
+   - **Operating System:** `Linux` (recommended for Azure for Students) or `Windows`
+   - **Pricing plan:** `B1` Basic (recommended for demos so the app stays responsive) or `F1` Free.
+2. Open the **Web App → Settings → Environment variables**.
+3. Under **Connection strings**, add:
+   - **Name:** `DefaultConnection`
+   - **Value:** Your Azure SQL ADO.NET connection string (`Server=tcp:<server>.database.windows.net,1433;Initial Catalog=CCIScoveryDb;Persist Security Info=False;User ID=<user>;Password=<password>;MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;`)
+   - **Type:** `SQLAzure`
+4. Under **App settings**, add the following variables (use `__` double underscores on Linux App Service; `:` also works on Windows):
+
+| Key | Value | Purpose |
+| --- | --- | --- |
+| `Database__AutoMigrate` | `true` | Automatically applies EF Core migrations to Azure SQL on startup |
+| `Database__SeedOrganizations` | `true` | Populates the 8 canonical PUP CCIS organizations (`AWSCC`, `GDG`, `ASCII`, `IBITS`, `TPG`, `MCC`, `JBECP`, `CNCP`) without demo passwords |
+| `Database__BootstrapAdminEmail` | `<your-admin-email>` | Creates your initial `Administrator` account on first boot |
+| `Database__BootstrapAdminPassword` | `<strong-password>` | Initial password (min 8 chars, upper, lower, digit, symbol) |
+| `Database__BootstrapAdminFullName` | `CCIScovery Administrator` | Display name for the initial Administrator account |
+| `Logging__DisableFileSink` | `true` | Avoids writing to a read-only `logs/` directory when deployed via Run-From-Package; logs stream to Azure Log Stream instead |
+
+> [!IMPORTANT]
+> Keep `Database__SeedDemoData` unset (or `false`). `DatabaseInitializer` also refuses demo password seeding whenever `ASPNETCORE_ENVIRONMENT=Production`. Once your initial Administrator account is verified, you may clear `Database__BootstrapAdminEmail` and `Database__BootstrapAdminPassword` from Azure App Settings.
+
+5. Click **Apply** and **Confirm** to save environment variables.
+
+---
+
+## Part 3: Deploy CCIScovery to Azure App Service
+
+### Option A: GitHub Actions (`deploy-azure.yml`, ready to trigger)
+
+The repository includes [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml), configured for manual **Run workflow** dispatch until you are ready to enable auto-deploy on `prod`:
+
+1. In Azure Portal → your **Web App → Overview**, click **Download publish profile** and copy the file contents.
+2. In GitHub → **Repository Settings → Secrets and variables → Actions**:
+   - Under **Variables**, add `AZURE_WEBAPP_NAME` = your App Service name (for example `cciscovery-pup`).
+   - Under **Secrets**, add `AZURE_WEBAPP_PUBLISH_PROFILE` = pasted XML contents of the publish profile.
+3. In GitHub → **Actions → `deploy-azure` → Run workflow**, choose the target branch (`prod` or `dev`) and run.
+4. *(Optional later)* Uncomment the `push: branches: [prod]` lines in [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml) when you want every merge into `prod` to deploy automatically.
+
+### Option B: Visual Studio Publish
+
+Right-click `CCIScovery.Web` in Solution Explorer → **Publish…** → **Azure** → **Azure App Service** → select your Web App → **Publish**.
+
+---
+
+## Part 4: Verify the Cloud Deployment
+
+1. Open `https://<your-app-name>.azurewebsites.net/health` and confirm HTTP `200` with `"status": "Healthy"` and `"database": "Healthy"`.
+2. Open `/Auth/Login` and sign in with your `BootstrapAdminEmail` and `BootstrapAdminPassword`.
+3. Open `/Admin` to confirm the Administrator dashboard loads and `/Events` shows the verified organization filter list.
+
+---
+
+## Part 5: Inspecting Azure SQL Database (Beginner Guide)
+
+Your application **already connects directly to Azure SQL**. You only need a viewer if you want to browse tables or run SQL queries:
+
+### Easiest (No install): Azure Portal Query Editor
+
+1. Open Azure Portal → **CCIScoveryDb → Query editor (preview)**.
+2. Sign in with your SQL Server admin login and password.
+3. Run `SELECT OrganizationId, ShortCode, Name, Status FROM Organizations;` or inspect `AspNetUsers` and `Events`.
+
+### Using SSMS (SQL Server Management Studio)
+
+1. Open **SSMS** → **Connect to Server**.
+2. Set:
+   - **Server type:** `Database Engine`
+   - **Server name:** `<your-server>.database.windows.net`
+   - **Authentication:** `SQL Server Authentication`
+   - **Login / Password:** your Azure SQL Server admin credentials
+   - **Encrypt:** `Mandatory` (default in modern SSMS)
+3. Under **Connection Properties → Connect to database**, type `CCIScoveryDb` (or select it after connecting).
+4. If SSMS reports a firewall error, click **Sign in** in the SSMS firewall prompt or add your current IP in **Azure Portal → SQL Server → Networking**.
+
+---
+
+## Part 6: LocalDB Fallback (Offline Demo & Daily Development)
+
+Because `appsettings.json` keeps `Server=(localdb)\mssqllocaldb` and `appsettings.Development.json` enables `AutoMigrate` + `SeedDemoData`:
+
+- **Daily development (Alex, Levy, Charles):** Run `dotnet run --project src/CCIScovery.Web` or press **F5** in Visual Studio. Everything runs against LocalDB with zero cloud dependency.
+- **Offline defense fallback:** If campus internet or Azure is unavailable during the COMP 019 presentation:
+  1. Start LocalDB (`sqllocaldb start MSSQLLocalDB`).
+  2. Run `dotnet run --project src/CCIScovery.Web` (uses `Development` + LocalDB seeded data).
+  3. Present on `http://localhost:5233` with zero code or config changes required.
