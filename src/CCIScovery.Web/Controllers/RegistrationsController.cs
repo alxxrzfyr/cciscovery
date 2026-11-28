@@ -1,0 +1,170 @@
+using System.Data;
+using System.Globalization;
+using System.Security.Cryptography;
+using CCIScovery.Web.Data;
+using CCIScovery.Web.Helpers;
+using CCIScovery.Web.Models;
+using CCIScovery.Web.Models.Enums;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace CCIScovery.Web.Controllers;
+
+[Authorize(Policy = AppPolicies.RequireStudent)]
+public sealed class RegistrationsController(AppDbContext db, UserManager<ApplicationUser> users, TimeProvider clock)
+    : Controller
+{
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(int eventId, string? returnUrl, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId))
+        {
+            return Challenge();
+        }
+
+        try
+        {
+            return await db
+                .Database.CreateExecutionStrategy()
+                .ExecuteAsync(async () =>
+                {
+                    await using var transaction = await db.Database.BeginTransactionAsync(
+                        IsolationLevel.Serializable,
+                        cancellationToken
+                    );
+                    var evt = await db
+                        .Events.AsNoTracking()
+                        .Where(e => e.EventId == eventId && e.Status == EventStatus.Approved)
+                        .Select(e => new
+                        {
+                            e.Status,
+                            e.RegistrationDeadlineUtc,
+                            e.Capacity,
+                            Confirmed = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
+                        })
+                        .SingleOrDefaultAsync(cancellationToken);
+
+                    if (evt is null)
+                    {
+                        return NotFound();
+                    }
+
+                    var now = clock.GetUtcNow().UtcDateTime;
+                    if (
+                        !EventCapacityCalculator.IsRegistrationOpen(
+                            evt.Status,
+                            evt.RegistrationDeadlineUtc,
+                            evt.Capacity,
+                            evt.Confirmed,
+                            now
+                        )
+                    )
+                    {
+                        TempData["ErrorMessage"] = "Registration is closed or the event is full.";
+                        return CreateRedirect(eventId, returnUrl);
+                    }
+
+                    var registration = await db.Registrations.SingleOrDefaultAsync(
+                        r => r.EventId == eventId && r.UserId == userId,
+                        cancellationToken
+                    );
+                    if (registration?.Status == RegistrationStatus.Confirmed)
+                    {
+                        TempData["ErrorMessage"] = "You are already registered for this event.";
+                        return CreateRedirect(eventId, returnUrl);
+                    }
+
+                    if (registration is null)
+                    {
+                        registration = new Registration { EventId = eventId, UserId = userId };
+                        db.Registrations.Add(registration);
+                    }
+
+                    registration.Status = RegistrationStatus.Confirmed;
+                    registration.AttendanceStatus = AttendanceStatus.Pending;
+                    registration.CheckedInAtUtc = null;
+                    registration.RegisteredAtUtc = now;
+                    registration.CheckInToken = RandomNumberGenerator.GetHexString(32);
+                    await db.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+                    TempData["SuccessMessage"] = "Registration confirmed.";
+                    return CreateRedirect(eventId, returnUrl);
+                });
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+            var confirmed = await db
+                .Registrations.AsNoTracking()
+                .AnyAsync(
+                    r => r.EventId == eventId && r.UserId == userId && r.Status == RegistrationStatus.Confirmed,
+                    cancellationToken
+                );
+            var availability = await db
+                .Events.AsNoTracking()
+                .Where(e => e.EventId == eventId)
+                .Select(e => new
+                {
+                    e.Status,
+                    e.RegistrationDeadlineUtc,
+                    e.Capacity,
+                    Confirmed = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
+                })
+                .SingleOrDefaultAsync(cancellationToken);
+            var open =
+                availability is not null
+                && EventCapacityCalculator.IsRegistrationOpen(
+                    availability.Status,
+                    availability.RegistrationDeadlineUtc,
+                    availability.Capacity,
+                    availability.Confirmed,
+                    clock.GetUtcNow().UtcDateTime
+                );
+            TempData["ErrorMessage"] =
+                confirmed ? "You are already registered for this event."
+                : !open ? "Registration is closed or the event is full."
+                : "Registration could not be completed. Please try again.";
+            return CreateRedirect(eventId, returnUrl);
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cancel(int id, string? returnUrl, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId))
+        {
+            return Challenge();
+        }
+
+        var registration = await db.Registrations.SingleOrDefaultAsync(
+            r => r.RegistrationId == id && r.UserId == userId,
+            cancellationToken
+        );
+        if (registration is null)
+        {
+            return NotFound();
+        }
+
+        if (registration.Status != RegistrationStatus.Confirmed)
+        {
+            TempData["ErrorMessage"] = "This registration is already cancelled.";
+        }
+        else
+        {
+            registration.Status = RegistrationStatus.Cancelled;
+            await db.SaveChangesAsync(cancellationToken);
+            TempData["SuccessMessage"] = "Registration cancelled.";
+        }
+
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction("Mine", "Registrations");
+    }
+
+    private IActionResult CreateRedirect(int eventId, string? returnUrl) =>
+        Url.IsLocalUrl(returnUrl)
+            ? LocalRedirect(returnUrl)
+            : RedirectToAction("Details", "Events", new { id = eventId });
+}
