@@ -1,7 +1,13 @@
 using System.Net;
+using System.Security.Claims;
 using CCIScovery.Tests.Infrastructure;
+using CCIScovery.Web.Controllers;
 using CCIScovery.Web.Data;
+using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
+using CCIScovery.Web.Models.ViewModels;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +16,103 @@ namespace CCIScovery.Tests.Integration;
 public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
     : IClassFixture<CCIScoveryWebApplicationFactory>
 {
+    [Fact]
+    public async Task Mine_requires_a_student_and_shows_only_their_approved_event_registrations()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        var anonymous = isolated.CreateNoRedirectClient();
+        var redirect = await anonymous.GetAsync("/Registrations/Mine");
+        Assert.Contains("/Auth/Login", redirect.Headers.Location!.OriginalString);
+
+        var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        redirect = await organizer.GetAsync("/Registrations/Mine");
+        Assert.Contains("/Auth/AccessDenied", redirect.Headers.Location!.OriginalString);
+
+        var student = isolated.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var response = await student.GetAsync("/Registrations/Mine");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("AWS Cloud Practitioner Study Jam", html);
+        Assert.Contains("Cancel registration", html);
+        Assert.Contains("__RequestVerificationToken", html);
+        Assert.DoesNotContain(DemoDataSeeder.PendingEventTitle, html);
+
+        var emptyStudent = isolated.CreateNoRedirectClient();
+        await emptyStudent.PostFormAsync(
+            "/Auth/Register",
+            new Dictionary<string, string>
+            {
+                ["FullName"] = "Another Student",
+                ["Email"] = "another.student@example.test",
+                ["Password"] = "Valid@Pass1",
+                ["ConfirmPassword"] = "Valid@Pass1",
+            },
+            "/Auth/Register"
+        );
+        var emptyHtml = await emptyStudent.GetStringAsync("/Registrations/Mine");
+        Assert.Contains("You have no registrations.", emptyHtml);
+        Assert.DoesNotContain("AWS Cloud Practitioner Study Jam", emptyHtml);
+    }
+
+    [Fact]
+    public async Task Details_status_is_scoped_to_the_signed_in_student_and_excludes_cancelled_registrations()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        using var scope = isolated.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userId = await db.Users.Where(u => u.Email == DemoDataSeeder.StudentEmail).Select(u => u.Id).SingleAsync();
+        var registration = await db
+            .Registrations.Include(r => r.Event)
+            .SingleAsync(r => r.UserId == userId && r.Event.Title == "AWS Cloud Practitioner Study Jam");
+        db.Bookmarks.Add(new Bookmark { EventId = registration.EventId, UserId = userId });
+        await db.SaveChangesAsync();
+
+        var controller = new EventsController(db, TimeProvider.System)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(
+                        new ClaimsIdentity(
+                            [
+                                new Claim(
+                                    ClaimTypes.NameIdentifier,
+                                    userId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                                ),
+                                new Claim(ClaimTypes.Role, AppRoles.Student),
+                            ],
+                            "Test"
+                        )
+                    ),
+                },
+            },
+        };
+
+        var result = Assert.IsType<ViewResult>(await controller.Details(registration.EventId, CancellationToken.None));
+        var model = Assert.IsType<EventDetailViewModel>(result.Model);
+        Assert.True(model.IsRegistered);
+        Assert.Equal(registration.RegistrationId, model.CurrentRegistrationId);
+        Assert.True(model.IsBookmarked);
+
+        registration.Status = RegistrationStatus.Cancelled;
+        await db.SaveChangesAsync();
+        result = Assert.IsType<ViewResult>(await controller.Details(registration.EventId, CancellationToken.None));
+        model = Assert.IsType<EventDetailViewModel>(result.Model);
+        Assert.False(model.IsRegistered);
+        Assert.Null(model.CurrentRegistrationId);
+        Assert.True(model.IsBookmarked);
+
+        controller.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+        result = Assert.IsType<ViewResult>(await controller.Details(registration.EventId, CancellationToken.None));
+        model = Assert.IsType<EventDetailViewModel>(result.Model);
+        Assert.False(model.IsRegistered);
+        Assert.Null(model.CurrentRegistrationId);
+        Assert.False(model.IsBookmarked);
+    }
+
     [Fact]
     public async Task Full_and_expired_events_are_rejected_and_external_return_urls_are_not_followed()
     {
