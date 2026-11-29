@@ -1,0 +1,70 @@
+﻿@model CCIScovery.Web.Models.ViewModels.OrganizationEventInputModel
+@using CCIScovery.Web.Models.Enums
+@{
+    ViewData["Title"] = "Create draft event";
+}
+
+<h1>Create draft event</h1>
+
+<form asp-action="CreateEvent" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly"></div>
+
+    <div>
+        <label asp-for="Title"></label>
+        <input asp-for="Title" />
+        <span asp-validation-for="Title"></span>
+    </div>
+    <div>
+        <label asp-for="Description"></label>
+        <textarea asp-for="Description"></textarea>
+        <span asp-validation-for="Description"></span>
+    </div>
+    <div>
+        <label asp-for="Category"></label>
+        <select asp-for="Category" asp-items="Html.GetEnumSelectList<EventCategory>()">
+            <option value="">Select category</option>
+        </select>
+        <span asp-validation-for="Category"></span>
+    </div>
+    <div>
+        <label asp-for="EventType"></label>
+        <select asp-for="EventType" asp-items="Html.GetEnumSelectList<EventType>()">
+            <option value="">Select event type</option>
+        </select>
+        <span asp-validation-for="EventType"></span>
+    </div>
+    <div>
+        <label asp-for="StartDateLocal"></label>
+        <input asp-for="StartDateLocal" type="datetime-local" />
+        <span asp-validation-for="StartDateLocal"></span>
+    </div>
+    <div>
+        <label asp-for="EndDateLocal"></label>
+        <input asp-for="EndDateLocal" type="datetime-local" />
+        <span asp-validation-for="EndDateLocal"></span>
+    </div>
+    <div>
+        <label asp-for="RegistrationDeadlineLocal"></label>
+        <input asp-for="RegistrationDeadlineLocal" type="datetime-local" />
+        <span asp-validation-for="RegistrationDeadlineLocal"></span>
+    </div>
+    <div>
+        <label asp-for="Venue"></label>
+        <input asp-for="Venue" />
+        <span asp-validation-for="Venue"></span>
+    </div>
+    <div>
+        <label asp-for="VenueMapUrl"></label>
+        <input asp-for="VenueMapUrl" />
+        <span asp-validation-for="VenueMapUrl"></span>
+    </div>
+    <div>
+        <label asp-for="Capacity"></label>
+        <input asp-for="Capacity" type="number" min="1" />
+        <span asp-validation-for="Capacity"></span>
+    </div>
+
+    <button type="submit">Create draft</button>
+    <a asp-action="Manage">Cancel</a>
+</form>
