@@ -1,9 +1,51 @@
-@model CCIScovery.Web.Models.ViewModels.OrganizerWorkspaceViewModel
+﻿@model CCIScovery.Web.Models.ViewModels.OrganizerWorkspaceViewModel
 @{
     ViewData["Title"] = "Organizer workspace";
 }
 
-<h1 class="h2 mb-1">Organizer workspace</h1>
-<p class="text-muted">Signed in as @Model.FullName@(Model.OrganizationName is null ? "" : $" for {Model.OrganizationName}").</p>
+<h1>Organizer workspace</h1>
+<p>Signed in as @Model.FullName@(Model.OrganizationName is null ? "" : $" for {Model.OrganizationName}").</p>
+@if (Model.OrganizationStatus is not null)
+{
+    <p>Organization status: @Model.OrganizationStatus</p>
+}
 
-<p class="text-muted">Creating events, viewing participants and recording attendance are defined in <code>docs/feature-contracts.md</code>. See <code>docs/mvc-development-guide.md</code>.</p>
+<p><a asp-action="CreateEvent">Create draft event</a></p>
+
+@if (Model.Events.Count == 0)
+{
+    <p>No events yet.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Status</th>
+                <th>Start (UTC)</th>
+                <th>Capacity</th>
+                <th>Confirmed</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model.Events)
+        {
+            <tr>
+                <td>@item.Title</td>
+                <td>@item.Status</td>
+                <td>@item.StartDateUtc.ToString("u")</td>
+                <td>@item.Capacity</td>
+                <td>@item.ConfirmedRegistrations</td>
+                <td>
+                    @if (item.Status == CCIScovery.Web.Models.Enums.EventStatus.Draft || item.Status == CCIScovery.Web.Models.Enums.EventStatus.Rejected)
+                    {
+                        <a asp-action="EditEvent" asp-route-id="@item.EventId">Edit</a>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}

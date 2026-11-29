@@ -1,3 +1,22 @@
+﻿using CCIScovery.Web.Models.Enums;
+
 namespace CCIScovery.Web.Models.ViewModels;
 
-public sealed record OrganizerWorkspaceViewModel(string FullName, string? OrganizationName);
+public sealed record OrganizerEventRowViewModel(
+    int EventId,
+    string Title,
+    EventStatus Status,
+    DateTime StartDateUtc,
+    int Capacity,
+    int ConfirmedRegistrations
+);
+
+public sealed record OrganizerWorkspaceViewModel(
+    string FullName,
+    string? OrganizationName,
+    OrganizationStatus? OrganizationStatus = null,
+    IReadOnlyList<OrganizerEventRowViewModel>? Events = null
+)
+{
+    public IReadOnlyList<OrganizerEventRowViewModel> Events { get; init; } = Events ?? [];
+}
