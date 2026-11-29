@@ -1,0 +1,50 @@
+@model CCIScovery.Web.Models.ViewModels.MyRegistrationsViewModel
+@{
+    ViewData["Title"] = "My registrations";
+}
+
+<h1>My registrations</h1>
+
+@if (Model.Registrations.Count == 0)
+{
+    <p>You have no registrations.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Event</th>
+                <th>Organization</th>
+                <th>Start</th>
+                <th>End</th>
+                <th>Venue</th>
+                <th>Registration</th>
+                <th>Attendance</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var registration in Model.Registrations)
+            {
+                <tr>
+                    <td><a asp-controller="Events" asp-action="Details" asp-route-id="@registration.EventId">@registration.EventTitle</a></td>
+                    <td>@registration.OrganizationShortCode</td>
+                    <td>@PhilippineTime.ToLocal(registration.StartDateUtc)</td>
+                    <td>@PhilippineTime.ToLocal(registration.EndDateUtc)</td>
+                    <td>@registration.Venue</td>
+                    <td>@registration.Status.Label()</td>
+                    <td>@registration.AttendanceStatus.Label()</td>
+                    <td>
+                        @if (registration.Status == CCIScovery.Web.Models.Enums.RegistrationStatus.Confirmed)
+                        {
+                            <form asp-action="Cancel" asp-route-id="@registration.RegistrationId" method="post">
+                                <button type="submit">Cancel registration</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
