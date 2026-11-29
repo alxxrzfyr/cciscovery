@@ -65,6 +65,9 @@ public sealed class EventDetailViewModel
     public required int Capacity { get; init; }
     public required int ConfirmedRegistrations { get; init; }
     public required bool RegistrationOpen { get; init; }
+    public bool IsRegistered { get; init; }
+    public int? CurrentRegistrationId { get; init; }
+    public bool IsBookmarked { get; init; }
 
     public int RemainingSeats => EventCapacityCalculator.RemainingSeats(Capacity, ConfirmedRegistrations);
     public int PercentFilled => Capacity <= 0 ? 100 : Math.Min(100, ConfirmedRegistrations * 100 / Capacity);

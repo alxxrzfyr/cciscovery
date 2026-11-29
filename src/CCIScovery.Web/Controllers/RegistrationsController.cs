@@ -5,6 +5,7 @@ using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
+using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,43 @@ namespace CCIScovery.Web.Controllers;
 public sealed class RegistrationsController(AppDbContext db, UserManager<ApplicationUser> users, TimeProvider clock)
     : Controller
 {
+    [HttpGet]
+    public async Task<IActionResult> Mine(int page, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId))
+        {
+            return Challenge();
+        }
+
+        var query = db
+            .Registrations.AsNoTracking()
+            .Where(r => r.UserId == userId && r.Event.Status == EventStatus.Approved);
+        var count = await query.CountAsync(cancellationToken);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)EventsController.PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+        var registrations = await query
+            .OrderBy(r => r.Event.StartDateUtc)
+            .ThenBy(r => r.RegistrationId)
+            .Skip((page - 1) * EventsController.PageSize)
+            .Take(EventsController.PageSize)
+            .Select(r => new StudentRegistrationItemViewModel(
+                r.RegistrationId,
+                r.EventId,
+                r.Event.Title,
+                r.Event.Organization.ShortCode,
+                r.Event.StartDateUtc,
+                r.Event.EndDateUtc,
+                r.Event.Venue,
+                r.Status,
+                r.AttendanceStatus
+            ))
+            .ToListAsync(cancellationToken);
+
+        ViewData["Page"] = page;
+        ViewData["TotalPages"] = totalPages;
+        return View(new MyRegistrationsViewModel { Registrations = registrations });
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(int eventId, string? returnUrl, CancellationToken cancellationToken)
