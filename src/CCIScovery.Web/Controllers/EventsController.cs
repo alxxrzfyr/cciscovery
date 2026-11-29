@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Security.Claims;
 using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models.Enums;
@@ -141,6 +143,28 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock) : Cont
             return NotFound();
         }
 
+        int? registrationId = null;
+        var isBookmarked = false;
+        if (
+            User.IsInRole(AppRoles.Student)
+            && int.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var userId
+            )
+        )
+        {
+            registrationId = await db
+                .Registrations.AsNoTracking()
+                .Where(r => r.EventId == id && r.UserId == userId && r.Status == RegistrationStatus.Confirmed)
+                .Select(r => (int?)r.RegistrationId)
+                .SingleOrDefaultAsync(cancellationToken);
+            isBookmarked = await db
+                .Bookmarks.AsNoTracking()
+                .AnyAsync(b => b.EventId == id && b.UserId == userId, cancellationToken);
+        }
+
         return View(
             new EventDetailViewModel
             {
@@ -158,6 +182,9 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock) : Cont
                 VenueMapUrl = row.VenueMapUrl,
                 Capacity = row.Capacity,
                 ConfirmedRegistrations = row.Confirmed,
+                IsRegistered = registrationId.HasValue,
+                CurrentRegistrationId = registrationId,
+                IsBookmarked = isBookmarked,
                 RegistrationOpen = EventCapacityCalculator.IsRegistrationOpen(
                     row.Status,
                     row.RegistrationDeadlineUtc,
