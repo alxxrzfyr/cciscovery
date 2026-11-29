@@ -18,18 +18,23 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
     : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Mine(CancellationToken cancellationToken)
+    public async Task<IActionResult> Mine(int page, CancellationToken cancellationToken)
     {
         if (!int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId))
         {
             return Challenge();
         }
 
-        var registrations = await db
+        var query = db
             .Registrations.AsNoTracking()
-            .Where(r => r.UserId == userId && r.Event.Status == EventStatus.Approved)
+            .Where(r => r.UserId == userId && r.Event.Status == EventStatus.Approved);
+        var count = await query.CountAsync(cancellationToken);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)EventsController.PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+        var registrations = await query
             .OrderBy(r => r.Event.StartDateUtc)
             .ThenBy(r => r.RegistrationId)
+            .Skip((page - 1) * EventsController.PageSize)
             .Take(EventsController.PageSize)
             .Select(r => new StudentRegistrationItemViewModel(
                 r.RegistrationId,
@@ -44,6 +49,8 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
             ))
             .ToListAsync(cancellationToken);
 
+        ViewData["Page"] = page;
+        ViewData["TotalPages"] = totalPages;
         return View(new MyRegistrationsViewModel { Registrations = registrations });
     }
 

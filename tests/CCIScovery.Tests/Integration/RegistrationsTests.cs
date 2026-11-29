@@ -31,6 +31,27 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
 
         var student = isolated.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var userId = await db
+                .Users.Where(u => u.Email == DemoDataSeeder.StudentEmail)
+                .Select(u => u.Id)
+                .SingleAsync();
+            var pendingId = await db
+                .Events.Where(e => e.Title == DemoDataSeeder.PendingEventTitle)
+                .Select(e => e.EventId)
+                .SingleAsync();
+            db.Registrations.Add(
+                new Registration
+                {
+                    EventId = pendingId,
+                    UserId = userId,
+                    CheckInToken = System.Security.Cryptography.RandomNumberGenerator.GetHexString(32),
+                }
+            );
+            await db.SaveChangesAsync();
+        }
         var response = await student.GetAsync("/Registrations/Mine");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
@@ -54,6 +75,59 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         var emptyHtml = await emptyStudent.GetStringAsync("/Registrations/Mine");
         Assert.Contains("You have no registrations.", emptyHtml);
         Assert.DoesNotContain("AWS Cloud Practitioner Study Jam", emptyHtml);
+    }
+
+    [Fact]
+    public async Task Mine_paginates_all_approved_registrations()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        var client = isolated.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var userId = await db
+                .Users.Where(u => u.Email == DemoDataSeeder.StudentEmail)
+                .Select(u => u.Id)
+                .SingleAsync();
+            var sample = await db.Events.AsNoTracking().FirstAsync(e => e.Status == EventStatus.Approved);
+            for (var i = 0; i < 11; i++)
+            {
+                var evt = new Event
+                {
+                    OrganizationId = sample.OrganizationId,
+                    CreatedByUserId = sample.CreatedByUserId,
+                    Title = $"Pagination event {i:D2}",
+                    Description = sample.Description,
+                    Category = sample.Category,
+                    EventType = sample.EventType,
+                    StartDateUtc = sample.StartDateUtc.AddDays(100 + i),
+                    EndDateUtc = sample.EndDateUtc.AddDays(100 + i),
+                    RegistrationDeadlineUtc = sample.RegistrationDeadlineUtc.AddDays(100 + i),
+                    Venue = sample.Venue,
+                    Capacity = 10,
+                    Status = EventStatus.Approved,
+                };
+                db.Registrations.Add(
+                    new Registration
+                    {
+                        Event = evt,
+                        UserId = userId,
+                        CheckInToken = System.Security.Cryptography.RandomNumberGenerator.GetHexString(32),
+                    }
+                );
+            }
+            await db.SaveChangesAsync();
+        }
+
+        var first = await client.GetStringAsync("/Registrations/Mine");
+        Assert.Contains("Page 1 of 2", first);
+        Assert.Contains("Next", first);
+        Assert.DoesNotContain("Pagination event 10", first);
+        var second = await client.GetStringAsync("/Registrations/Mine?page=2");
+        Assert.Contains("Page 2 of 2", second);
+        Assert.Contains("Previous", second);
+        Assert.Contains("Pagination event 10", second);
     }
 
     [Fact]

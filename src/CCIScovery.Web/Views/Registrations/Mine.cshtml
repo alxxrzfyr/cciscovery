@@ -1,6 +1,22 @@
 @model CCIScovery.Web.Models.ViewModels.MyRegistrationsViewModel
 @{
     ViewData["Title"] = "My registrations";
+    var page = (int)ViewData["Page"]!;
+    var totalPages = (int)ViewData["TotalPages"]!;
+}
+@if (totalPages > 1)
+{
+    <nav aria-label="Registration pages">
+        @if (page > 1)
+        {
+            <a asp-action="Mine" asp-route-page="@(page - 1)">Previous</a>
+        }
+        <span>Page @(page) of @totalPages</span>
+        @if (page < totalPages)
+        {
+            <a asp-action="Mine" asp-route-page="@(page + 1)">Next</a>
+        }
+    </nav>
 }
 
 <h1>My registrations</h1>
