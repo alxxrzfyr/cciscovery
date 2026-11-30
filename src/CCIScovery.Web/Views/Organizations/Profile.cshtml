@@ -1,0 +1,48 @@
+@model CCIScovery.Web.Models.ViewModels.OrganizationProfileInputModel
+@using Microsoft.AspNetCore.Mvc.Rendering
+@{
+    ViewData["Title"] = "Organization profile";
+}
+
+<h1>Organization profile</h1>
+
+@if (ViewData["OrganizationOptions"] is List<SelectListItem> options && options.Count > 0)
+{
+    <form asp-action="Profile" method="get">
+        <label for="organizationId">Organization</label>
+        <select id="organizationId" name="organizationId" asp-items="options"></select>
+        <button type="submit">View profile</button>
+    </form>
+}
+
+<p>Status: @Model.Status</p>
+
+<form asp-action="Profile" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly"></div>
+    <input asp-for="OrganizationId" type="hidden" />
+
+    <div>
+        <label asp-for="Name"></label>
+        <input asp-for="Name" />
+        <span asp-validation-for="Name"></span>
+    </div>
+    <div>
+        <label asp-for="ShortCode"></label>
+        <input asp-for="ShortCode" />
+        <span asp-validation-for="ShortCode"></span>
+    </div>
+    <div>
+        <label asp-for="Description"></label>
+        <textarea asp-for="Description"></textarea>
+        <span asp-validation-for="Description"></span>
+    </div>
+    <div>
+        <label asp-for="ContactEmail"></label>
+        <input asp-for="ContactEmail" type="email" />
+        <span asp-validation-for="ContactEmail"></span>
+    </div>
+
+    <button type="submit">Save profile</button>
+    <a asp-action="Manage">Back to workspace</a>
+</form>
