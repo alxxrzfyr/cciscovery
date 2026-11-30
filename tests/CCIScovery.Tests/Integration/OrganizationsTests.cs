@@ -1,6 +1,8 @@
-﻿using System.Net;
+﻿using System.Globalization;
+using System.Net;
 using CCIScovery.Tests.Infrastructure;
 using CCIScovery.Web.Data;
+using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -182,6 +184,245 @@ public sealed class OrganizationsTests
             HttpStatusCode.BadRequest,
             (await client.PostFormAsync($"/Organizations/Events/Edit/{otherEventId}", ValidCreateFields())).StatusCode
         );
+    }
+
+    [Fact]
+    public async Task Verified_organizer_can_submit_draft_event()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        var eventId = await AddDraftEventAsync(factory, "BE-C2 Submit Draft");
+        var response = await client.PostFormAsync(
+            $"/Organizations/Events/Submit/{eventId}",
+            new Dictionary<string, string>(),
+            "/Organizations/Profile"
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Organizations/Manage", response.Headers.Location!.OriginalString);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var evt = await db.Events.SingleAsync(e => e.EventId == eventId);
+        Assert.Equal(EventStatus.PendingApproval, evt.Status);
+        Assert.NotNull(evt.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public async Task Unverified_organization_cannot_submit_draft_event()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var organization = await db.Organizations.SingleAsync(o => o.ShortCode == "AWSCC");
+            organization.Status = OrganizationStatus.Pending;
+            await db.SaveChangesAsync();
+        }
+
+        var eventId = await AddDraftEventAsync(factory, "BE-C2 Unverified Draft");
+        var response = await client.PostFormAsync(
+            $"/Organizations/Events/Submit/{eventId}",
+            new Dictionary<string, string>(),
+            "/Organizations/Profile"
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Organizations/Manage", response.Headers.Location!.OriginalString);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var evt = await db.Events.SingleAsync(e => e.EventId == eventId);
+            Assert.Equal(EventStatus.Draft, evt.Status);
+        }
+
+        var html = await client.GetStringAsync("/Organizations/Manage");
+        Assert.Contains("Only events from verified organizations can be submitted.", html);
+    }
+
+    [Fact]
+    public async Task Organizer_cannot_submit_or_view_participants_for_another_organization()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        int otherEventId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            otherEventId = await db
+                .Events.Where(e => e.Title == DemoDataSeeder.PendingEventTitle)
+                .Select(e => e.EventId)
+                .SingleAsync();
+        }
+
+        var submit = await client.PostFormAsync(
+            $"/Organizations/Events/Submit/{otherEventId}",
+            new Dictionary<string, string>(),
+            "/Organizations/Profile"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, submit.StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await client.GetAsync($"/Organizations/Events/Participants/{otherEventId}")).StatusCode
+        );
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var evt = await db.Events.SingleAsync(e => e.EventId == otherEventId);
+            Assert.Equal(EventStatus.PendingApproval, evt.Status);
+        }
+    }
+
+    [Fact]
+    public async Task Participants_view_lists_confirmed_registrants_and_remaining_seats()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        int eventId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var evt = await db.Events.SingleAsync(e => e.Title == "AWS Cloud Practitioner Study Jam");
+            var admin = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.AdminEmail);
+            db.Registrations.Add(
+                new Registration
+                {
+                    UserId = admin.Id,
+                    EventId = evt.EventId,
+                    Status = RegistrationStatus.Confirmed,
+                    CheckInToken = "BE-C2-Admin-Registration-Token",
+                }
+            );
+            await db.SaveChangesAsync();
+            eventId = evt.EventId;
+        }
+
+        var response = await client.GetAsync($"/Organizations/Events/Participants/{eventId}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("AWS Cloud Practitioner Study Jam", html);
+        Assert.Contains("Demo Student", html);
+        Assert.Contains("Demo Administrator", html);
+        Assert.Contains("Remaining seats: 38", html);
+    }
+
+    [Fact]
+    public async Task Organizer_can_update_profile_without_changing_status_or_targeting_another_organization()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        int otherOrganizationId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            otherOrganizationId = await db
+                .Organizations.Where(o => o.ShortCode == "GDG")
+                .Select(o => o.OrganizationId)
+                .SingleAsync();
+        }
+
+        var fields = new Dictionary<string, string>
+        {
+            ["OrganizationId"] = otherOrganizationId.ToString(CultureInfo.InvariantCulture),
+            ["Name"] = "AWS Cloud Club Updated",
+            ["ShortCode"] = "awscc",
+            ["Description"] = "Updated description for the AWS Cloud Club organization profile.",
+            ["ContactEmail"] = "org.awscc@example.com",
+            ["Status"] = nameof(OrganizationStatus.Suspended),
+        };
+
+        var response = await client.PostFormAsync("/Organizations/Profile", fields, "/Organizations/Profile");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Organizations/Profile", response.Headers.Location!.OriginalString);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var organization = await db.Organizations.SingleAsync(o => o.ShortCode == "AWSCC");
+            Assert.Equal("AWS Cloud Club Updated", organization.Name);
+            Assert.Equal(OrganizationStatus.Verified, organization.Status);
+            Assert.Equal("org.awscc@example.com", organization.ContactEmail);
+
+            var otherOrganization = await db.Organizations.SingleAsync(o => o.OrganizationId == otherOrganizationId);
+            Assert.Equal("Google Developer Group", otherOrganization.Name);
+        }
+
+        var html = await client.GetStringAsync("/Organizations/Profile");
+        Assert.Contains("AWS Cloud Club Updated", html);
+        Assert.Contains("Status: Verified", html);
+    }
+
+    [Fact]
+    public async Task Administrator_can_view_any_organization_profile_and_participants()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+
+        int organizationId;
+        int eventId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            organizationId = await db
+                .Organizations.Where(o => o.ShortCode == "GDG")
+                .Select(o => o.OrganizationId)
+                .SingleAsync();
+            eventId = await db
+                .Events.Where(e => e.Title == DemoDataSeeder.PendingEventTitle)
+                .Select(e => e.EventId)
+                .SingleAsync();
+        }
+
+        var profile = await client.GetAsync($"/Organizations/Profile?organizationId={organizationId}");
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+        Assert.Contains("Google Developer Group", await profile.Content.ReadAsStringAsync());
+
+        var participants = await client.GetAsync($"/Organizations/Events/Participants/{eventId}");
+        Assert.Equal(HttpStatusCode.OK, participants.StatusCode);
+    }
+
+    private static async Task<int> AddDraftEventAsync(
+        CCIScoveryWebApplicationFactory factory,
+        string title,
+        string organizationShortCode = "AWSCC"
+    )
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var organization = await db.Organizations.SingleAsync(o => o.ShortCode == organizationShortCode);
+        var creator = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.OrganizerEmail);
+        var evt = new Event
+        {
+            OrganizationId = organization.OrganizationId,
+            CreatedByUserId = creator.Id,
+            Title = title,
+            Description = "Long enough description for a BE-C2 draft event.",
+            Category = EventCategory.Workshop,
+            EventType = EventType.OnSite,
+            StartDateUtc = new DateTime(2026, 12, 10, 1, 0, 0, DateTimeKind.Utc),
+            EndDateUtc = new DateTime(2026, 12, 10, 3, 0, 0, DateTimeKind.Utc),
+            RegistrationDeadlineUtc = new DateTime(2026, 12, 9, 1, 0, 0, DateTimeKind.Utc),
+            Venue = "Lab 1",
+            Capacity = 20,
+            Status = EventStatus.Draft,
+        };
+        db.Events.Add(evt);
+        await db.SaveChangesAsync();
+        return evt.EventId;
     }
 
     private static Dictionary<string, string> ValidCreateFields() =>

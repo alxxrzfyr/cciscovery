@@ -45,3 +45,44 @@ public sealed class OrganizationEventInputModel
     [Range(1, 10000)]
     public int Capacity { get; set; } = 1;
 }
+
+public sealed record EventParticipantRowViewModel(
+    int RegistrationId,
+    string FullName,
+    string? StudentNumber,
+    string? ProgramCode,
+    AttendanceStatus AttendanceStatus,
+    DateTime RegisteredAtUtc
+);
+
+public sealed record EventParticipantsViewModel(
+    int EventId,
+    string EventTitle,
+    int Capacity,
+    int ConfirmedCount,
+    int RemainingSeats,
+    IReadOnlyList<EventParticipantRowViewModel> Participants
+);
+
+public sealed class OrganizationProfileInputModel
+{
+    public int OrganizationId { get; set; }
+
+    [Required]
+    [StringLength(150, MinimumLength = 3)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(24, MinimumLength = 2)]
+    public string ShortCode { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(1000, MinimumLength = 10)]
+    public string Description { get; set; } = string.Empty;
+
+    [EmailAddress]
+    [StringLength(256)]
+    public string? ContactEmail { get; set; }
+
+    public OrganizationStatus Status { get; set; }
+}

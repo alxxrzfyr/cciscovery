@@ -1,0 +1,43 @@
+@model CCIScovery.Web.Models.ViewModels.EventParticipantsViewModel
+@{
+    ViewData["Title"] = "Event participants";
+}
+
+<h1>Event participants</h1>
+<p>Event: @Model.EventTitle</p>
+<p>Capacity: @Model.Capacity</p>
+<p>Confirmed registrations: @Model.ConfirmedCount</p>
+<p>Remaining seats: @Model.RemainingSeats</p>
+
+@if (Model.Participants.Count == 0)
+{
+    <p>No confirmed participants yet.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Full name</th>
+                <th>Student number</th>
+                <th>Program</th>
+                <th>Attendance</th>
+                <th>Registered (UTC)</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var participant in Model.Participants)
+        {
+            <tr>
+                <td>@participant.FullName</td>
+                <td>@participant.StudentNumber</td>
+                <td>@participant.ProgramCode</td>
+                <td>@participant.AttendanceStatus</td>
+                <td>@participant.RegisteredAtUtc.ToString("u")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<p><a asp-action="Manage">Back to workspace</a></p>

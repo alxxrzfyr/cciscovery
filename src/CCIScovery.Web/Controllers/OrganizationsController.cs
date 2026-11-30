@@ -7,6 +7,7 @@ using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
@@ -196,6 +197,211 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
         return RedirectToAction(nameof(Manage));
     }
 
+    [HttpPost("/Organizations/Events/Submit/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SubmitEvent(int id, CancellationToken cancellationToken)
+    {
+        var user = await GetCurrentUserAsync(cancellationToken);
+        if (user is null)
+        {
+            return Challenge();
+        }
+
+        var evt = await db.Events.SingleOrDefaultAsync(e => e.EventId == id, cancellationToken);
+        if (evt is null || !CanAccessOrganization(user, evt.OrganizationId))
+        {
+            return NotFound();
+        }
+
+        if (evt.Status is not EventStatus.Draft and not EventStatus.Rejected)
+        {
+            TempData["ErrorMessage"] = "Only draft or returned events can be submitted.";
+            return RedirectToAction(nameof(Manage));
+        }
+
+        var organizationStatus = await db
+            .Organizations.AsNoTracking()
+            .Where(o => o.OrganizationId == evt.OrganizationId)
+            .Select(o => (OrganizationStatus?)o.Status)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (organizationStatus is not OrganizationStatus.Verified)
+        {
+            TempData["ErrorMessage"] = "Only events from verified organizations can be submitted.";
+            return RedirectToAction(nameof(Manage));
+        }
+
+        evt.Status = EventStatus.PendingApproval;
+        evt.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync(cancellationToken);
+
+        TempData["SuccessMessage"] = "Event submitted for approval.";
+        return RedirectToAction(nameof(Manage));
+    }
+
+    [HttpGet("/Organizations/Events/Participants/{id:int}")]
+    public async Task<IActionResult> Participants(int id, CancellationToken cancellationToken)
+    {
+        var user = await GetCurrentUserAsync(cancellationToken);
+        if (user is null)
+        {
+            return Challenge();
+        }
+
+        var query = db.Events.AsNoTracking().AsQueryable();
+        if (!User.IsInRole(AppRoles.Administrator))
+        {
+            if (user.OrganizationId is null)
+            {
+                return NotFound();
+            }
+
+            query = query.Where(e => e.OrganizationId == user.OrganizationId.Value);
+        }
+
+        var row = await query
+            .Where(e => e.EventId == id)
+            .Select(e => new
+            {
+                e.EventId,
+                e.Title,
+                e.Capacity,
+                ConfirmedCount = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
+                Participants = e
+                    .Registrations.Where(r => r.Status == RegistrationStatus.Confirmed)
+                    .OrderBy(r => r.RegisteredAtUtc)
+                    .ThenBy(r => r.RegistrationId)
+                    .Select(r => new EventParticipantRowViewModel(
+                        r.RegistrationId,
+                        r.User.FullName,
+                        r.User.StudentNumber,
+                        r.User.ProgramCode,
+                        r.AttendanceStatus,
+                        r.RegisteredAtUtc
+                    ))
+                    .ToList(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (row is null)
+        {
+            return NotFound();
+        }
+
+        return View(
+            new EventParticipantsViewModel(
+                row.EventId,
+                row.Title,
+                row.Capacity,
+                row.ConfirmedCount,
+                EventCapacityCalculator.RemainingSeats(row.Capacity, row.ConfirmedCount),
+                row.Participants
+            )
+        );
+    }
+
+    [HttpGet("/Organizations/Profile")]
+    public async Task<IActionResult> Profile(int? organizationId, CancellationToken cancellationToken)
+    {
+        var user = await GetCurrentUserAsync(cancellationToken);
+        if (user is null)
+        {
+            return Challenge();
+        }
+
+        var isAdmin = User.IsInRole(AppRoles.Administrator);
+        int? targetId = isAdmin ? organizationId : user.OrganizationId;
+        if (targetId is null)
+        {
+            if (!isAdmin)
+            {
+                TempData["ErrorMessage"] = "Your account is not linked to an organization.";
+                return RedirectToAction(nameof(Manage));
+            }
+
+            targetId = await db
+                .Organizations.AsNoTracking()
+                .OrderBy(o => o.Name)
+                .ThenBy(o => o.OrganizationId)
+                .Select(o => (int?)o.OrganizationId)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        if (targetId is null)
+        {
+            TempData["ErrorMessage"] = "No organization profile is available.";
+            return RedirectToAction(nameof(Manage));
+        }
+
+        var organization = await db
+            .Organizations.AsNoTracking()
+            .SingleOrDefaultAsync(o => o.OrganizationId == targetId.Value, cancellationToken);
+        if (organization is null)
+        {
+            TempData["ErrorMessage"] = "Organization not found.";
+            return RedirectToAction(nameof(Manage));
+        }
+
+        await LoadProfileOptionsAsync(isAdmin, targetId, cancellationToken);
+        return View(ToProfileInputModel(organization));
+    }
+
+    [HttpPost("/Organizations/Profile")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Profile(OrganizationProfileInputModel input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        var user = await GetCurrentUserAsync(cancellationToken);
+        if (user is null)
+        {
+            return Challenge();
+        }
+
+        var isAdmin = User.IsInRole(AppRoles.Administrator);
+        if (!isAdmin)
+        {
+            if (user.OrganizationId is null)
+            {
+                TempData["ErrorMessage"] = "Your account is not linked to an organization.";
+                return RedirectToAction(nameof(Manage));
+            }
+
+            input.OrganizationId = user.OrganizationId.Value;
+        }
+
+        var organization = await db.Organizations.SingleOrDefaultAsync(
+            o => o.OrganizationId == input.OrganizationId,
+            cancellationToken
+        );
+        if (organization is null)
+        {
+            TempData["ErrorMessage"] = "Organization not found.";
+            await LoadProfileOptionsAsync(isAdmin, input.OrganizationId, cancellationToken);
+            return View(input);
+        }
+
+        input.Status = organization.Status;
+        await ValidateProfileInputAsync(input, cancellationToken);
+        if (!ModelState.IsValid)
+        {
+            await LoadProfileOptionsAsync(isAdmin, input.OrganizationId, cancellationToken);
+            return View(input);
+        }
+
+        organization.Name = input.Name.Trim();
+        organization.ShortCode = input.ShortCode.Trim();
+        organization.Description = input.Description.Trim();
+        organization.ContactEmail = string.IsNullOrWhiteSpace(input.ContactEmail) ? null : input.ContactEmail.Trim();
+
+        await db.SaveChangesAsync(cancellationToken);
+        TempData["SuccessMessage"] = "Organization profile updated.";
+        return RedirectToAction(
+            nameof(Profile),
+            new { organizationId = isAdmin ? organization.OrganizationId : (int?)null }
+        );
+    }
+
     private async Task<ApplicationUser?> GetCurrentUserAsync(CancellationToken cancellationToken)
     {
         var rawUserId = users.GetUserId(User);
@@ -243,6 +449,60 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
 
         return evt;
     }
+
+    private bool CanAccessOrganization(ApplicationUser user, int organizationId) =>
+        User.IsInRole(AppRoles.Administrator)
+        || (user.OrganizationId is { } linkedOrganizationId && linkedOrganizationId == organizationId);
+
+    private async Task LoadProfileOptionsAsync(
+        bool isAdmin,
+        int? selectedOrganizationId,
+        CancellationToken cancellationToken
+    )
+    {
+        ViewData["OrganizationOptions"] = isAdmin
+            ? await db
+                .Organizations.AsNoTracking()
+                .OrderBy(o => o.Name)
+                .ThenBy(o => o.OrganizationId)
+                .Select(o => new SelectListItem(o.Name, o.OrganizationId.ToString(CultureInfo.InvariantCulture))
+                {
+                    Selected = selectedOrganizationId.HasValue && o.OrganizationId == selectedOrganizationId.Value,
+                })
+                .ToListAsync(cancellationToken)
+            : [];
+    }
+
+    private async Task ValidateProfileInputAsync(
+        OrganizationProfileInputModel input,
+        CancellationToken cancellationToken
+    )
+    {
+        if (string.IsNullOrWhiteSpace(input.ShortCode))
+        {
+            return;
+        }
+
+        var shortCode = input.ShortCode.Trim().ToUpperInvariant();
+        var duplicate = await db
+            .Organizations.AsNoTracking()
+            .AnyAsync(o => o.ShortCode == shortCode && o.OrganizationId != input.OrganizationId, cancellationToken);
+        if (duplicate)
+        {
+            ModelState.AddModelError(nameof(input.ShortCode), "Short code is already in use.");
+        }
+    }
+
+    private static OrganizationProfileInputModel ToProfileInputModel(Organization organization) =>
+        new()
+        {
+            OrganizationId = organization.OrganizationId,
+            Name = organization.Name,
+            ShortCode = organization.ShortCode,
+            Description = organization.Description,
+            ContactEmail = organization.ContactEmail,
+            Status = organization.Status,
+        };
 
     private async Task ValidateEventInputAsync(
         OrganizationEventInputModel input,
