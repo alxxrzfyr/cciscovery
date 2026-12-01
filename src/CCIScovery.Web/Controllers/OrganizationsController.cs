@@ -49,18 +49,8 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
             ))
             .ToListAsync(cancellationToken);
 
-        OrganizationStatus? orgStatus = null;
-        string? orgName = user.Organization?.Name;
-        if (user.OrganizationId is { } orgId)
-        {
-            var org = await db
-                .Organizations.AsNoTracking()
-                .Where(o => o.OrganizationId == orgId)
-                .Select(o => new { o.Name, o.Status })
-                .SingleOrDefaultAsync(cancellationToken);
-            orgName = org?.Name ?? orgName;
-            orgStatus = org?.Status;
-        }
+        var orgName = user.Organization?.Name;
+        var orgStatus = user.Organization?.Status;
 
         return View(new OrganizerWorkspaceViewModel(user.FullName, orgName, orgStatus, events));
     }
@@ -410,7 +400,10 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
             return null;
         }
 
-        return await db.Users.Include(u => u.Organization).SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        return await db
+            .Users.AsNoTracking()
+            .Include(u => u.Organization)
+            .SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
     }
 
     private static bool TryGetManageableOrganizationId(ApplicationUser user, out int organizationId)
