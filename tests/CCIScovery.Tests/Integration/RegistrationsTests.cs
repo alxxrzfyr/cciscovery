@@ -1,13 +1,8 @@
 using System.Net;
-using System.Security.Claims;
 using CCIScovery.Tests.Infrastructure;
-using CCIScovery.Web.Controllers;
 using CCIScovery.Web.Data;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
-using CCIScovery.Web.Models.ViewModels;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -134,67 +129,64 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
     public async Task Details_status_is_scoped_to_the_signed_in_student_and_excludes_cancelled_registrations()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
-        using var scope = isolated.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var userId = await db.Users.Where(u => u.Email == DemoDataSeeder.StudentEmail).Select(u => u.Id).SingleAsync();
-        var registration = await db
-            .Registrations.Include(r => r.Event)
-            .SingleAsync(r => r.UserId == userId && r.Event.Title == "AWS Cloud Practitioner Study Jam");
-        db.Bookmarks.Add(new Bookmark { EventId = registration.EventId, UserId = userId });
-        await db.SaveChangesAsync();
-
-        var controller = new EventsController(db, TimeProvider.System)
+        int eventId;
+        int registrationId;
+        using (var scope = isolated.Services.CreateScope())
         {
-            ControllerContext = new ControllerContext
-            {
-                HttpContext = new DefaultHttpContext
-                {
-                    User = new ClaimsPrincipal(
-                        new ClaimsIdentity(
-                            [
-                                new Claim(
-                                    ClaimTypes.NameIdentifier,
-                                    userId.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                                ),
-                                new Claim(ClaimTypes.Role, AppRoles.Student),
-                            ],
-                            "Test"
-                        )
-                    ),
-                },
-            },
-        };
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var userId = await db
+                .Users.Where(u => u.Email == DemoDataSeeder.StudentEmail)
+                .Select(u => u.Id)
+                .SingleAsync();
+            var registration = await db
+                .Registrations.AsNoTracking()
+                .Where(r => r.UserId == userId && r.Event.Title == "AWS Cloud Practitioner Study Jam")
+                .Select(r => new { r.RegistrationId, r.EventId })
+                .SingleAsync();
+            registrationId = registration.RegistrationId;
+            eventId = registration.EventId;
+        }
 
-        var result = Assert.IsType<ViewResult>(await controller.Details(registration.EventId, CancellationToken.None));
-        var model = Assert.IsType<EventDetailViewModel>(result.Model);
-        Assert.True(model.IsRegistered);
-        Assert.Equal(registration.RegistrationId, model.CurrentRegistrationId);
-        Assert.True(model.IsBookmarked);
+        var detailsUrl = $"/Events/Details/{eventId}";
 
-        registration.Status = RegistrationStatus.Cancelled;
-        await db.SaveChangesAsync();
-        result = Assert.IsType<ViewResult>(await controller.Details(registration.EventId, CancellationToken.None));
-        model = Assert.IsType<EventDetailViewModel>(result.Model);
-        Assert.False(model.IsRegistered);
-        Assert.Null(model.CurrentRegistrationId);
-        Assert.True(model.IsBookmarked);
+        var student = isolated.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var registeredHtml = await student.GetStringAsync(detailsUrl);
+        Assert.Contains("Cancel registration", registeredHtml);
+        Assert.Contains($"/Registrations/Cancel/{registrationId}", registeredHtml);
+        Assert.DoesNotContain("Register for this event", registeredHtml);
 
-        controller.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
-        result = Assert.IsType<ViewResult>(await controller.Details(registration.EventId, CancellationToken.None));
-        model = Assert.IsType<EventDetailViewModel>(result.Model);
-        Assert.False(model.IsRegistered);
-        Assert.Null(model.CurrentRegistrationId);
-        Assert.False(model.IsBookmarked);
+        var cancelled = await student.PostFormAsync(
+            $"/Registrations/Cancel/{registrationId}",
+            new Dictionary<string, string>(),
+            detailsUrl
+        );
+        Assert.Equal(HttpStatusCode.Redirect, cancelled.StatusCode);
+
+        var afterCancelHtml = await student.GetStringAsync(detailsUrl);
+        Assert.Contains("Register for this event", afterCancelHtml);
+        Assert.Contains("/Registrations/Create", afterCancelHtml);
+        Assert.DoesNotContain("Cancel registration", afterCancelHtml);
+
+        var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        var organizerHtml = await organizer.GetStringAsync(detailsUrl);
+        Assert.Contains("Only student accounts can register for events.", organizerHtml);
+        Assert.DoesNotContain("/Registrations/Create", organizerHtml);
+
+        var anonymousHtml = await isolated.CreateNoRedirectClient().GetStringAsync(detailsUrl);
+        Assert.Contains("Sign in to register", anonymousHtml);
     }
 
     [Fact]
     public async Task Full_and_expired_events_are_rejected_and_external_return_urls_are_not_followed()
     {
-        var client = factory.CreateNoRedirectClient();
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        var client = isolated.CreateNoRedirectClient();
         await client.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         int fullId;
         int expiredId;
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             fullId = await db
@@ -222,7 +214,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
             Assert.Equal($"/Events/Details/{eventId}", response.Headers.Location!.OriginalString);
         }
 
-        using var verification = factory.Services.CreateScope();
+        using var verification = isolated.Services.CreateScope();
         var database = verification.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.Equal(
             1,
@@ -236,10 +228,11 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
     [Fact]
     public async Task Student_can_register_cancel_and_reactivate_without_duplicate_rows()
     {
-        var client = factory.CreateNoRedirectClient();
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        var client = isolated.CreateNoRedirectClient();
         await client.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         int eventId;
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             eventId = await db
@@ -256,7 +249,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
         int registrationId;
         string originalToken;
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var registration = await db.Registrations.SingleAsync(r => r.EventId == eventId);
@@ -267,7 +260,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         }
 
         await client.PostFormAsync("/Registrations/Create", fields, "/Auth/Login");
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             Assert.Equal(1, await db.Registrations.CountAsync(r => r.EventId == eventId));
@@ -279,7 +272,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
             "/Auth/Login"
         );
         Assert.Equal(HttpStatusCode.Redirect, cancelled.StatusCode);
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var registration = await db.Registrations.SingleAsync(r => r.RegistrationId == registrationId);
@@ -290,7 +283,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         }
 
         await client.PostFormAsync("/Registrations/Create", fields, "/Auth/Login");
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var registration = await db.Registrations.SingleAsync(r => r.EventId == eventId);
@@ -330,11 +323,12 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
     [Fact]
     public async Task Invalid_events_and_other_students_registration_are_inaccessible()
     {
-        var client = factory.CreateNoRedirectClient();
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        var client = isolated.CreateNoRedirectClient();
         await client.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         int pendingId;
         int otherRegistrationId;
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             pendingId = await db
