@@ -1,0 +1,279 @@
+using System.Net;
+using CCIScovery.Tests.Infrastructure;
+using CCIScovery.Web.Data;
+using CCIScovery.Web.Models.Enums;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CCIScovery.Tests.Integration;
+
+public sealed class AdminTests
+{
+    [Fact]
+    public async Task Administrator_can_view_only_events_awaiting_approval()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var pendingId = await EventIdByTitleAsync(factory, DemoDataSeeder.PendingEventTitle);
+        await AddDraftEventAsync(factory, "BE-C3 Hidden Draft");
+
+        var response = await client.GetAsync("/Admin/Events/Pending");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Pending events", html);
+        Assert.Contains(DemoDataSeeder.PendingEventTitle, html);
+        Assert.Contains($"/Admin/Events/Approve/{pendingId}", html);
+        Assert.Contains($"/Admin/Events/Return/{pendingId}", html);
+        Assert.DoesNotContain(DemoDataSeeder.FullEventTitle, html);
+        Assert.DoesNotContain("BE-C3 Hidden Draft", html);
+    }
+
+    [Fact]
+    public async Task Administrator_can_approve_a_pending_event()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var eventId = await EventIdByTitleAsync(factory, DemoDataSeeder.PendingEventTitle);
+        var token = await client.GetAntiforgeryTokenAsync("/Admin/Events/Pending");
+
+        var response = await client.PostFormAsync(
+            $"/Admin/Events/Approve/{eventId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Admin/Events/Pending", response.Headers.Location!.OriginalString);
+        Assert.Equal(EventStatus.Approved, await EventStatusByIdAsync(factory, eventId));
+        Assert.NotNull(await UpdatedAtByIdAsync(factory, eventId));
+        Assert.NotNull(token);
+
+        var html = await client.GetStringAsync("/Admin/Events/Pending");
+        Assert.Contains("Event approved.", html);
+        Assert.DoesNotContain(DemoDataSeeder.PendingEventTitle, html);
+    }
+
+    [Fact]
+    public async Task Administrator_can_return_a_pending_event_without_adding_a_return_reason_column()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var eventId = await EventIdByTitleAsync(factory, DemoDataSeeder.PendingEventTitle);
+        const string reason = "Needs a clearer venue description.";
+
+        var response = await client.PostFormAsync(
+            $"/Admin/Events/Return/{eventId}",
+            new Dictionary<string, string> { ["reason"] = reason },
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Admin/Events/Pending", response.Headers.Location!.OriginalString);
+        Assert.Equal(EventStatus.Rejected, await EventStatusByIdAsync(factory, eventId));
+        Assert.NotNull(await UpdatedAtByIdAsync(factory, eventId));
+        Assert.Null(typeof(CCIScovery.Web.Models.Event).GetProperty("ReturnReason"));
+
+        var html = await client.GetStringAsync("/Admin/Events/Pending");
+        Assert.Contains("Event returned to the organization.", html);
+        Assert.DoesNotContain(DemoDataSeeder.PendingEventTitle, html);
+        Assert.DoesNotContain(reason, html);
+    }
+
+    [Fact]
+    public async Task Return_requires_a_reason()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var eventId = await EventIdByTitleAsync(factory, DemoDataSeeder.PendingEventTitle);
+
+        var response = await client.PostFormAsync(
+            $"/Admin/Events/Return/{eventId}",
+            new Dictionary<string, string> { ["reason"] = "   " },
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(EventStatus.PendingApproval, await EventStatusByIdAsync(factory, eventId));
+        Assert.Null(await UpdatedAtByIdAsync(factory, eventId));
+
+        var html = await client.GetStringAsync("/Admin/Events/Pending");
+        Assert.Contains("A return reason is required.", html);
+    }
+
+    [Fact]
+    public async Task Administrator_cannot_moderate_an_event_that_is_not_pending()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var eventId = await EventIdByTitleAsync(factory, DemoDataSeeder.FullEventTitle);
+
+        var approve = await client.PostFormAsync(
+            $"/Admin/Events/Approve/{eventId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, approve.StatusCode);
+        Assert.Equal(EventStatus.Approved, await EventStatusByIdAsync(factory, eventId));
+        Assert.Contains(
+            "Only events awaiting approval can be approved.",
+            await client.GetStringAsync("/Admin/Events/Pending")
+        );
+
+        var returned = await client.PostFormAsync(
+            $"/Admin/Events/Return/{eventId}",
+            new Dictionary<string, string> { ["reason"] = "Not eligible." },
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, returned.StatusCode);
+        Assert.Equal(EventStatus.Approved, await EventStatusByIdAsync(factory, eventId));
+        Assert.Contains(
+            "Only events awaiting approval can be returned.",
+            await client.GetStringAsync("/Admin/Events/Pending")
+        );
+    }
+
+    [Fact]
+    public async Task Moderating_a_missing_event_returns_not_found()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        const int missingId = int.MaxValue;
+
+        var approve = await client.PostFormAsync(
+            $"/Admin/Events/Approve/{missingId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+        var returned = await client.PostFormAsync(
+            $"/Admin/Events/Return/{missingId}",
+            new Dictionary<string, string> { ["reason"] = "Missing event." },
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+
+        Assert.Equal(HttpStatusCode.NotFound, approve.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, returned.StatusCode);
+    }
+
+    [Fact]
+    public async Task Anonymous_student_and_organizer_cannot_access_or_moderate_pending_events()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var eventId = await EventIdByTitleAsync(factory, DemoDataSeeder.PendingEventTitle);
+
+        var anonymous = factory.CreateNoRedirectClient();
+        var anonymousPage = await anonymous.GetAsync("/Admin/Events/Pending");
+        Assert.Equal(HttpStatusCode.Redirect, anonymousPage.StatusCode);
+        Assert.Contains("/Auth/Login", anonymousPage.Headers.Location!.OriginalString);
+
+        var anonymousPost = await anonymous.PostAsync(
+            $"/Admin/Events/Approve/{eventId}",
+            new FormUrlEncodedContent(new Dictionary<string, string>())
+        );
+        Assert.Equal(HttpStatusCode.Redirect, anonymousPost.StatusCode);
+        Assert.Contains("/Auth/Login", anonymousPost.Headers.Location!.OriginalString);
+
+        var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var studentPage = await student.GetAsync("/Admin/Events/Pending");
+        Assert.Equal(HttpStatusCode.Redirect, studentPage.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", studentPage.Headers.Location!.OriginalString);
+
+        var studentPost = await student.PostAsync(
+            $"/Admin/Events/Approve/{eventId}",
+            new FormUrlEncodedContent(new Dictionary<string, string>())
+        );
+        Assert.Equal(HttpStatusCode.Redirect, studentPost.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", studentPost.Headers.Location!.OriginalString);
+
+        var organizer = factory.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        var organizerPage = await organizer.GetAsync("/Admin/Events/Pending");
+        Assert.Equal(HttpStatusCode.Redirect, organizerPage.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", organizerPage.Headers.Location!.OriginalString);
+
+        var organizerPost = await organizer.PostAsync(
+            $"/Admin/Events/Return/{eventId}",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["reason"] = "Unauthorized." })
+        );
+        Assert.Equal(HttpStatusCode.Redirect, organizerPost.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", organizerPost.Headers.Location!.OriginalString);
+        Assert.Equal(EventStatus.PendingApproval, await EventStatusByIdAsync(factory, eventId));
+    }
+
+    [Fact]
+    public async Task Moderation_posts_require_antiforgery_tokens()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var eventId = await EventIdByTitleAsync(factory, DemoDataSeeder.PendingEventTitle);
+
+        var approve = await client.PostFormAsync($"/Admin/Events/Approve/{eventId}", new Dictionary<string, string>());
+        var returned = await client.PostFormAsync(
+            $"/Admin/Events/Return/{eventId}",
+            new Dictionary<string, string> { ["reason"] = "Missing token." }
+        );
+
+        Assert.Equal(HttpStatusCode.BadRequest, approve.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, returned.StatusCode);
+        Assert.Equal(EventStatus.PendingApproval, await EventStatusByIdAsync(factory, eventId));
+    }
+
+    private static async Task<int> EventIdByTitleAsync(CCIScoveryWebApplicationFactory factory, string title)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Events.AsNoTracking().Where(e => e.Title == title).Select(e => e.EventId).SingleAsync();
+    }
+
+    private static async Task<EventStatus> EventStatusByIdAsync(CCIScoveryWebApplicationFactory factory, int eventId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Events.AsNoTracking().Where(e => e.EventId == eventId).Select(e => e.Status).SingleAsync();
+    }
+
+    private static async Task<DateTime?> UpdatedAtByIdAsync(CCIScoveryWebApplicationFactory factory, int eventId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db
+            .Events.AsNoTracking()
+            .Where(e => e.EventId == eventId)
+            .Select(e => e.UpdatedAtUtc)
+            .SingleAsync();
+    }
+
+    private static async Task AddDraftEventAsync(CCIScoveryWebApplicationFactory factory, string title)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var organization = await db.Organizations.SingleAsync(o => o.ShortCode == "AWSCC");
+        var creator = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.OrganizerEmail);
+        db.Events.Add(
+            new CCIScovery.Web.Models.Event
+            {
+                OrganizationId = organization.OrganizationId,
+                CreatedByUserId = creator.Id,
+                Title = title,
+                Description = "Draft event kept out of the moderation queue.",
+                Category = EventCategory.Workshop,
+                EventType = EventType.OnSite,
+                StartDateUtc = new DateTime(2026, 12, 10, 1, 0, 0, DateTimeKind.Utc),
+                EndDateUtc = new DateTime(2026, 12, 10, 3, 0, 0, DateTimeKind.Utc),
+                RegistrationDeadlineUtc = new DateTime(2026, 12, 9, 1, 0, 0, DateTimeKind.Utc),
+                Venue = "Lab 1",
+                Capacity = 20,
+                Status = EventStatus.Draft,
+            }
+        );
+        await db.SaveChangesAsync();
+    }
+}

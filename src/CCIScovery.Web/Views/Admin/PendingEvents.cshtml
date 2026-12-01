@@ -1,0 +1,50 @@
+@model AdminPendingEventsViewModel
+@{
+    ViewData["Title"] = "Pending events";
+}
+
+<h1>Pending events</h1>
+
+@if (Model.Events.Count == 0)
+{
+    <p>No events are awaiting approval.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Organization</th>
+                <th>Category</th>
+                <th>Start (UTC)</th>
+                <th>Venue</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model.Events)
+        {
+            <tr>
+                <td>@item.Title</td>
+                <td>@item.OrganizationName (@item.OrganizationShortCode)</td>
+                <td>@item.Category</td>
+                <td>@item.StartDateUtc.ToString("u")</td>
+                <td>@item.Venue</td>
+                <td>
+                    <form asp-action="Approve" asp-route-id="@item.EventId" method="post">
+                        <button type="submit">Approve</button>
+                    </form>
+                    <form asp-action="Return" asp-route-id="@item.EventId" method="post">
+                        <label for="reason-@item.EventId">Return reason</label>
+                        <input id="reason-@item.EventId" name="reason" />
+                        <button type="submit">Return</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<p><a asp-action="Index">Admin dashboard</a></p>
