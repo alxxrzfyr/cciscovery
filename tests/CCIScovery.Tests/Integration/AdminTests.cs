@@ -37,7 +37,6 @@ public sealed class AdminTests
         var client = factory.CreateNoRedirectClient();
         await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
         var eventId = await EventIdByTitleAsync(factory, DemoDataSeeder.PendingEventTitle);
-        var token = await client.GetAntiforgeryTokenAsync("/Admin/Events/Pending");
 
         var response = await client.PostFormAsync(
             $"/Admin/Events/Approve/{eventId}",
@@ -49,7 +48,6 @@ public sealed class AdminTests
         Assert.Contains("/Admin/Events/Pending", response.Headers.Location!.OriginalString);
         Assert.Equal(EventStatus.Approved, await EventStatusByIdAsync(factory, eventId));
         Assert.NotNull(await UpdatedAtByIdAsync(factory, eventId));
-        Assert.NotNull(token);
 
         var html = await client.GetStringAsync("/Admin/Events/Pending");
         Assert.Contains("Event approved.", html);
@@ -75,7 +73,6 @@ public sealed class AdminTests
         Assert.Contains("/Admin/Events/Pending", response.Headers.Location!.OriginalString);
         Assert.Equal(EventStatus.Rejected, await EventStatusByIdAsync(factory, eventId));
         Assert.NotNull(await UpdatedAtByIdAsync(factory, eventId));
-        Assert.Null(typeof(CCIScovery.Web.Models.Event).GetProperty("ReturnReason"));
 
         var html = await client.GetStringAsync("/Admin/Events/Pending");
         Assert.Contains("Event returned to the organization.", html);

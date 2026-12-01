@@ -110,12 +110,12 @@ public sealed partial class AdminController(AppDbContext db, TimeProvider clock,
         return RedirectToAction(nameof(PendingEvents));
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Event {EventId} approved by administrator")]
-    private static partial void LogEventApproved(ILogger logger, int eventId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Event {ModeratedEventId} approved by administrator")]
+    private static partial void LogEventApproved(ILogger logger, int moderatedEventId);
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "Event {EventId} returned by administrator with reason: {Reason}"
+        Message = "Event {ModeratedEventId} returned by administrator with reason: {Reason}"
     )]
-    private static partial void LogEventReturned(ILogger logger, int eventId, string reason);
+    private static partial void LogEventReturned(ILogger logger, int moderatedEventId, string reason);
 }

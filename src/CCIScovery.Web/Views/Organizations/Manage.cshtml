@@ -1,4 +1,5 @@
-﻿@model CCIScovery.Web.Models.ViewModels.OrganizerWorkspaceViewModel
+﻿@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.OrganizerWorkspaceViewModel
 @{
     ViewData["Title"] = "Organizer workspace";
 }
@@ -7,10 +8,13 @@
 <p>Signed in as @Model.FullName@(Model.OrganizationName is null ? "" : $" for {Model.OrganizationName}").</p>
 @if (Model.OrganizationStatus is not null)
 {
-    <p>Organization status: @Model.OrganizationStatus</p>
+    <p>Organization status: @Model.OrganizationStatus.Value.Label()</p>
 }
 
-<p><a asp-action="CreateEvent">Create draft event</a></p>
+<p>
+    <a asp-action="CreateEvent">Create draft event</a>
+    <a asp-action="Profile">Organization profile</a>
+</p>
 
 @if (Model.Events.Count == 0)
 {
@@ -23,7 +27,7 @@ else
             <tr>
                 <th>Title</th>
                 <th>Status</th>
-                <th>Start (UTC)</th>
+                <th>Start (PHT)</th>
                 <th>Capacity</th>
                 <th>Confirmed</th>
                 <th>Actions</th>
@@ -34,15 +38,19 @@ else
         {
             <tr>
                 <td>@item.Title</td>
-                <td>@item.Status</td>
-                <td>@item.StartDateUtc.ToString("u")</td>
+                <td>@item.Status.Label()</td>
+                <td>@PhilippineTime.ToLocal(item.StartDateUtc).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
                 <td>@item.Capacity</td>
                 <td>@item.ConfirmedRegistrations</td>
                 <td>
-                    @if (item.Status == CCIScovery.Web.Models.Enums.EventStatus.Draft || item.Status == CCIScovery.Web.Models.Enums.EventStatus.Rejected)
+                    @if (item.Status is CCIScovery.Web.Models.Enums.EventStatus.Draft or CCIScovery.Web.Models.Enums.EventStatus.Rejected)
                     {
                         <a asp-action="EditEvent" asp-route-id="@item.EventId">Edit</a>
+                        <form asp-action="SubmitEvent" asp-route-id="@item.EventId" method="post">
+                            <button type="submit">Submit for approval</button>
+                        </form>
                     }
+                    <a asp-action="Participants" asp-route-id="@item.EventId">Participants</a>
                 </td>
             </tr>
         }

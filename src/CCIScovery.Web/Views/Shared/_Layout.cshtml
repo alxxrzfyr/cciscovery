@@ -42,6 +42,10 @@
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav me-lg-auto">
                     <li class="nav-item"><a class="nav-link" asp-controller="Events" asp-action="Index">Browse events</a></li>
+                    @if (User.IsInRole(AppRoles.Student))
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-controller="Registrations" asp-action="Mine">My registrations</a></li>
+                    }
                     @if (User.IsInRole(AppRoles.Organization) || User.IsInRole(AppRoles.Administrator))
                     {
                         <li class="nav-item"><a class="nav-link" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a></li>

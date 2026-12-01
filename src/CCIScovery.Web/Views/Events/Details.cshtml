@@ -75,14 +75,30 @@
                     <div class="progress-bar" style="width: @(Model.PercentFilled)%; background-color: var(--cci-primary)"></div>
                 </div>
 
-                @if (!Model.RegistrationOpen)
+                @if (User.IsInRole(AppRoles.Student) && Model.IsRegistered && Model.CurrentRegistrationId is { } registrationId)
+                {
+                    <p class="small text-success mb-2">You are registered for this event.</p>
+                    <form asp-controller="Registrations" asp-action="Cancel" asp-route-id="@registrationId" method="post">
+                        <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                        <button type="submit" class="btn btn-outline-danger w-100 py-2">Cancel registration</button>
+                    </form>
+                    <a class="d-inline-block small mt-2" asp-controller="Registrations" asp-action="Mine">View my registrations</a>
+                }
+                else if (!Model.RegistrationOpen)
                 {
                     <button type="button" class="btn btn-secondary w-100 py-2" disabled>Registration closed</button>
                 }
+                else if (User.IsInRole(AppRoles.Student))
+                {
+                    <form asp-controller="Registrations" asp-action="Create" method="post">
+                        <input type="hidden" name="eventId" value="@Model.EventId" />
+                        <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                        <button type="submit" class="btn btn-cci-gold w-100 py-2">Register for this event</button>
+                    </form>
+                }
                 else if (User.Identity?.IsAuthenticated == true)
                 {
-                    <button type="button" class="btn btn-cci-gold w-100 py-2" disabled aria-describedby="registration-note" title="Online registration for this event is not available yet">Registration opens soon</button>
-                    <p id="registration-note" class="small text-muted mt-2 mb-0">Online registration is not available yet.</p>
+                    <p class="small text-muted mb-0">Only student accounts can register for events.</p>
                 }
                 else
                 {
