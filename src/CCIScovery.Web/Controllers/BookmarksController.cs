@@ -1,5 +1,6 @@
 using System.Globalization;
 using CCIScovery.Web.Data;
+using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
 using CCIScovery.Web.Models.ViewModels;
@@ -52,6 +53,64 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
         ViewData["Page"] = page;
         ViewData["TotalPages"] = totalPages;
         return View(new MyBookmarksViewModel { Bookmarks = bookmarks });
+    }
+
+    [HttpGet("/Schedule")]
+    public async Task<IActionResult> Schedule([FromQuery] int page, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId))
+        {
+            return Challenge();
+        }
+
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var schedule = await db
+            .Events.AsNoTracking()
+            .Where(e => e.Status == EventStatus.Approved && e.StartDateUtc >= nowUtc)
+            .Select(e => new
+            {
+                e.EventId,
+                e.Title,
+                OrganizationShortCode = e.Organization.ShortCode,
+                e.StartDateUtc,
+                e.EndDateUtc,
+                e.Venue,
+                IsRegistered = e.Registrations.Any(r => r.UserId == userId && r.Status == RegistrationStatus.Confirmed),
+                IsBookmarked = db.Bookmarks.Any(b => b.EventId == e.EventId && b.UserId == userId),
+            })
+            .Where(e => e.IsRegistered || e.IsBookmarked)
+            .OrderBy(e => e.StartDateUtc)
+            .ThenBy(e => e.EventId)
+            .Select(e => new ScheduleItemViewModel(
+                e.EventId,
+                e.Title,
+                e.OrganizationShortCode,
+                e.StartDateUtc,
+                e.EndDateUtc,
+                e.Venue,
+                e.IsRegistered,
+                e.IsBookmarked,
+                false,
+                Array.Empty<string>()
+            ))
+            .ToListAsync(cancellationToken);
+
+        var totalPages = Math.Max(1, (int)Math.Ceiling(schedule.Count / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+        var items = schedule
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
+            .Select(item =>
+            {
+                // A conflict can involve an event shown on a different page.
+                var titles = ScheduleConflictDetector.FindConflictingEventTitles(item, schedule);
+                return item with { HasConflict = titles.Count > 0, ConflictingEventTitles = titles };
+            })
+            .ToList();
+
+        ViewData["Page"] = page;
+        ViewData["TotalPages"] = totalPages;
+        return View(new PersonalScheduleViewModel { Items = items });
     }
 
     [HttpPost]
