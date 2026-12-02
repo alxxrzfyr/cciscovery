@@ -1,0 +1,49 @@
+@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.MyBookmarksViewModel
+@{
+    ViewData["Title"] = "My bookmarks";
+    var currentPage = (int)ViewData["Page"]!;
+    var totalPages = (int)ViewData["TotalPages"]!;
+}
+
+<h1>My bookmarks</h1>
+
+@if (Model.Bookmarks.Count == 0)
+{
+    <p>You have no bookmarks.</p>
+}
+else
+{
+    <p>Times are in Philippine time (UTC+8).</p>
+    <ul>
+        @foreach (var bookmark in Model.Bookmarks)
+        {
+            <li>
+                <h2><a asp-controller="Events" asp-action="Details" asp-route-id="@bookmark.EventId">@bookmark.Title</a></h2>
+                <p>@bookmark.OrganizationShortCode · @bookmark.Category.Label() · @bookmark.Venue</p>
+                <p>@PhilippineTime.ToLocal(bookmark.StartDateUtc).ToString("g", CultureInfo.InvariantCulture) to @PhilippineTime.ToLocal(bookmark.EndDateUtc).ToString("g", CultureInfo.InvariantCulture)</p>
+                <p>@EventCapacityCalculator.RemainingSeats(bookmark.Capacity, bookmark.ConfirmedRegistrations) of @bookmark.Capacity seats left</p>
+                <form asp-action="Toggle" method="post">
+                    <input type="hidden" name="eventId" value="@bookmark.EventId" />
+                    <input type="hidden" name="returnUrl" value="@Url.Action("Mine", new { page = currentPage })" />
+                    <button type="submit">Remove bookmark</button>
+                </form>
+            </li>
+        }
+    </ul>
+}
+
+@if (totalPages > 1)
+{
+    <nav aria-label="Bookmark pages">
+        @if (currentPage > 1)
+        {
+            <a asp-action="Mine" asp-route-page="@(currentPage - 1)">Previous</a>
+        }
+        <span>Page @currentPage of @totalPages</span>
+        @if (currentPage < totalPages)
+        {
+            <a asp-action="Mine" asp-route-page="@(currentPage + 1)">Next</a>
+        }
+    </nav>
+}
