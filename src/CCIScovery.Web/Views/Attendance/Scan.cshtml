@@ -1,0 +1,15 @@
+@model CCIScovery.Web.Models.ViewModels.AttendanceScanViewModel
+@{
+    ViewData["Title"] = "Attendance check-in";
+}
+
+<h1>Attendance check-in</h1>
+<h2>@Model.EventTitle</h2>
+<p>Checked in: @Model.PresentCount of @Model.ConfirmedCount confirmed registrations</p>
+
+<form asp-action="CheckIn" method="post">
+    <input type="hidden" name="eventId" value="@Model.EventId" />
+    <label for="token">Scan or enter the check-in token</label>
+    <input id="token" name="token" value="@Model.Token" maxlength="64" autocomplete="off" required />
+    <button type="submit">Check in</button>
+</form>

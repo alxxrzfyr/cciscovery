@@ -1,0 +1,19 @@
+@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.AttendanceTicketViewModel
+@{
+    ViewData["Title"] = "Attendance ticket";
+}
+
+<h1>Attendance ticket</h1>
+<h2><a asp-controller="Events" asp-action="Details" asp-route-id="@Model.EventId">@Model.EventTitle</a></h2>
+<p>@Model.OrganizationShortCode</p>
+<p>@PhilippineTime.ToLocal(Model.StartDateUtc).ToString("g", CultureInfo.InvariantCulture) Philippine time (UTC+8)</p>
+<p>@Model.Venue</p>
+<p>Attendance: @Model.AttendanceStatus.Label()</p>
+
+@if (Model.QrSvgOrDataUri is { } qr)
+{
+    <img src="@qr" width="246" height="246" alt="Attendance check-in QR code" />
+}
+
+<p>Show this ticket at check-in. Manual entry code: <code>@Model.CheckInToken</code></p>
