@@ -4,56 +4,60 @@
     ViewData["Title"] = "Organizer workspace";
 }
 
-<h1>Organizer workspace</h1>
-<p>Signed in as @Model.FullName@(Model.OrganizationName is null ? "" : $" for {Model.OrganizationName}").</p>
+<header class="cci-workspace-head">
+    <div>
+        <p class="cci-kicker mb-2">Organization</p>
+        <h1 class="h2 fw-semibold mb-2">Organizer workspace</h1>
+        <p class="text-muted mb-0">Signed in as @Model.FullName@(Model.OrganizationName is null ? "" : $" for {Model.OrganizationName}").</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-cci-gold py-2" asp-action="CreateEvent">Create draft event</a>
+        <a class="btn btn-outline-secondary py-2" asp-action="Profile">Organization profile</a>
+    </div>
+</header>
+
 @if (Model.OrganizationStatus is not null)
 {
-    <p>Organization status: @Model.OrganizationStatus.Value.Label()</p>
+    <p class="mb-4">Organization status: <span class="badge bg-body-tertiary text-body-tertiary border">@Model.OrganizationStatus.Value.Label()</span></p>
 }
-
-<p>
-    <a asp-action="CreateEvent">Create draft event</a>
-    <a asp-action="Profile">Organization profile</a>
-</p>
 
 @if (Model.Events.Count == 0)
 {
-    <p>No events yet.</p>
+    <section class="cci-card p-4">
+        <h2 class="h5 mb-2">No drafts yet</h2>
+        <p class="mb-0">No events yet.</p>
+    </section>
 }
 else
 {
-    <table>
-        <thead>
-            <tr>
-                <th>Title</th>
-                <th>Status</th>
-                <th>Start (PHT)</th>
-                <th>Capacity</th>
-                <th>Confirmed</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
+    <ul class="list-unstyled vstack gap-3 mb-0">
         @foreach (var item in Model.Events)
         {
-            <tr>
-                <td>@item.Title</td>
-                <td>@item.Status.Label()</td>
-                <td>@PhilippineTime.ToLocal(item.StartDateUtc).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
-                <td>@item.Capacity</td>
-                <td>@item.ConfirmedRegistrations</td>
-                <td>
-                    @if (item.Status is CCIScovery.Web.Models.Enums.EventStatus.Draft or CCIScovery.Web.Models.Enums.EventStatus.Rejected)
-                    {
-                        <a asp-action="EditEvent" asp-route-id="@item.EventId">Edit</a>
-                        <form asp-action="SubmitEvent" asp-route-id="@item.EventId" method="post">
-                            <button type="submit">Submit for approval</button>
-                        </form>
-                    }
-                    <a asp-action="Participants" asp-route-id="@item.EventId">Participants</a>
-                </td>
-            </tr>
+            var starts = PhilippineTime.ToLocal(item.StartDateUtc);
+            <li class="cci-card p-3 p-md-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                    <div class="min-w-0">
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <span class="badge bg-body-tertiary text-body-tertiary border">@item.Status.Label()</span>
+                            <span class="badge seat-badge-open">@item.ConfirmedRegistrations of @item.Capacity confirmed</span>
+                        </div>
+                        <h2 class="h5 mb-1 text-break">@item.Title</h2>
+                        <p class="small text-muted mb-0">
+                            <time datetime="@starts.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@starts.ToString("ddd, dd MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time>
+                        </p>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        @if (item.Status is EventStatus.Draft or EventStatus.Rejected)
+                        {
+                            <a class="btn btn-outline-secondary py-2" asp-action="EditEvent" asp-route-id="@item.EventId">Edit</a>
+                            <form asp-action="SubmitEvent" asp-route-id="@item.EventId" method="post" class="m-0">
+                                <button type="submit" class="btn btn-cci-gold py-2">Submit for approval</button>
+                            </form>
+                        }
+                        <a class="btn btn-outline-secondary py-2" asp-action="Participants" asp-route-id="@item.EventId">Participants</a>
+                    </div>
+                </div>
+            </li>
         }
-        </tbody>
-    </table>
+    </ul>
 }

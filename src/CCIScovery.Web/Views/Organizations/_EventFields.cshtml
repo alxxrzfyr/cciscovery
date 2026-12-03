@@ -1,0 +1,64 @@
+@model CCIScovery.Web.Models.ViewModels.OrganizationEventInputModel
+@using CCIScovery.Web.Models.Enums
+
+@if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+{
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small text-break" role="alert"></div>
+}
+
+<div class="mb-3">
+    <label asp-for="Title" class="form-label fw-semibold"></label>
+    <input asp-for="Title" class="form-control py-2" />
+    <span asp-validation-for="Title" class="text-danger small"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Description" class="form-label fw-semibold"></label>
+    <textarea asp-for="Description" class="form-control" rows="5"></textarea>
+    <span asp-validation-for="Description" class="text-danger small"></span>
+</div>
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Category" class="form-label fw-semibold"></label>
+        <select asp-for="Category" class="form-select py-2" asp-items="Html.GetEnumSelectList<EventCategory>()">
+            <option value="">Select category</option>
+        </select>
+        <span asp-validation-for="Category" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="EventType" class="form-label fw-semibold"></label>
+        <select asp-for="EventType" class="form-select py-2" asp-items="Html.GetEnumSelectList<EventType>()">
+            <option value="">Select event type</option>
+        </select>
+        <span asp-validation-for="EventType" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="StartDateLocal" class="form-label fw-semibold"></label>
+        <input asp-for="StartDateLocal" class="form-control py-2" type="datetime-local" />
+        <span asp-validation-for="StartDateLocal" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="EndDateLocal" class="form-label fw-semibold"></label>
+        <input asp-for="EndDateLocal" class="form-control py-2" type="datetime-local" />
+        <span asp-validation-for="EndDateLocal" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="RegistrationDeadlineLocal" class="form-label fw-semibold"></label>
+        <input asp-for="RegistrationDeadlineLocal" class="form-control py-2" type="datetime-local" />
+        <span asp-validation-for="RegistrationDeadlineLocal" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Capacity" class="form-label fw-semibold"></label>
+        <input asp-for="Capacity" class="form-control py-2" type="number" min="1" />
+        <span asp-validation-for="Capacity" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Venue" class="form-label fw-semibold"></label>
+        <input asp-for="Venue" class="form-control py-2" />
+        <span asp-validation-for="Venue" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="VenueMapUrl" class="form-label fw-semibold"></label>
+        <input asp-for="VenueMapUrl" class="form-control py-2" inputmode="url" placeholder="https://" />
+        <span asp-validation-for="VenueMapUrl" class="text-danger small"></span>
+    </div>
+</div>

@@ -4,48 +4,54 @@
     ViewData["Title"] = "Pending events";
 }
 
-<h1>Pending events</h1>
+<header class="cci-workspace-head">
+    <div>
+        <p class="cci-kicker mb-2">Administration</p>
+        <h1 class="h2 fw-semibold mb-2">Pending events</h1>
+        <p class="text-muted mb-0">Approve a submission or return it with a reason. Times are Philippine time (UTC+8).</p>
+    </div>
+    <a class="btn btn-outline-secondary py-2" asp-action="Index">Admin dashboard</a>
+</header>
 
 @if (Model.Events.Count == 0)
 {
-    <p>No events are awaiting approval.</p>
+    <section class="cci-card p-4">
+        <h2 class="h5 mb-2">Queue is clear</h2>
+        <p class="mb-0">No events are awaiting approval.</p>
+    </section>
 }
 else
 {
-    <table>
-        <thead>
-            <tr>
-                <th>Title</th>
-                <th>Organization</th>
-                <th>Category</th>
-                <th>Start (PHT)</th>
-                <th>Venue</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
+    <ul class="list-unstyled vstack gap-3">
         @foreach (var item in Model.Events)
         {
-            <tr>
-                <td>@item.Title</td>
-                <td>@item.OrganizationName (@item.OrganizationShortCode)</td>
-                <td>@item.Category.Label()</td>
-                <td>@PhilippineTime.ToLocal(item.StartDateUtc).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
-                <td>@item.Venue</td>
-                <td>
-                    <form asp-action="Approve" asp-route-id="@item.EventId" method="post">
-                        <button type="submit">Approve</button>
-                    </form>
-                    <form asp-action="Return" asp-route-id="@item.EventId" method="post">
-                        <label for="reason-@item.EventId">Return reason</label>
-                        <input id="reason-@item.EventId" name="reason" />
-                        <button type="submit">Return</button>
-                    </form>
-                </td>
-            </tr>
+            var starts = PhilippineTime.ToLocal(item.StartDateUtc);
+            <li class="cci-card p-3 p-md-4">
+                <div class="row g-3 align-items-start">
+                    <div class="col-lg-7">
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <span class="badge badge-org">@item.OrganizationShortCode</span>
+                            <span class="badge bg-body-tertiary text-body-tertiary border">@item.Category.Label()</span>
+                        </div>
+                        <h2 class="h5 mb-1 text-break">@item.Title</h2>
+                        <p class="small text-muted mb-1">@item.OrganizationName (@item.OrganizationShortCode)</p>
+                        <p class="small text-body-tertiary mb-1">
+                            <time datetime="@starts.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@starts.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</time>
+                        </p>
+                        <p class="small text-break mb-0">@item.Venue</p>
+                    </div>
+                    <div class="col-lg-5">
+                        <form asp-action="Approve" asp-route-id="@item.EventId" method="post" class="mb-3">
+                            <button type="submit" class="btn btn-cci-gold w-100 py-2">Approve</button>
+                        </form>
+                        <form asp-action="Return" asp-route-id="@item.EventId" method="post">
+                            <label class="form-label fw-semibold" for="reason-@item.EventId">Return reason</label>
+                            <input class="form-control mb-2" id="reason-@item.EventId" name="reason" />
+                            <button type="submit" class="btn btn-outline-danger w-100 py-2">Return</button>
+                        </form>
+                    </div>
+                </div>
+            </li>
         }
-        </tbody>
-    </table>
+    </ul>
 }
-
-<p><a asp-action="Index">Admin dashboard</a></p>
