@@ -1,33 +1,60 @@
 @using System.Globalization
 @model CCIScovery.Web.Models.ViewModels.MyBookmarksViewModel
 @{
-    ViewData["Title"] = "My bookmarks";
+    ViewData["Title"] = "Bookmarks";
     var currentPage = (int)ViewData["Page"]!;
     var totalPages = (int)ViewData["TotalPages"]!;
 }
 
-<h1>My bookmarks</h1>
+<header class="cci-workspace-head">
+    <div>
+        <p class="cci-kicker mb-2">Student workspace</p>
+        <h1 class="h2 fw-semibold mb-2">Bookmarks</h1>
+        <p class="text-muted mb-0">Approved events you saved. Times are in Philippine time (UTC+8).</p>
+    </div>
+    <a class="btn btn-outline-secondary py-2" asp-controller="Bookmarks" asp-action="Schedule">Open calendar</a>
+</header>
 
 @if (Model.Bookmarks.Count == 0)
 {
-    <p>You have no bookmarks.</p>
+    <section class="cci-card p-4">
+        <h2 class="h5 mb-2">Nothing saved</h2>
+        <p class="mb-3">You have no bookmarks.</p>
+        <a class="btn btn-cci-gold py-2" asp-controller="Events" asp-action="Index">Browse events</a>
+    </section>
 }
 else
 {
-    <p>Times are in Philippine time (UTC+8).</p>
-    <ul>
+    <ul class="list-unstyled vstack gap-3 mb-4">
         @foreach (var bookmark in Model.Bookmarks)
         {
-            <li>
-                <h2><a asp-controller="Events" asp-action="Details" asp-route-id="@bookmark.EventId">@bookmark.Title</a></h2>
-                <p>@bookmark.OrganizationShortCode · @bookmark.Category.Label() · @bookmark.Venue</p>
-                <p>@PhilippineTime.ToLocal(bookmark.StartDateUtc).ToString("g", CultureInfo.InvariantCulture) to @PhilippineTime.ToLocal(bookmark.EndDateUtc).ToString("g", CultureInfo.InvariantCulture)</p>
-                <p>@EventCapacityCalculator.RemainingSeats(bookmark.Capacity, bookmark.ConfirmedRegistrations) of @bookmark.Capacity seats left</p>
-                <form asp-action="Toggle" method="post">
-                    <input type="hidden" name="eventId" value="@bookmark.EventId" />
-                    <input type="hidden" name="returnUrl" value="@Url.Action("Mine", new { page = currentPage })" />
-                    <button type="submit">Remove bookmark</button>
-                </form>
+            var starts = PhilippineTime.ToLocal(bookmark.StartDateUtc);
+            var ends = PhilippineTime.ToLocal(bookmark.EndDateUtc);
+            var remaining = EventCapacityCalculator.RemainingSeats(bookmark.Capacity, bookmark.ConfirmedRegistrations);
+            var seatClass = remaining == 0 ? "seat-badge-full" : remaining <= 5 ? "seat-badge-low" : "seat-badge-open";
+            <li class="cci-card cci-workspace-card p-3 p-md-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                    <div class="min-w-0">
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <span class="badge badge-org">@bookmark.OrganizationShortCode</span>
+                            <span class="badge bg-body-tertiary text-body-tertiary border">@bookmark.Category.Label()</span>
+                            <span class="badge @seatClass">@remaining of @bookmark.Capacity seats left</span>
+                        </div>
+                        <h2 class="h5 mb-2 text-break">
+                            <a asp-controller="Events" asp-action="Details" asp-route-id="@bookmark.EventId">@bookmark.Title</a>
+                        </h2>
+                        <p class="small text-body-tertiary text-break mb-1">@bookmark.Venue</p>
+                        <p class="small text-muted mb-0">
+                            @starts.ToString("ddd, dd MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)
+                            to @ends.ToString("h:mm tt", CultureInfo.InvariantCulture)
+                        </p>
+                    </div>
+                    <form asp-action="Toggle" method="post" class="m-0">
+                        <input type="hidden" name="eventId" value="@bookmark.EventId" />
+                        <input type="hidden" name="returnUrl" value="@Url.Action("Mine", new { page = currentPage })" />
+                        <button type="submit" class="btn btn-outline-secondary py-2">Remove bookmark</button>
+                    </form>
+                </div>
             </li>
         }
     </ul>
@@ -35,7 +62,7 @@ else
 
 @if (totalPages > 1)
 {
-    <nav aria-label="Bookmark pages">
+    <nav class="cci-pager" aria-label="Bookmark pages">
         @if (currentPage > 1)
         {
             <a asp-action="Mine" asp-route-page="@(currentPage - 1)">Previous</a>

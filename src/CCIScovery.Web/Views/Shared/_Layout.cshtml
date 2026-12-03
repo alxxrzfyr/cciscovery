@@ -1,4 +1,6 @@
 @{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
     var flashMessages = new[]
     {
         (Text: TempData["SuccessMessage"] as string, Style: "alert-success", Role: "status"),
@@ -41,10 +43,12 @@
             </button>
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav me-lg-auto">
-                    <li class="nav-item"><a class="nav-link" asp-controller="Events" asp-action="Index">Browse events</a></li>
+                    <li class="nav-item"><a class="nav-link @(currentController == "Events" ? "active" : null)" asp-controller="Events" asp-action="Index">Browse events</a></li>
                     @if (User.IsInRole(AppRoles.Student))
                     {
-                        <li class="nav-item"><a class="nav-link" asp-controller="Registrations" asp-action="Mine">My registrations</a></li>
+                        <li class="nav-item"><a class="nav-link @(currentController == "Bookmarks" && currentAction == "Schedule" ? "active" : null)" asp-controller="Bookmarks" asp-action="Schedule">Calendar</a></li>
+                        <li class="nav-item"><a class="nav-link @(currentController == "Bookmarks" && currentAction == "Mine" ? "active" : null)" asp-controller="Bookmarks" asp-action="Mine">Bookmarks</a></li>
+                        <li class="nav-item"><a class="nav-link @(currentController == "Registrations" ? "active" : null)" asp-controller="Registrations" asp-action="Mine">My registrations</a></li>
                     }
                     @if (User.IsInRole(AppRoles.Organization) || User.IsInRole(AppRoles.Administrator))
                     {
