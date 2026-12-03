@@ -1,12 +1,71 @@
+@using System.Globalization
 @model CCIScovery.Web.Models.ViewModels.MyRegistrationsViewModel
 @{
     ViewData["Title"] = "My registrations";
     var page = (int)ViewData["Page"]!;
     var totalPages = (int)ViewData["TotalPages"]!;
 }
+
+<header class="cci-workspace-head">
+    <div>
+        <p class="cci-kicker mb-2">Student workspace</p>
+        <h1 class="h2 fw-semibold mb-2">My registrations</h1>
+        <p class="text-muted mb-0">Confirmed seats and attendance for events you joined. Times are Philippine time (UTC+8).</p>
+    </div>
+    <a class="btn btn-outline-secondary py-2" asp-controller="Events" asp-action="Index">Browse events</a>
+</header>
+
+@if (Model.Registrations.Count == 0)
+{
+    <section class="cci-card p-4">
+        <h2 class="h5 mb-2">No registrations yet</h2>
+        <p class="mb-0">You have no registrations.</p>
+    </section>
+}
+else
+{
+    <ul class="list-unstyled vstack gap-3 mb-4">
+        @foreach (var registration in Model.Registrations)
+        {
+            var starts = PhilippineTime.ToLocal(registration.StartDateUtc);
+            var ends = PhilippineTime.ToLocal(registration.EndDateUtc);
+            var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+            var confirmed = registration.Status == RegistrationStatus.Confirmed;
+            <li class="cci-card cci-workspace-card p-3 p-md-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                    <div class="min-w-0">
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <span class="badge badge-org">@registration.OrganizationShortCode</span>
+                            <span class="badge @(confirmed ? "seat-badge-open" : "seat-badge-full")">@registration.Status.Label()</span>
+                            <span class="badge bg-body-tertiary text-body-tertiary border">@registration.AttendanceStatus.Label()</span>
+                        </div>
+                        <h2 class="h5 mb-2 text-break">
+                            <a asp-controller="Events" asp-action="Details" asp-route-id="@registration.EventId">@registration.EventTitle</a>
+                        </h2>
+                        <p class="small text-body-tertiary mb-1">
+                            <time datetime="@startStamp">@starts.ToString("ddd, dd MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time>
+                            to @ends.ToString("h:mm tt", CultureInfo.InvariantCulture)
+                        </p>
+                        <p class="small text-muted text-break mb-0">@registration.Venue</p>
+                    </div>
+                    <div class="d-flex flex-column align-items-stretch gap-2">
+                        @if (confirmed)
+                        {
+                            <a class="btn btn-outline-secondary py-2" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@registration.RegistrationId">View attendance ticket</a>
+                            <form asp-action="Cancel" asp-route-id="@registration.RegistrationId" method="post" class="m-0">
+                                <button type="submit" class="btn btn-outline-danger w-100 py-2">Cancel registration</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </li>
+        }
+    </ul>
+}
+
 @if (totalPages > 1)
 {
-    <nav aria-label="Registration pages">
+    <nav class="cci-pager" aria-label="Registration pages">
         @if (page > 1)
         {
             <a asp-action="Mine" asp-route-page="@(page - 1)">Previous</a>
@@ -17,50 +76,4 @@
             <a asp-action="Mine" asp-route-page="@(page + 1)">Next</a>
         }
     </nav>
-}
-
-<h1>My registrations</h1>
-
-@if (Model.Registrations.Count == 0)
-{
-    <p>You have no registrations.</p>
-}
-else
-{
-    <table>
-        <thead>
-            <tr>
-                <th>Event</th>
-                <th>Organization</th>
-                <th>Start</th>
-                <th>End</th>
-                <th>Venue</th>
-                <th>Registration</th>
-                <th>Attendance</th>
-                <th>Action</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var registration in Model.Registrations)
-            {
-                <tr>
-                    <td><a asp-controller="Events" asp-action="Details" asp-route-id="@registration.EventId">@registration.EventTitle</a></td>
-                    <td>@registration.OrganizationShortCode</td>
-                    <td>@PhilippineTime.ToLocal(registration.StartDateUtc)</td>
-                    <td>@PhilippineTime.ToLocal(registration.EndDateUtc)</td>
-                    <td>@registration.Venue</td>
-                    <td>@registration.Status.Label()</td>
-                    <td>@registration.AttendanceStatus.Label()</td>
-                    <td>
-                        @if (registration.Status == CCIScovery.Web.Models.Enums.RegistrationStatus.Confirmed)
-                        {
-                            <form asp-action="Cancel" asp-route-id="@registration.RegistrationId" method="post">
-                                <button type="submit">Cancel registration</button>
-                            </form>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
 }
