@@ -18,3 +18,18 @@ public sealed class AdminPendingEventsViewModel
 {
     public required IReadOnlyList<PendingEventModerationItemViewModel> Events { get; init; }
 }
+
+public sealed record AdminOrganizationItemViewModel(
+    int OrganizationId,
+    string Name,
+    string ShortCode,
+    string? ContactEmail,
+    OrganizationStatus Status,
+    int EventCount,
+    DateTime CreatedAtUtc
+);
+
+public sealed class AdminOrganizationsViewModel
+{
+    public required IReadOnlyList<AdminOrganizationItemViewModel> Organizations { get; init; }
+}
