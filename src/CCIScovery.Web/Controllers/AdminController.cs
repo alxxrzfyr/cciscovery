@@ -110,6 +110,52 @@ public sealed partial class AdminController(AppDbContext db, TimeProvider clock,
         return RedirectToAction(nameof(PendingEvents));
     }
 
+    [HttpGet("/Admin/Organizations")]
+    public async Task<IActionResult> Organizations(CancellationToken cancellationToken)
+    {
+        var organizations = await db
+            .Organizations.AsNoTracking()
+            .OrderBy(o => o.Status)
+            .ThenBy(o => o.Name)
+            .ThenBy(o => o.OrganizationId)
+            .Select(o => new AdminOrganizationItemViewModel(
+                o.OrganizationId,
+                o.Name,
+                o.ShortCode,
+                o.ContactEmail,
+                o.Status,
+                o.Events.Count,
+                o.CreatedAtUtc
+            ))
+            .ToListAsync(cancellationToken);
+
+        return View(new AdminOrganizationsViewModel { Organizations = organizations });
+    }
+
+    [HttpPost("/Admin/Organizations/Verify/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Verify(int id, CancellationToken cancellationToken)
+    {
+        var organization = await db.Organizations.SingleOrDefaultAsync(o => o.OrganizationId == id, cancellationToken);
+        if (organization is null)
+        {
+            return NotFound();
+        }
+
+        if (organization.Status != OrganizationStatus.Pending)
+        {
+            TempData["ErrorMessage"] = "Only pending organizations can be verified.";
+            return RedirectToAction(nameof(Organizations));
+        }
+
+        organization.Status = OrganizationStatus.Verified;
+        await db.SaveChangesAsync(cancellationToken);
+
+        LogOrganizationVerified(logger, id);
+        TempData["SuccessMessage"] = "Organization verified.";
+        return RedirectToAction(nameof(Organizations));
+    }
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Event {ModeratedEventId} approved by administrator")]
     private static partial void LogEventApproved(ILogger logger, int moderatedEventId);
 
@@ -118,4 +164,7 @@ public sealed partial class AdminController(AppDbContext db, TimeProvider clock,
         Message = "Event {ModeratedEventId} returned by administrator with reason: {Reason}"
     )]
     private static partial void LogEventReturned(ILogger logger, int moderatedEventId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Organization {OrganizationId} verified by administrator")]
+    private static partial void LogOrganizationVerified(ILogger logger, int organizationId);
 }

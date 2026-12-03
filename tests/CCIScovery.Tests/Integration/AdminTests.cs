@@ -223,6 +223,129 @@ public sealed class AdminTests
         Assert.Equal(EventStatus.PendingApproval, await EventStatusByIdAsync(factory, eventId));
     }
 
+    [Fact]
+    public async Task Administrator_can_view_organizations_and_verify_a_pending_organization()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var pendingId = await OrganizationIdByShortCodeAsync(factory, "CNCP");
+        var verifiedId = await OrganizationIdByShortCodeAsync(factory, "AWSCC");
+
+        var page = await client.GetAsync("/Admin/Organizations");
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("Organizations", html);
+        Assert.Contains("CNCP", html);
+        Assert.Contains("AWSCC", html);
+        Assert.Contains($"/Admin/Organizations/Verify/{pendingId}", html);
+        Assert.DoesNotContain($"/Admin/Organizations/Verify/{verifiedId}", html);
+
+        var response = await client.PostFormAsync(
+            $"/Admin/Organizations/Verify/{pendingId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Admin/Organizations", response.Headers.Location!.OriginalString);
+        Assert.Equal(OrganizationStatus.Verified, await OrganizationStatusByIdAsync(factory, pendingId));
+
+        var after = await client.GetStringAsync("/Admin/Organizations");
+        Assert.Contains("Organization verified.", after);
+        Assert.DoesNotContain($"/Admin/Organizations/Verify/{pendingId}", after);
+    }
+
+    [Fact]
+    public async Task Administrator_cannot_verify_a_non_pending_or_missing_organization()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var verifiedId = await OrganizationIdByShortCodeAsync(factory, "AWSCC");
+
+        var response = await client.PostFormAsync(
+            $"/Admin/Organizations/Verify/{verifiedId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Admin/Organizations", response.Headers.Location!.OriginalString);
+        Assert.Equal(OrganizationStatus.Verified, await OrganizationStatusByIdAsync(factory, verifiedId));
+        Assert.Contains(
+            "Only pending organizations can be verified.",
+            await client.GetStringAsync("/Admin/Organizations")
+        );
+
+        var missing = await client.PostFormAsync(
+            "/Admin/Organizations/Verify/2147483647",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task Anonymous_student_and_organizer_cannot_access_or_verify_organizations()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var pendingId = await OrganizationIdByShortCodeAsync(factory, "CNCP");
+
+        var anonymous = factory.CreateNoRedirectClient();
+        var anonymousPage = await anonymous.GetAsync("/Admin/Organizations");
+        Assert.Equal(HttpStatusCode.Redirect, anonymousPage.StatusCode);
+        Assert.Contains("/Auth/Login", anonymousPage.Headers.Location!.OriginalString);
+        var anonymousPost = await anonymous.PostAsync(
+            $"/Admin/Organizations/Verify/{pendingId}",
+            new FormUrlEncodedContent(new Dictionary<string, string>())
+        );
+        Assert.Equal(HttpStatusCode.Redirect, anonymousPost.StatusCode);
+        Assert.Contains("/Auth/Login", anonymousPost.Headers.Location!.OriginalString);
+
+        var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var studentPage = await student.GetAsync("/Admin/Organizations");
+        Assert.Equal(HttpStatusCode.Redirect, studentPage.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", studentPage.Headers.Location!.OriginalString);
+        var studentPost = await student.PostAsync(
+            $"/Admin/Organizations/Verify/{pendingId}",
+            new FormUrlEncodedContent(new Dictionary<string, string>())
+        );
+        Assert.Equal(HttpStatusCode.Redirect, studentPost.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", studentPost.Headers.Location!.OriginalString);
+
+        var organizer = factory.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        var organizerPage = await organizer.GetAsync("/Admin/Organizations");
+        Assert.Equal(HttpStatusCode.Redirect, organizerPage.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", organizerPage.Headers.Location!.OriginalString);
+        var organizerPost = await organizer.PostAsync(
+            $"/Admin/Organizations/Verify/{pendingId}",
+            new FormUrlEncodedContent(new Dictionary<string, string>())
+        );
+        Assert.Equal(HttpStatusCode.Redirect, organizerPost.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", organizerPost.Headers.Location!.OriginalString);
+
+        Assert.Equal(OrganizationStatus.Pending, await OrganizationStatusByIdAsync(factory, pendingId));
+    }
+
+    [Fact]
+    public async Task Verify_organization_post_requires_antiforgery_token()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var pendingId = await OrganizationIdByShortCodeAsync(factory, "CNCP");
+
+        var response = await client.PostFormAsync(
+            $"/Admin/Organizations/Verify/{pendingId}",
+            new Dictionary<string, string>()
+        );
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(OrganizationStatus.Pending, await OrganizationStatusByIdAsync(factory, pendingId));
+    }
+
     private static async Task<int> EventIdByTitleAsync(CCIScoveryWebApplicationFactory factory, string title)
     {
         using var scope = factory.Services.CreateScope();
@@ -245,6 +368,34 @@ public sealed class AdminTests
             .Events.AsNoTracking()
             .Where(e => e.EventId == eventId)
             .Select(e => e.UpdatedAtUtc)
+            .SingleAsync();
+    }
+
+    private static async Task<int> OrganizationIdByShortCodeAsync(
+        CCIScoveryWebApplicationFactory factory,
+        string shortCode
+    )
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db
+            .Organizations.AsNoTracking()
+            .Where(o => o.ShortCode == shortCode)
+            .Select(o => o.OrganizationId)
+            .SingleAsync();
+    }
+
+    private static async Task<OrganizationStatus> OrganizationStatusByIdAsync(
+        CCIScoveryWebApplicationFactory factory,
+        int organizationId
+    )
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db
+            .Organizations.AsNoTracking()
+            .Where(o => o.OrganizationId == organizationId)
+            .Select(o => o.Status)
             .SingleAsync();
     }
 

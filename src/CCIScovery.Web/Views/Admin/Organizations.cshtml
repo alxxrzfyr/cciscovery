@@ -1,0 +1,50 @@
+@model AdminOrganizationsViewModel
+@{
+    ViewData["Title"] = "Organizations";
+}
+
+<h1>Organizations</h1>
+
+@if (Model.Organizations.Count == 0)
+{
+    <p>No organizations found.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Short code</th>
+                <th>Contact email</th>
+                <th>Status</th>
+                <th>Events</th>
+                <th>Created (UTC)</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model.Organizations)
+        {
+            <tr>
+                <td>@item.Name</td>
+                <td>@item.ShortCode</td>
+                <td>@item.ContactEmail</td>
+                <td>@item.Status</td>
+                <td>@item.EventCount</td>
+                <td>@item.CreatedAtUtc.ToString("u")</td>
+                <td>
+                    @if (item.Status == OrganizationStatus.Pending)
+                    {
+                        <form asp-action="Verify" asp-route-id="@item.OrganizationId" method="post">
+                            <button type="submit">Verify</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<p><a asp-action="Index">Admin dashboard</a></p>
