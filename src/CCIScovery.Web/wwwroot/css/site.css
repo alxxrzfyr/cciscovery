@@ -522,6 +522,30 @@ html {
   font-weight: 600;
 }
 
+.cci-figure {
+  font-variant-numeric: tabular-nums;
+}
+
+.cci-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 112px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.cci-stat:hover,
+a.cci-stat:focus-visible {
+  color: inherit;
+  border-color: rgb(168 195 255 / 45%);
+}
+
+.cci-figure-accent {
+  color: var(--cci-accent);
+}
+
 .form-control,
 .form-select {
   color-scheme: dark;

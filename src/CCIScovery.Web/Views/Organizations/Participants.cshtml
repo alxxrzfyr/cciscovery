@@ -4,41 +4,71 @@
     ViewData["Title"] = "Event participants";
 }
 
-<h1>Event participants</h1>
-<p>Event: @Model.EventTitle</p>
-<p>Capacity: @Model.Capacity</p>
-<p>Confirmed registrations: @Model.ConfirmedCount</p>
-<p>Remaining seats: @Model.RemainingSeats</p>
+<header class="cci-workspace-head">
+    <div>
+        <p class="cci-kicker mb-2">Organization</p>
+        <h1 class="h2 fw-semibold mb-2">Event participants</h1>
+        <p class="text-muted mb-0">Event: @Model.EventTitle</p>
+    </div>
+    <a class="btn btn-outline-secondary py-2" asp-action="Manage">Back to workspace</a>
+</header>
+
+<dl class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="cci-card p-3 h-100">
+            <dt class="small text-muted">Capacity</dt>
+            <dd class="h4 mb-0 cci-figure">@Model.Capacity</dd>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="cci-card p-3 h-100">
+            <dt class="small text-muted">Confirmed</dt>
+            <dd class="h4 mb-0 cci-figure">@Model.ConfirmedCount</dd>
+        </div>
+    </div>
+    <div class="col-12 col-md-6">
+        <div class="cci-card p-3 h-100">
+            <dt class="small text-muted">Seats left</dt>
+            <dd class="h4 mb-0 cci-figure">@Model.RemainingSeats</dd>
+            <span class="visually-hidden">Remaining seats: @Model.RemainingSeats</span>
+        </div>
+    </div>
+</dl>
+<p class="visually-hidden">Capacity: @Model.Capacity</p>
+<p class="visually-hidden">Confirmed registrations: @Model.ConfirmedCount</p>
 
 @if (Model.Participants.Count == 0)
 {
-    <p>No confirmed participants yet.</p>
+    <section class="cci-card p-4">
+        <h2 class="h5 mb-2">No one confirmed yet</h2>
+        <p class="mb-0">No confirmed participants yet.</p>
+    </section>
 }
 else
 {
-    <table>
-        <thead>
-            <tr>
-                <th>Full name</th>
-                <th>Student number</th>
-                <th>Program</th>
-                <th>Attendance</th>
-                <th>Registered (PHT)</th>
-            </tr>
-        </thead>
-        <tbody>
-        @foreach (var participant in Model.Participants)
-        {
-            <tr>
-                <td>@participant.FullName</td>
-                <td>@participant.StudentNumber</td>
-                <td>@participant.ProgramCode</td>
-                <td>@participant.AttendanceStatus.Label()</td>
-                <td>@PhilippineTime.ToLocal(participant.RegisteredAtUtc).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
-            </tr>
-        }
-        </tbody>
-    </table>
+    <div class="table-responsive cci-card">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Full name</th>
+                    <th>Student number</th>
+                    <th>Program</th>
+                    <th>Attendance</th>
+                    <th>Registered (PHT)</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var participant in Model.Participants)
+            {
+                <tr>
+                    <td class="text-break">@participant.FullName</td>
+                    <td>@participant.StudentNumber</td>
+                    <td>@participant.ProgramCode</td>
+                    <td>@participant.AttendanceStatus.Label()</td>
+                    <td class="cci-figure">@PhilippineTime.ToLocal(participant.RegisteredAtUtc).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
 }
-
-<p><a asp-action="Manage">Back to workspace</a></p>
