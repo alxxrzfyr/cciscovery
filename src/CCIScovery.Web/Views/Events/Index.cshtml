@@ -9,6 +9,8 @@
     var hasFilters = hasSearch || c.OrganizationId.HasValue || c.Category.HasValue
         || c.EventType.HasValue || c.DateFrom.HasValue || c.DateTo.HasValue;
     var eventDates = Model.Events.GroupBy(e => PhilippineTime.ToLocal(e.StartDateUtc).Date);
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    var isStudent = User.IsInRole(AppRoles.Student);
 }
 
 <header class="mb-4">
@@ -153,7 +155,30 @@ else
                                         <p class="mb-1"><time datetime="@startTime">@starts.ToString("h:mm tt", CultureInfo.InvariantCulture)</time> &ndash; <time datetime="@endTime">@ends.ToString(endFormat, CultureInfo.InvariantCulture)</time></p>
                                         <p class="mb-0 text-break">@e.Venue</p>
                                     </div>
-                                    <span class="badge @seatClass">@(remainingSeats == 0 ? "Full" : $"{remainingSeats} of {e.Capacity} seats left")</span>
+                                    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+                                        @if (isStudent)
+                                        {
+                                            <form asp-controller="Bookmarks" asp-action="Toggle" method="post" class="m-0">
+                                                <input type="hidden" name="eventId" value="@e.EventId" />
+                                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                <button type="submit" class="btn btn-outline-secondary py-2 cci-bookmark-btn" aria-label="Bookmark @e.Title">
+                                                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                                        <path d="M6 4.5h12a1 1 0 0 1 1 1V21l-7-3.5L5 21V5.5a1 1 0 0 1 1-1Z" />
+                                                    </svg>
+                                                    Bookmark
+                                                </button>
+                                            </form>
+                                            @if (remainingSeats > 0)
+                                            {
+                                                <form asp-controller="Registrations" asp-action="Create" method="post" class="m-0">
+                                                    <input type="hidden" name="eventId" value="@e.EventId" />
+                                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                    <button type="submit" class="btn btn-cci-gold py-2 px-3">Register</button>
+                                                </form>
+                                            }
+                                        }
+                                        <span class="badge @seatClass">@(remainingSeats == 0 ? "Full" : $"{remainingSeats} of {e.Capacity} seats left")</span>
+                                    </div>
                                 </div>
                             </article>
                         }
