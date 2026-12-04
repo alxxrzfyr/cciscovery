@@ -33,3 +33,18 @@ public sealed class AdminOrganizationsViewModel
 {
     public required IReadOnlyList<AdminOrganizationItemViewModel> Organizations { get; init; }
 }
+
+public sealed record AdminUserItemViewModel(
+    int UserId,
+    string FullName,
+    string Email,
+    string Role,
+    int? OrganizationId,
+    string? OrganizationName
+);
+
+public sealed class AdminUsersViewModel
+{
+    public required IReadOnlyList<AdminUserItemViewModel> Users { get; init; }
+    public required IReadOnlyList<OrganizationOption> Organizations { get; init; }
+}
