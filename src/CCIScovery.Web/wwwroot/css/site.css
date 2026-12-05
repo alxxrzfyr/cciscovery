@@ -234,8 +234,23 @@ html {
 .btn-outline-secondary {
   --bs-btn-color: var(--cci-text-secondary);
   --bs-btn-border-color: var(--cci-control-border);
+  --bs-btn-hover-color: #fff;
   --bs-btn-hover-bg: #475569;
   --bs-btn-hover-border-color: var(--cci-control-border);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #334155;
+  --bs-btn-active-border-color: var(--cci-control-border);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: #fda4af;
+  --bs-btn-border-color: #f87171;
+  --bs-btn-hover-color: var(--cci-ink);
+  --bs-btn-hover-bg: #fda4af;
+  --bs-btn-hover-border-color: #fda4af;
+  --bs-btn-active-color: var(--cci-ink);
+  --bs-btn-active-bg: #fb7185;
+  --bs-btn-active-border-color: #fb7185;
 }
 
 .form-control,
@@ -402,6 +417,10 @@ html {
   margin-bottom: 24px;
 }
 
+.cci-workspace-head > * {
+  min-width: 0;
+}
+
 .cci-workspace-card h2 a,
 .cci-schedule-card h2 a {
   color: inherit;
@@ -549,4 +568,275 @@ a.cci-stat:focus-visible {
 .form-control,
 .form-select {
   color-scheme: dark;
+}
+
+.cci-attendance-present {
+  background: #174735;
+  color: #c6f6d5;
+}
+
+.cci-attendance-pending {
+  background: #553b15;
+  color: #ffdf95;
+}
+
+.cci-attendance-absent {
+  background: #383f50;
+  color: #e2e8f0;
+}
+
+.cci-pass {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 54rem;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-top: 3px solid var(--cci-accent);
+  border-radius: 1rem;
+  background: linear-gradient(150deg, rgb(29 78 216 / 16%), transparent 48%), var(--cci-surface);
+  box-shadow: 0 1.25rem 2.75rem rgb(0 0 0 / 32%);
+}
+
+.cci-pass-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.5rem;
+}
+
+.cci-pass-title {
+  font-family: var(--cci-display-font);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cci-pass-title a {
+  color: var(--cci-text);
+  text-decoration: none;
+}
+
+.cci-pass-title a:hover,
+.cci-pass-title a:focus-visible {
+  color: var(--bs-link-hover-color);
+  text-decoration: underline;
+}
+
+.cci-pass-meta {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--cci-border);
+}
+
+.cci-pass-meta-item dt {
+  margin-bottom: 0.2rem;
+  color: var(--cci-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cci-pass-meta-item dd {
+  margin: 0;
+  color: var(--cci-text);
+  font-size: 0.975rem;
+}
+
+.cci-pass-actions {
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+.cci-pass-divider {
+  position: relative;
+  border-top: 1px dashed var(--cci-control-border);
+}
+
+.cci-pass-divider::before,
+.cci-pass-divider::after {
+  content: "";
+  position: absolute;
+  top: -0.625rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--cci-canvas);
+  border: 1px solid rgb(255 255 255 / 12%);
+}
+
+.cci-pass-divider::before {
+  left: -0.625rem;
+}
+
+.cci-pass-divider::after {
+  right: -0.625rem;
+}
+
+.cci-pass-stub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 1.5rem;
+  background: var(--cci-surface-raised);
+}
+
+.cci-qr-plate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: 0.875rem;
+  border: 1px solid rgb(15 23 42 / 14%);
+  border-radius: 0.875rem;
+  background: #fff;
+  box-shadow: 0 0.75rem 1.75rem rgb(0 0 0 / 28%);
+}
+
+.cci-qr-image {
+  display: block;
+  width: min(220px, 100%);
+  height: auto;
+}
+
+.cci-ticket-code {
+  width: 100%;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--cci-border);
+  border-radius: 0.75rem;
+  background: var(--cci-canvas);
+  text-align: center;
+}
+
+.cci-ticket-code-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--cci-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.cci-ticket-code-value code {
+  display: block;
+  color: var(--cci-text);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.cci-copy-btn {
+  min-height: 2.75rem;
+}
+
+.cci-scan-input-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cci-token-input {
+  font-family: var(--bs-font-monospace);
+  letter-spacing: 0.04em;
+  min-height: 3.25rem;
+}
+
+.cci-scan-submit {
+  min-height: 3.25rem;
+  white-space: nowrap;
+}
+
+.cci-progress {
+  display: block;
+  width: 100%;
+  height: 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--cci-border);
+  border-radius: 999px;
+  background: var(--cci-canvas);
+  appearance: none;
+}
+
+.cci-progress::-webkit-progress-bar {
+  background: var(--cci-canvas);
+  border-radius: 999px;
+}
+
+.cci-progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--cci-primary), var(--cci-accent));
+  border-radius: 999px;
+}
+
+.cci-progress::-moz-progress-bar {
+  background: linear-gradient(90deg, var(--cci-primary), var(--cci-accent));
+  border-radius: 999px;
+}
+
+.cci-scan-stat {
+  height: 100%;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--cci-border);
+  border-radius: 0.75rem;
+  background: var(--cci-surface-raised);
+}
+
+.cci-figure-present {
+  color: #86efac;
+}
+
+@media (min-width: 576px) {
+  .cci-scan-input-row {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .cci-scan-input-row .cci-token-input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 768px) {
+  .cci-pass {
+    grid-template-columns: minmax(0, 1.25fr) auto minmax(17.5rem, 0.95fr);
+  }
+
+  .cci-pass-main,
+  .cci-pass-stub {
+    padding: 2rem;
+  }
+
+  .cci-pass-divider {
+    border-top: 0;
+    border-left: 1px dashed var(--cci-control-border);
+  }
+
+  .cci-pass-divider::before,
+  .cci-pass-divider::after {
+    left: -0.625rem;
+    right: auto;
+  }
+
+  .cci-pass-divider::before {
+    top: -0.625rem;
+  }
+
+  .cci-pass-divider::after {
+    top: auto;
+    bottom: -0.625rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .cci-workspace-head .btn,
+  .cci-pass-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
