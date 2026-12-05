@@ -33,8 +33,10 @@ builder.Host.UseSerilog(
             .Enrich.FromLogContext()
             .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture);
 
-        // Tests set Logging:DisableFileSink so running them never writes into the repository logs folder.
-        if (!loggingOptions.DisableFileSink)
+        // Tests set Logging:DisableFileSink, and Azure App Service sets WEBSITE_INSTANCE_ID;
+        // disable local disk file logging in both cases so logs stream cleanly to stdout/Azure Monitor.
+        var isAzureAppService = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID"));
+        if (!loggingOptions.DisableFileSink && !isAzureAppService)
         {
             var directory = LogDirectoryResolver.Resolve(
                 context.Configuration,

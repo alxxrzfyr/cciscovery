@@ -1,9 +1,9 @@
 name: deploy-azure
 
-# Ready-to-trigger Azure App Service deployment workflow (manual dispatch for now).
-# Once AZURE_WEBAPP_NAME (Repository Variable) and AZURE_WEBAPP_PUBLISH_PROFILE (Repository Secret)
-# are configured in GitHub Settings, you may optionally uncomment the push trigger below
-# to auto-deploy whenever prod is updated:
+# Ready-to-trigger Azure App Service deployment workflow (OIDC federated credentials).
+# Configure AZURE_WEBAPP_NAME (Repository Variable) and AZURE_CLIENT_ID / AZURE_TENANT_ID /
+# AZURE_SUBSCRIPTION_ID (Repository or Environment Secrets) in GitHub Settings.
+# You may optionally uncomment the push trigger below to auto-deploy when prod updates:
 #
 # on:
 #   push:
@@ -24,6 +24,10 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,19 +49,33 @@ jobs:
       - name: Publish CCIScovery.Web
         run: dotnet publish src/CCIScovery.Web/CCIScovery.Web.csproj --configuration Release --output ./publish
 
-      - name: Verify Azure deployment configuration
+      - name: Verify Azure OIDC deployment configuration
         env:
           AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
-          HAS_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE != '' }}
+          HAS_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID != '' }}
+          HAS_TENANT_ID: ${{ secrets.AZURE_TENANT_ID != '' }}
+          HAS_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID != '' }}
         run: |
-          if [ -z "$AZURE_WEBAPP_NAME" ] || [ "$HAS_PUBLISH_PROFILE" != "true" ]; then
-            echo "::error::Configure Repository Variable AZURE_WEBAPP_NAME and Repository Secret AZURE_WEBAPP_PUBLISH_PROFILE in GitHub Settings before running deploy-azure."
+          if [ -z "$AZURE_WEBAPP_NAME" ] || [ "$HAS_CLIENT_ID" != "true" ] || [ "$HAS_TENANT_ID" != "true" ] || [ "$HAS_SUBSCRIPTION_ID" != "true" ]; then
+            echo "::error::Configure AZURE_WEBAPP_NAME and OIDC secrets (AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID) before running deploy-azure."
             exit 1
           fi
+
+      - name: Log in to Azure via OIDC
+        uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Deploy to Azure App Service
         uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
           app-name: ${{ vars.AZURE_WEBAPP_NAME }}
-          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
           package: ./publish
+
+      - name: Verify post-deployment health endpoint
+        env:
+          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 10 "https://${AZURE_WEBAPP_NAME}.azurewebsites.net/health"

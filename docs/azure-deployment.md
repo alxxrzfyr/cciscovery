@@ -71,10 +71,14 @@ In the [Azure Portal](https://portal.azure.com/) under your **Azure for Students
 | `Database__BootstrapAdminEmail` | `<your-admin-email>` | Creates your initial `Administrator` account on first boot |
 | `Database__BootstrapAdminPassword` | `<strong-password>` | Initial password (min 8 chars, upper, lower, digit, symbol) |
 | `Database__BootstrapAdminFullName` | `CCIScovery Administrator` | Display name for the initial Administrator account |
-| `Logging__DisableFileSink` | `true` | Avoids writing to a read-only `logs/` directory when deployed via Run-From-Package; logs stream to Azure Log Stream instead |
+| `Logging__DisableFileSink` | `true` | Avoids writing to a read-only `logs/` directory when deployed via Run-From-Package; `WEBSITE_INSTANCE_ID` also auto-disables the file sink so logs stream to Azure Log Stream |
+| `AllowedHosts` | `<your-app-name>.azurewebsites.net` | Required in production because `appsettings.json` defaults to localhost-only hosts |
 
 > [!IMPORTANT]
-> Keep `Database__SeedDemoData` unset (or `false`). `DatabaseInitializer` also refuses demo password seeding whenever `ASPNETCORE_ENVIRONMENT=Production`. Once your initial Administrator account is verified, you may clear `Database__BootstrapAdminEmail` and `Database__BootstrapAdminPassword` from Azure App Settings.
+> Keep `Database__SeedDemoData` unset (or `false`). `DatabaseInitializer` refuses demo password seeding outside `Development` and `Testing`.
+>
+> [!NOTE]
+> **Data Protection & HSTS:** `AddDataProtection().SetApplicationName("CCIScovery")` persists keys to `%HOME%/ASP.NET/DataProtection-Keys` across recycles and scale-out within a single App Service slot, but keys are not shared across deployment slot swaps unless external key storage (Azure Blob + Key Vault) is configured. `Security:HstsIncludeSubDomains` and `Security:HstsPreload` default to `false` so sibling subdomains are not affected unless explicitly opted in.
 
 5. Click **Apply** and **Confirm** to save environment variables.
 
@@ -82,14 +86,14 @@ In the [Azure Portal](https://portal.azure.com/) under your **Azure for Students
 
 ## Part 3: Deploy CCIScovery to Azure App Service
 
-### Option A: GitHub Actions (`deploy-azure.yml`, ready to trigger)
+### Option A: GitHub Actions (`deploy-azure.yml`, OIDC federated credentials)
 
-The repository includes [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml), configured for manual **Run workflow** dispatch until you are ready to enable auto-deploy on `prod`:
+The repository includes [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml), configured for manual **Run workflow** dispatch with the `production` environment and a post-deploy `/health` smoke check:
 
-1. In Azure Portal → your **Web App → Overview**, click **Download publish profile** and copy the file contents.
+1. Create a Microsoft Entra App Registration / Managed Identity with a federated credential for your GitHub repository (`environment:production`) and grant it **Website Contributor** on the App Service.
 2. In GitHub → **Repository Settings → Secrets and variables → Actions**:
    - Under **Variables**, add `AZURE_WEBAPP_NAME` = your App Service name (for example `cciscovery-pup`).
-   - Under **Secrets**, add `AZURE_WEBAPP_PUBLISH_PROFILE` = pasted XML contents of the publish profile.
+   - Under **Secrets**, add `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`.
 3. In GitHub → **Actions → `deploy-azure` → Run workflow**, choose the target branch (`prod` or `dev`) and run.
 4. *(Optional later)* Uncomment the `push: branches: [prod]` lines in [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml) when you want every merge into `prod` to deploy automatically.
 
