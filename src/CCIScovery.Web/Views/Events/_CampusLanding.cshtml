@@ -18,15 +18,8 @@
         <h1 id="campus-title" class="cci-campus-title">Campus has<br /><em>plans.</em></h1>
         <p class="cci-campus-intro">Find a tech talk, build something at a workshop, or meet the people making things happen at CCIS.</p>
         <div class="cci-campus-actions">
-            <a class="btn btn-cci-gold" href="~/Events">Browse events <span aria-hidden="true">&#8599;</span></a>
-            @if (User.IsInRole(AppRoles.Student))
-            {
-                <a class="btn btn-outline-secondary" asp-controller="Bookmarks" asp-action="Schedule">Open calendar</a>
-            }
-            else if (User.Identity?.IsAuthenticated != true)
-            {
-                <a class="btn btn-outline-secondary" asp-controller="Auth" asp-action="Register">Create a student account</a>
-            }
+            <a class="btn btn-cci-gold" asp-controller="Auth" asp-action="Register">Create a student account</a>
+            <a class="btn btn-outline-secondary" asp-controller="Auth" asp-action="Login">Log in</a>
         </div>
     </div>
     <div class="cci-campus-gallery" data-visual>

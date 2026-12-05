@@ -144,7 +144,7 @@ public sealed partial class AuthController(
     public async Task<IActionResult> Logout()
     {
         await signIn.SignOutAsync();
-        return RedirectToAction("Index", "Events");
+        return LocalRedirect("/");
     }
 
     [AllowAnonymous, HttpGet]
@@ -164,7 +164,7 @@ public sealed partial class AuthController(
         var current = await users.GetUserAsync(User);
         if (current is null)
         {
-            return RedirectToAction("Index", "Events");
+            return LocalRedirect("/");
         }
 
         var roles = await users.GetRolesAsync(current);
@@ -194,7 +194,7 @@ public sealed partial class AuthController(
             return Redirect("/Events");
         }
 
-        return RedirectToAction("Index", "Events");
+        return LocalRedirect("/");
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "User signed in")]

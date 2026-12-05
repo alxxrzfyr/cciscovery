@@ -5,8 +5,13 @@
     var isOrg = User.IsInRole(AppRoles.Organization);
     var isStudent = User.IsInRole(AppRoles.Student);
     var canBrowseEvents = !isAdmin && !isOrg;
-    var brandController = isAdmin ? "Admin" : isOrg ? "Organizations" : "Events";
-    var brandAction = isAdmin ? "Index" : isOrg ? "Manage" : "Index";
+    var brandHref = isAdmin
+        ? Url.Action("Index", "Admin")
+        : isOrg
+            ? Url.Action("Manage", "Organizations")
+            : isStudent
+                ? Url.Content("~/Events")
+                : Url.Content("~/");
     var inAdmin = currentController == "Admin";
     var isAccountForm = currentController == "Auth" && currentAction is "Login" or "Register";
     var area = currentController switch
@@ -70,7 +75,7 @@
 <header class="cci-site-header sticky-top">
     <nav class="navbar navbar-expand-lg cci-navbar" aria-label="Main navigation">
         <div class="container">
-            <a class="navbar-brand" asp-controller="@brandController" asp-action="@brandAction">
+            <a class="navbar-brand" href="@brandHref">
                 <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor"
                      stroke-width="1.5" aria-hidden="true" focusable="false">
                     <rect x="10" y="3" width="3" height="8" rx="1.5" />
@@ -91,9 +96,9 @@
             </button>
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav me-lg-auto">
-                    @if (canBrowseEvents)
+                    @if (canBrowseEvents && !isHome)
                     {
-                        <li class="nav-item"><a class="nav-link @(currentController == "Events" && !isHome ? "active" : null)" href="~/Events#discovery">Browse events</a></li>
+                        <li class="nav-item"><a class="nav-link @(currentController == "Events" ? "active" : null)" href="~/Events#discovery">Browse events</a></li>
                     }
                     @if (isStudent)
                     {
@@ -180,7 +185,7 @@
     <div class="cci-footer-card">
         <div class="cci-footer-grid">
             <div class="cci-footer-about">
-                <a class="cci-footer-brand" asp-controller="@brandController" asp-action="@brandAction">CCIScovery</a>
+                <a class="cci-footer-brand" href="@brandHref">CCIScovery</a>
                 <p class="cci-footer-campus small text-muted">College of Computer and Information Sciences &middot; Polytechnic University of the Philippines &ndash; Main Campus</p>
                 <p class="small text-muted mb-0">COMP 019 &middot; BSCS 2-4</p>
             </div>
@@ -188,7 +193,7 @@
                 <div class="cci-footer-col">
                     <p class="cci-footer-heading">Platform &amp; Help</p>
                     <ul class="cci-footer-links list-unstyled mb-0">
-                        @if (canBrowseEvents)
+                        @if (canBrowseEvents && !isHome)
                         {
                             <li><a href="~/Events#discovery">Browse events</a></li>
                         }

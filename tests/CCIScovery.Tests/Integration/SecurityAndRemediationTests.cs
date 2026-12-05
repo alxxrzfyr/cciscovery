@@ -500,6 +500,30 @@ public sealed class SecurityAndRemediationTests
         Assert.Equal("Event", doc.RootElement.GetProperty("@type").GetString());
     }
 
+    [Fact]
+    public async Task Landing_page_omits_browse_events_buttons_and_brand_links_point_to_root_for_guests()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var guest = factory.CreateNoRedirectClient();
+
+        var landingHtml = await guest.GetStringAsync("/");
+        Assert.DoesNotContain("Browse events", landingHtml);
+        Assert.Contains("<a class=\"navbar-brand\" href=\"/\">", landingHtml);
+        Assert.Contains("<a class=\"cci-footer-brand\" href=\"/\">CCIScovery</a>", landingHtml);
+
+        var loginHtml = await guest.GetStringAsync("/Auth/Login");
+        Assert.Contains("<a class=\"cci-auth-back\" href=\"/\">", loginHtml);
+
+        var registerHtml = await guest.GetStringAsync("/Auth/Register");
+        Assert.Contains("<a class=\"cci-auth-back\" href=\"/\">", registerHtml);
+
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        using var logout = await student.PostFormAsync("/Auth/Logout", new Dictionary<string, string>(), "/Events");
+        Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+        Assert.Equal("/", logout.Headers.Location!.OriginalString);
+    }
+
     private sealed class StagingHostEnvironment(string contentRootPath) : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = Environments.Staging;

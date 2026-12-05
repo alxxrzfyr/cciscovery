@@ -27,9 +27,13 @@
             {
                 <a class="btn btn-cci-gold py-2" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a>
             }
-            else
+            else if (User.IsInRole(AppRoles.Student))
             {
                 <a class="btn btn-cci-gold py-2" href="~/Events">Browse events</a>
+            }
+            else
+            {
+                <a class="btn btn-cci-gold py-2" href="~/">Back to home</a>
             }
         </div>
         @if (Model.ShowRequestId)

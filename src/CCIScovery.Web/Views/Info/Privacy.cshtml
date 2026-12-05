@@ -11,9 +11,13 @@
     {
         <a class="cci-auth-home-link mb-3" asp-controller="Organizations" asp-action="Manage">&larr; Back to organizer workspace</a>
     }
+    else if (User.IsInRole(AppRoles.Student))
+    {
+        <a class="cci-auth-home-link mb-3" href="~/Events">&larr; Back to events</a>
+    }
     else
     {
-        <a class="cci-auth-home-link mb-3" asp-controller="Events" asp-action="Index">&larr; Back to events</a>
+        <a class="cci-auth-home-link mb-3" href="~/">&larr; Back to CCIScovery</a>
     }
 
     <header class="cci-info-head mb-4">
