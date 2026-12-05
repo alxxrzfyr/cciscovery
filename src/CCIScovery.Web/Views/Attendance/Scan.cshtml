@@ -13,3 +13,9 @@
     <input id="token" name="token" value="@Model.Token" maxlength="64" autocomplete="off" required />
     <button type="submit">Check in</button>
 </form>
+
+<p>
+    <a asp-controller="Organizations" asp-action="Participants" asp-route-id="@Model.EventId">Event participants</a>
+    ·
+    <a asp-controller="Organizations" asp-action="Manage">Organizer workspace</a>
+</p>

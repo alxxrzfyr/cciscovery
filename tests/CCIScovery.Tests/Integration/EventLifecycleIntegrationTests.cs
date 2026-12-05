@@ -140,6 +140,236 @@ public sealed class EventLifecycleIntegrationTests
         Assert.Contains("5 of 5 seats left", cancelledHtml);
     }
 
+    [Fact]
+    public async Task Milestone_two_moderation_bookmarks_schedule_and_attendance_flows_work_end_to_end()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+
+        // 1. Admin dashboard exposes all three Milestone 2 management sections.
+        var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var adminDashboardHtml = await admin.GetStringAsync("/Admin");
+        Assert.Contains("/Admin/Events/Pending", adminDashboardHtml);
+        Assert.Contains("/Admin/Organizations", adminDashboardHtml);
+        Assert.Contains("/Admin/Users", adminDashboardHtml);
+
+        // 2. Admin verifies a pending organization and manages a user role on /Admin/Users.
+        int pendingOrgId;
+        int studentUserId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            pendingOrgId = await db
+                .Organizations.AsNoTracking()
+                .Where(o => o.Status == OrganizationStatus.Pending)
+                .Select(o => o.OrganizationId)
+                .FirstAsync();
+            studentUserId = await db
+                .Users.AsNoTracking()
+                .Where(u => u.Email == DemoDataSeeder.StudentEmail)
+                .Select(u => u.Id)
+                .SingleAsync();
+        }
+
+        var verified = await admin.PostFormAsync(
+            $"/Admin/Organizations/Verify/{pendingOrgId}",
+            new Dictionary<string, string>(),
+            "/Admin/Organizations"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, verified.StatusCode);
+
+        var promoted = await admin.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = studentUserId.ToString(CultureInfo.InvariantCulture),
+                ["role"] = AppRoles.Organization,
+                ["organizationId"] = pendingOrgId.ToString(CultureInfo.InvariantCulture),
+            },
+            "/Admin/Users"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, promoted.StatusCode);
+
+        var restored = await admin.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = studentUserId.ToString(CultureInfo.InvariantCulture),
+                ["role"] = AppRoles.Student,
+                ["organizationId"] = string.Empty,
+            },
+            "/Admin/Users"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, restored.StatusCode);
+
+        // 3. Organizer creates, submits, and admin approves two overlapping events for schedule & attendance wiring.
+        var organizer = factory.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        var eventOneId = await CreateAndApproveEventAsync(
+            factory,
+            organizer,
+            admin,
+            "M2 Wired Primary Workshop",
+            daysAhead: 12
+        );
+        var eventTwoId = await CreateAndApproveEventAsync(
+            factory,
+            organizer,
+            admin,
+            "M2 Wired Overlapping Seminar",
+            daysAhead: 12
+        );
+
+        // 4. Student bookmarks one event, registers for the overlapping one, and sees the conflict on /Schedule.
+        var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        var homeHtml = await student.GetStringAsync("/");
+        Assert.Contains("/Schedule", homeHtml);
+        Assert.Contains("/Bookmarks/Mine", homeHtml);
+        Assert.Contains("/Registrations/Mine", homeHtml);
+
+        var bookmarked = await student.PostFormAsync(
+            "/Bookmarks/Toggle",
+            new Dictionary<string, string>
+            {
+                ["eventId"] = eventTwoId.ToString(CultureInfo.InvariantCulture),
+                ["returnUrl"] = $"/Events/Details/{eventTwoId}",
+            },
+            $"/Events/Details/{eventTwoId}"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, bookmarked.StatusCode);
+        Assert.Contains("M2 Wired Overlapping Seminar", await student.GetStringAsync("/Bookmarks/Mine"));
+
+        var registered = await student.PostFormAsync(
+            "/Registrations/Create",
+            new Dictionary<string, string>
+            {
+                ["eventId"] = eventOneId.ToString(CultureInfo.InvariantCulture),
+                ["returnUrl"] = $"/Events/Details/{eventOneId}",
+            },
+            $"/Events/Details/{eventOneId}"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, registered.StatusCode);
+
+        var scheduleHtml = await student.GetStringAsync("/Schedule");
+        Assert.Contains("M2 Wired Primary Workshop", scheduleHtml);
+        Assert.Contains("M2 Wired Overlapping Seminar", scheduleHtml);
+        Assert.Contains("Time conflict with:", scheduleHtml);
+
+        // 5. Student opens the QR attendance ticket linked from both Event Details and My Registrations.
+        var registrationId = await RegistrationIdAsync(factory, eventOneId);
+        var ticketUrl = $"/Attendance/Ticket/{registrationId}";
+        Assert.Contains(ticketUrl, await student.GetStringAsync($"/Events/Details/{eventOneId}"));
+        Assert.Contains(ticketUrl, await student.GetStringAsync("/Registrations/Mine"));
+
+        string checkInToken;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            checkInToken = await db
+                .Registrations.AsNoTracking()
+                .Where(r => r.RegistrationId == registrationId)
+                .Select(r => r.CheckInToken)
+                .SingleAsync();
+        }
+
+        var ticketHtml = await student.GetStringAsync(ticketUrl);
+        Assert.Contains(checkInToken, ticketHtml);
+        Assert.Contains("/Registrations/Mine", ticketHtml);
+
+        // 6. Organizer navigates from Manage and Participants to Scan, checks in the token, and verifies idempotency.
+        var scanUrl = $"/Attendance/Scan/{eventOneId}";
+        Assert.Contains(scanUrl, await organizer.GetStringAsync("/Organizations/Manage"));
+        Assert.Contains(scanUrl, await organizer.GetStringAsync($"/Organizations/Events/Participants/{eventOneId}"));
+
+        var firstCheckIn = await organizer.PostFormAsync(
+            "/Attendance/CheckIn",
+            new Dictionary<string, string>
+            {
+                ["eventId"] = eventOneId.ToString(CultureInfo.InvariantCulture),
+                ["token"] = checkInToken,
+            },
+            scanUrl
+        );
+        Assert.Equal(HttpStatusCode.Redirect, firstCheckIn.StatusCode);
+        var afterFirstScanHtml = await organizer.GetStringAsync(scanUrl);
+        Assert.Contains("Attendance recorded.", afterFirstScanHtml);
+        Assert.Contains("Checked in: 1 of 1", afterFirstScanHtml);
+
+        var participantsHtml = await organizer.GetStringAsync($"/Organizations/Events/Participants/{eventOneId}");
+        Assert.Contains("Present", participantsHtml);
+
+        var repeatCheckIn = await organizer.PostFormAsync(
+            "/Attendance/CheckIn",
+            new Dictionary<string, string>
+            {
+                ["eventId"] = eventOneId.ToString(CultureInfo.InvariantCulture),
+                ["token"] = checkInToken,
+            },
+            scanUrl
+        );
+        Assert.Equal(HttpStatusCode.Redirect, repeatCheckIn.StatusCode);
+        Assert.Contains("already checked in", await organizer.GetStringAsync(scanUrl));
+    }
+
+    private static async Task<int> CreateAndApproveEventAsync(
+        CCIScoveryWebApplicationFactory factory,
+        HttpClient organizer,
+        HttpClient admin,
+        string title,
+        int daysAhead
+    )
+    {
+        var startLocal = DateTime.UtcNow.AddHours(8).AddDays(daysAhead);
+        var fields = new Dictionary<string, string>
+        {
+            ["Title"] = title,
+            ["Description"] = "An end-to-end Milestone 2 event for integration wiring verification.",
+            ["Category"] = nameof(EventCategory.Workshop),
+            ["EventType"] = nameof(EventType.OnSite),
+            ["StartDateLocal"] = startLocal.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+            ["EndDateLocal"] = startLocal.AddHours(2).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+            ["RegistrationDeadlineLocal"] = startLocal
+                .AddDays(-1)
+                .ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+            ["Venue"] = "PUP Main Campus, CCIS Room 402",
+            ["VenueMapUrl"] = "https://maps.example.com/m2-wired",
+            ["Capacity"] = "10",
+        };
+
+        var created = await organizer.PostFormAsync(
+            "/Organizations/Events/Create",
+            fields,
+            "/Organizations/Events/Create"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
+
+        int eventId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            eventId = await db.Events.AsNoTracking().Where(e => e.Title == title).Select(e => e.EventId).SingleAsync();
+        }
+
+        var submitted = await organizer.PostFormAsync(
+            $"/Organizations/Events/Submit/{eventId}",
+            new Dictionary<string, string>(),
+            "/Organizations/Manage"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, submitted.StatusCode);
+
+        var approved = await admin.PostFormAsync(
+            $"/Admin/Events/Approve/{eventId}",
+            new Dictionary<string, string>(),
+            "/Admin/Events/Pending"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, approved.StatusCode);
+
+        return eventId;
+    }
+
     private static Dictionary<string, string> DraftFields(string venue = "PUP Main Campus, CCIS Computer Laboratory 2")
     {
         // Organizer input is Philippine time, so shift the wall clock by UTC+8 before formatting.

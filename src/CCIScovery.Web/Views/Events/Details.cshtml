@@ -78,6 +78,7 @@
                 @if (User.IsInRole(AppRoles.Student) && Model.IsRegistered && Model.CurrentRegistrationId is { } registrationId)
                 {
                     <p class="small text-success mb-2">You are registered for this event.</p>
+                    <a class="btn btn-cci-gold w-100 py-2 mb-2" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@registrationId">View attendance ticket</a>
                     <form asp-controller="Registrations" asp-action="Cancel" asp-route-id="@registrationId" method="post">
                         <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
                         <button type="submit" class="btn btn-outline-danger w-100 py-2">Cancel registration</button>
