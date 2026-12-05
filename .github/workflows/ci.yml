@@ -38,6 +38,15 @@ jobs:
       - name: Build with warnings as errors
         run: dotnet build CCIScovery.sln --no-restore --configuration Release /warnaserror
 
+      - name: Check NuGet packages for known vulnerabilities
+        run: |
+          output=$(dotnet list CCIScovery.sln package --vulnerable --include-transitive)
+          echo "$output"
+          if echo "$output" | grep -qiE '>\s+(Critical|High|Moderate|Low)\s+'; then
+            echo "::error::Vulnerable NuGet packages detected."
+            exit 1
+          fi
+
       - name: Run unit and integration tests
         run: dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
 

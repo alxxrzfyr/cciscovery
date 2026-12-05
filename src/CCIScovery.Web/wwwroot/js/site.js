@@ -1,11 +1,86 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const setCollapseState = (button, target, expand) => {
+    button.setAttribute("aria-expanded", String(expand));
+    button.classList.toggle("collapsed", !expand);
+    if (expand) {
+      target.classList.remove("collapse");
+      target.classList.add("collapsing");
+      target.style.height = "0px";
+      const finish = () => {
+        target.classList.remove("collapsing");
+        target.classList.add("collapse", "show");
+        target.style.height = "";
+      };
+      if (prefersReducedMotion) {
+        finish();
+        return;
+      }
+      target.offsetHeight;
+      target.style.height = `${target.scrollHeight}px`;
+      window.setTimeout(finish, 350);
+    } else {
+      target.style.height = `${target.getBoundingClientRect().height}px`;
+      target.offsetHeight;
+      target.classList.add("collapsing");
+      target.classList.remove("collapse", "show");
+      target.style.height = "";
+      const finish = () => {
+        target.classList.remove("collapsing");
+        target.classList.add("collapse");
+      };
+      if (prefersReducedMotion) {
+        finish();
+        return;
+      }
+      window.setTimeout(finish, 350);
+    }
+  };
+
+  document.querySelectorAll('[data-bs-toggle="collapse"]').forEach((button) => {
+    const selector = button.getAttribute("data-bs-target") || button.getAttribute("href");
+    const target = selector ? document.querySelector(selector) : null;
+    if (!(target instanceof HTMLElement)) {
+      return;
+    }
+
+    button.addEventListener("click", () => {
+      if (target.classList.contains("collapsing")) {
+        return;
+      }
+      setCollapseState(button, target, !target.classList.contains("show"));
+    });
+  });
+
+  document.querySelectorAll('[data-bs-dismiss="alert"]').forEach((button) => {
+    const alert = button.closest(".alert");
+    if (!(alert instanceof HTMLElement)) {
+      return;
+    }
+
+    button.addEventListener("click", () => {
+      alert.classList.remove("show");
+      if (prefersReducedMotion || !alert.classList.contains("fade")) {
+        alert.remove();
+        return;
+      }
+      window.setTimeout(() => alert.remove(), 150);
+    });
+  });
+
   const mainNav = document.getElementById("mainNav");
   if (mainNav) {
     mainNav.addEventListener("click", (event) => {
       const link = event.target.closest("a[href]");
       if (link?.hash && link.pathname === window.location.pathname &&
           link.search === window.location.search && mainNav.classList.contains("show")) {
-        window.bootstrap?.Collapse.getInstance(mainNav)?.hide();
+        const toggler = document.querySelector('[data-bs-toggle="collapse"][data-bs-target="#mainNav"]');
+        if (toggler instanceof HTMLElement) {
+          setCollapseState(toggler, mainNav, false);
+        } else {
+          mainNav.classList.remove("show");
+        }
       }
     });
   }

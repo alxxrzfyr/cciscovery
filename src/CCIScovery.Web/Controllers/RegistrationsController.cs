@@ -178,10 +178,9 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
             return Challenge();
         }
 
-        var registration = await db.Registrations.SingleOrDefaultAsync(
-            r => r.RegistrationId == id && r.UserId == userId,
-            cancellationToken
-        );
+        var registration = await db
+            .Registrations.Include(r => r.Event)
+            .SingleOrDefaultAsync(r => r.RegistrationId == id && r.UserId == userId, cancellationToken);
         if (registration is null)
         {
             return NotFound();
@@ -190,6 +189,14 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
         if (registration.Status != RegistrationStatus.Confirmed)
         {
             TempData["ErrorMessage"] = "This registration is already cancelled.";
+        }
+        else if (registration.AttendanceStatus == AttendanceStatus.Present)
+        {
+            TempData["ErrorMessage"] = "Checked-in registrations cannot be cancelled.";
+        }
+        else if (registration.Event.EndDateUtc <= clock.GetUtcNow().UtcDateTime)
+        {
+            TempData["ErrorMessage"] = "Registrations cannot be cancelled after the event has ended.";
         }
         else
         {

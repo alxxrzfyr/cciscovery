@@ -7,7 +7,7 @@ namespace CCIScovery.Web.Data;
 /// <summary>
 /// Runs once when the host starts. SQL Server uses real migrations; any other provider (the in-memory SQLite test host)
 /// builds its schema from the model. Required RBAC roles are always ensured when the database is reachable;
-/// demo seeding is refused in Production.
+/// demo seeding is refused outside Development and Testing.
 /// </summary>
 public sealed partial class DatabaseInitializer(
     IServiceProvider services,
@@ -64,9 +64,9 @@ public sealed partial class DatabaseInitializer(
 
         if (settings.SeedDemoData)
         {
-            if (environment.IsProduction())
+            if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
             {
-                LogSeedIgnoredInProduction(logger);
+                LogSeedIgnoredOutsideDevAndTesting(logger);
                 return;
             }
 
@@ -95,8 +95,11 @@ public sealed partial class DatabaseInitializer(
     )]
     private static partial void LogBootstrapAdminIncomplete(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Database:SeedDemoData is ignored in Production")]
-    private static partial void LogSeedIgnoredInProduction(ILogger logger);
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Database:SeedDemoData is ignored outside Development and Testing"
+    )]
+    private static partial void LogSeedIgnoredOutsideDevAndTesting(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Seeding demo data")]
     private static partial void LogSeedingDemoData(ILogger logger);

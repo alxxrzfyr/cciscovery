@@ -38,7 +38,8 @@
     <meta property="og:description" content="Discover workshops, talks and campus events hosted by PUP CCIS organizations." />
     <meta name="theme-color" content="#0b1b5e" />
     <title>@(ViewData["Title"] ?? "CCIScovery") | CCIScovery</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="preload" as="font" type="font/woff2" href="~/fonts/mona-sans-latin-wdth-normal.woff2" crossorigin />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="d-flex flex-column min-vh-100 @area @(isHome ? "cci-area-home" : null)">
@@ -191,9 +192,7 @@
 </footer>
 }
 
-<script src="~/lib/jquery/dist/jquery.min.js"></script>
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-<script src="~/js/site.js" asp-append-version="true"></script>
+<script src="~/js/site.js" asp-append-version="true" defer></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

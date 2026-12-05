@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
@@ -6,11 +7,13 @@ using CCIScovery.Web.Models.Enums;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 64 * 1024);
 
 // 1. Logging (console + 14-day rolling file in logs/, disabled in tests)
 builder.Host.UseSerilog(
@@ -102,7 +105,21 @@ builder
         policy.RequireRole(AppRoles.Organization, AppRoles.Administrator)
     );
 
-// 4. Standard ASP.NET Core MVC & operational health checks
+// 4. Standard ASP.NET Core MVC, compression & operational health checks
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat([
+        "image/svg+xml",
+        "text/css",
+        "application/javascript",
+    ]);
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
+
 builder.Services.AddProblemDetails();
 builder.Services.AddControllersWithViews();
 
@@ -123,6 +140,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseResponseCompression();
 app.UseStatusCodePagesWithReExecute("/Error/{0}");
 app.UseSerilogRequestLogging();
 app.UseHttpsRedirection();
@@ -130,6 +148,36 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.Use(
+    (context, next) =>
+    {
+        var path = context.Request.Path;
+        if (
+            HttpMethods.IsGet(context.Request.Method)
+            && (
+                path.StartsWithSegments("/css", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/js", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/lib", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/img", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/fonts", StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            context.Response.OnStarting(() =>
+            {
+                if (context.Response.StatusCode == StatusCodes.Status200OK)
+                {
+                    context.Response.Headers.CacheControl = context.Request.Query.ContainsKey("v")
+                        ? "public, max-age=31536000, immutable"
+                        : "public, max-age=2592000";
+                }
+                return Task.CompletedTask;
+            });
+        }
+        return next();
+    }
+);
 
 app.MapStaticAssets();
 app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync });
