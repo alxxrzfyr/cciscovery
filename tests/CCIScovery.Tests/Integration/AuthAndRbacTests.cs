@@ -51,7 +51,10 @@ public sealed class AuthAndRbacTests(CCIScoveryWebApplicationFactory factory)
         );
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("already taken", await response.Content.ReadAsStringAsync());
+        Assert.Contains(
+            "We could not create an account with those details",
+            await response.Content.ReadAsStringAsync()
+        );
         Assert.False(response.IssuedAuthCookie());
     }
 

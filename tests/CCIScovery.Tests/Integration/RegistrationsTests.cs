@@ -208,7 +208,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
                     ["eventId"] = eventId.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     ["returnUrl"] = "https://example.com/unsafe",
                 },
-                "/Auth/Login"
+                "/Events"
             );
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
             Assert.Equal($"/Events/Details/{eventId}", response.Headers.Location!.OriginalString);
@@ -245,7 +245,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         {
             ["eventId"] = eventId.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
-        var created = await client.PostFormAsync("/Registrations/Create", fields, "/Auth/Login");
+        var created = await client.PostFormAsync("/Registrations/Create", fields, "/Events");
         Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
         int registrationId;
         string originalToken;
@@ -259,7 +259,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
             Assert.Equal(RegistrationStatus.Confirmed, registration.Status);
         }
 
-        await client.PostFormAsync("/Registrations/Create", fields, "/Auth/Login");
+        await client.PostFormAsync("/Registrations/Create", fields, "/Events");
         using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -269,7 +269,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         var cancelled = await client.PostFormAsync(
             $"/Registrations/Cancel/{registrationId}",
             new Dictionary<string, string>(),
-            "/Auth/Login"
+            "/Events"
         );
         Assert.Equal(HttpStatusCode.Redirect, cancelled.StatusCode);
         using (var scope = isolated.Services.CreateScope())
@@ -282,7 +282,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
             await db.SaveChangesAsync();
         }
 
-        await client.PostFormAsync("/Registrations/Create", fields, "/Auth/Login");
+        await client.PostFormAsync("/Registrations/Create", fields, "/Events");
         using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -316,7 +316,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
 
         var organizer = factory.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
-        response = await organizer.PostFormAsync("/Registrations/Create", fields, "/Auth/Login");
+        response = await organizer.PostFormAsync("/Registrations/Create", fields, "/Events");
         Assert.Contains("/Auth/AccessDenied", response.Headers.Location!.OriginalString);
     }
 
@@ -350,7 +350,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         };
         Assert.Equal(
             HttpStatusCode.NotFound,
-            (await client.PostFormAsync("/Registrations/Create", fields, "/Auth/Login")).StatusCode
+            (await client.PostFormAsync("/Registrations/Create", fields, "/Events")).StatusCode
         );
         Assert.Equal(
             HttpStatusCode.NotFound,
@@ -358,7 +358,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
                 await client.PostFormAsync(
                     $"/Registrations/Cancel/{otherRegistrationId}",
                     new Dictionary<string, string>(),
-                    "/Auth/Login"
+                    "/Events"
                 )
             ).StatusCode
         );

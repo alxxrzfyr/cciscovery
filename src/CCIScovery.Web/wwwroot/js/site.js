@@ -283,6 +283,23 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  document.querySelectorAll("[data-retry-countdown]").forEach((node) => {
+    let remaining = Number.parseInt(node.getAttribute("data-retry-countdown") || "0", 10);
+    if (!Number.isFinite(remaining) || remaining <= 0) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        window.clearInterval(timer);
+        node.textContent = "Ready";
+        return;
+      }
+      node.textContent = `${remaining}s`;
+    }, 1000);
+  });
+
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const finePointer = window.matchMedia("(pointer: fine)").matches;
   if (!reducedMotion && finePointer) {

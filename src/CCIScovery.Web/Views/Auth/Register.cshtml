@@ -1,7 +1,7 @@
 @model CCIScovery.Web.Models.ViewModels.RegisterViewModel
 @{
     ViewData["Title"] = "Create account";
-    var requestedUrl = Context.Request.Query["returnUrl"].ToString();
+    var requestedUrl = Model.ReturnUrl ?? Context.Request.Query["returnUrl"].ToString();
     var returnUrl = Url.IsLocalUrl(requestedUrl) ? requestedUrl : null;
 }
 
@@ -14,9 +14,10 @@
     </header>
 
     <form asp-action="Register" asp-route-returnUrl="@returnUrl" method="post" novalidate>
+        <input type="hidden" asp-for="ReturnUrl" value="@returnUrl" />
         @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
         {
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger small text-break" role="alert"></div>
+            <div asp-validation-summary="ModelOnly" class="cci-auth-notice small text-break" role="alert"></div>
         }
 
         <div class="row g-2 mb-3">

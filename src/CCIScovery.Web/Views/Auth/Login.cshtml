@@ -16,7 +16,7 @@
         <input type="hidden" asp-for="ReturnUrl" />
         @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
         {
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger small text-break" role="alert"></div>
+            <div asp-validation-summary="ModelOnly" class="cci-auth-notice small text-break" role="alert"></div>
         }
         <div class="mb-3">
             <label asp-for="Email" class="form-label small fw-medium"></label>

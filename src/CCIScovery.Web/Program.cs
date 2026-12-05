@@ -1,12 +1,18 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.RateLimiting;
 using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
@@ -64,9 +70,19 @@ if (!builder.Environment.IsEnvironment("Testing"))
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Azure App Service Linux sits behind a dynamic platform reverse proxy whose internal IPs rotate;
+    // ForwardLimit = 1 restricts trust to the immediate upstream Azure platform hop.
+    options.ForwardLimit = 1;
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });
+
+var isStrictHttpsEnv = !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing");
+
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<RoleRevocationTracker>();
+builder.Services.AddSingleton<UnknownAccountLockoutTracker>();
+builder.Services.AddDataProtection().SetApplicationName("CCIScovery");
 
 // 3. ASP.NET Core Identity & Role-Based Access Control (Student, Organization, Administrator)
 builder
@@ -85,15 +101,49 @@ builder
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
 
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.FromMinutes(1)
+);
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Auth/Login";
     options.AccessDeniedPath = "/Auth/AccessDenied";
+    options.Cookie.Name = isStrictHttpsEnv ? "__Host-CCIScovery.Auth" : ".CCIScovery.Auth";
+    options.Cookie.Path = "/";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.Cookie.SecurePolicy = isStrictHttpsEnv ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var tracker = context.HttpContext.RequestServices.GetRequiredService<RoleRevocationTracker>();
+        var rawUserId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (
+            int.TryParse(rawUserId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId)
+            && tracker.IsRevoked(userId)
+        )
+        {
+            await SecurityStampValidator.ValidatePrincipalAsync(context);
+        }
+    };
+});
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = isStrictHttpsEnv ? "__Host-CCIScovery.Antiforgery" : ".CCIScovery.Antiforgery";
+    options.Cookie.Path = "/";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = isStrictHttpsEnv ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+});
+
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(365);
+    options.IncludeSubDomains = builder.Configuration.GetValue("Security:HstsIncludeSubDomains", false);
+    options.Preload = builder.Configuration.GetValue("Security:HstsPreload", false);
 });
 
 builder
@@ -105,7 +155,7 @@ builder
         policy.RequireRole(AppRoles.Organization, AppRoles.Administrator)
     );
 
-// 4. Standard ASP.NET Core MVC, compression & operational health checks
+// 4. Standard ASP.NET Core MVC, compression, rate limiting & operational health checks
 builder.Services.AddResponseCompression(options =>
 {
     options.EnableForHttps = true;
@@ -120,10 +170,119 @@ builder.Services.AddResponseCompression(options =>
 builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
 builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
 
-builder.Services.AddProblemDetails();
-builder.Services.AddControllersWithViews();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        var retryAfterSeconds = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
+            ? Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
+            : 60;
+        context.HttpContext.Response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+        context.HttpContext.Items["RateLimitRetryAfterSeconds"] = retryAfterSeconds;
 
-builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
+        var accept = context.HttpContext.Request.Headers.Accept.ToString();
+        var wantsHtml =
+            !context.HttpContext.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase)
+            && accept.Contains("text/html", StringComparison.OrdinalIgnoreCase);
+
+        if (!wantsHtml)
+        {
+            context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+            await context.HttpContext.Response.WriteAsync(
+                $"Too many requests. Please wait {retryAfterSeconds} seconds and try again.",
+                cancellationToken
+            );
+        }
+    };
+
+    static string GetClientIp(HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    static string GetActorPartition(HttpContext ctx)
+    {
+        var userId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return !string.IsNullOrEmpty(userId) ? $"user:{userId}" : $"ip:{GetClientIp(ctx)}";
+    }
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+    {
+        var isAuthenticated = ctx.User.Identity?.IsAuthenticated == true;
+        return RateLimitPartition.GetSlidingWindowLimiter(
+            GetActorPartition(ctx),
+            _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = isAuthenticated ? 300 : 600,
+                Window = TimeSpan.FromMinutes(1),
+                SegmentsPerWindow = 4,
+            }
+        );
+    });
+
+    options.AddPolicy("search", ctx =>
+    {
+        var isAuthenticated = ctx.User.Identity?.IsAuthenticated == true;
+        return RateLimitPartition.GetSlidingWindowLimiter(
+            GetActorPartition(ctx),
+            _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = isAuthenticated ? 90 : 120,
+                Window = TimeSpan.FromMinutes(1),
+                SegmentsPerWindow = 4,
+            }
+        );
+    });
+
+    options.AddPolicy("auth-login", ctx =>
+    {
+        var ip = GetClientIp(ctx);
+        var email = ctx.Request.HasFormContentType
+            ? ctx.Request.Form["Email"].ToString().Trim().ToUpperInvariant()
+            : string.Empty;
+        var emailHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email)));
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"login:{ip}:{emailHash}",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }
+        );
+    });
+
+    options.AddPolicy("auth-register", ctx =>
+        RateLimitPartition.GetFixedWindowLimiter($"register:{GetClientIp(ctx)}", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 15,
+            Window = TimeSpan.FromMinutes(10),
+        })
+    );
+
+    options.AddPolicy("registration-write", ctx =>
+        RateLimitPartition.GetConcurrencyLimiter(GetActorPartition(ctx), _ => new ConcurrencyLimiterOptions
+        {
+            PermitLimit = 2,
+            QueueLimit = 0,
+        })
+    );
+
+    options.AddPolicy("checkin", ctx =>
+        RateLimitPartition.GetSlidingWindowLimiter(GetActorPartition(ctx), _ => new SlidingWindowRateLimiterOptions
+        {
+            PermitLimit = 180,
+            Window = TimeSpan.FromMinutes(1),
+            SegmentsPerWindow = 4,
+        })
+    );
+
+    options.AddPolicy("health", ctx =>
+        RateLimitPartition.GetFixedWindowLimiter($"health:{GetClientIp(ctx)}", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 60,
+            Window = TimeSpan.FromMinutes(1),
+        })
+    );
+});
+
+builder.Services.AddProblemDetails();
+builder.Services.AddControllersWithViews(options => options.Filters.Add<NoStoreAuthenticatedFilter>());
+
+builder.Services.AddHealthChecks().AddCheck<CachedDatabaseHealthCheck>("database");
 builder.Services.AddHostedService<DatabaseInitializer>();
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -148,6 +307,7 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.Use(
     (context, next) =>
@@ -180,7 +340,8 @@ app.Use(
 );
 
 app.MapStaticAssets();
-app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync });
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync })
+    .RequireRateLimiting("health");
 app.MapControllerRoute(name: "default", pattern: "{controller=Events}/{action=Index}/{id?}").WithStaticAssets();
 
 app.Run();

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using CCIScovery.Web.Data;
+using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
 using CCIScovery.Web.Models.ViewModels;
@@ -16,6 +17,7 @@ public sealed partial class AdminController(
     AppDbContext db,
     TimeProvider clock,
     UserManager<ApplicationUser> users,
+    RoleRevocationTracker revocationTracker,
     ILogger<AdminController> logger
 ) : Controller
 {
@@ -250,32 +252,56 @@ public sealed partial class AdminController(
             selectedOrganizationId = organizationId.Value;
         }
 
-        var currentRoles = await users.GetRolesAsync(target);
-        if (currentRoles.Count > 0)
-        {
-            var removeResult = await users.RemoveFromRolesAsync(target, currentRoles);
-            if (!removeResult.Succeeded)
+        var errorMessage = await db
+            .Database.CreateExecutionStrategy()
+            .ExecuteAsync(async () =>
             {
-                TempData["ErrorMessage"] = "Could not update the user role.";
-                return RedirectToAction(nameof(Users));
-            }
-        }
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        var addResult = await users.AddToRoleAsync(target, selectedRole);
-        if (!addResult.Succeeded)
+                var currentRoles = await users.GetRolesAsync(target);
+                if (currentRoles.Count > 0)
+                {
+                    var removeResult = await users.RemoveFromRolesAsync(target, currentRoles);
+                    if (!removeResult.Succeeded)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return "Could not update the user role.";
+                    }
+                }
+
+                var addResult = await users.AddToRoleAsync(target, selectedRole);
+                if (!addResult.Succeeded)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return "Could not update the user role.";
+                }
+
+                target.OrganizationId = selectedOrganizationId;
+                var updateResult = await users.UpdateAsync(target);
+                if (!updateResult.Succeeded)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return "Could not update the user role.";
+                }
+
+                var stampResult = await users.UpdateSecurityStampAsync(target);
+                if (!stampResult.Succeeded)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return "Could not update the user role.";
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+                return null;
+            });
+
+        if (errorMessage is not null)
         {
-            TempData["ErrorMessage"] = "Could not update the user role.";
+            TempData["ErrorMessage"] = errorMessage;
             return RedirectToAction(nameof(Users));
         }
 
-        target.OrganizationId = selectedOrganizationId;
-        var updateResult = await users.UpdateAsync(target);
-        if (!updateResult.Succeeded)
-        {
-            TempData["ErrorMessage"] = "Could not update the user role.";
-            return RedirectToAction(nameof(Users));
-        }
-
+        revocationTracker.MarkRevoked(target.Id);
         LogUserRoleUpdated(logger, target.Id);
         TempData["SuccessMessage"] = "User role updated.";
         return RedirectToAction(nameof(Users));

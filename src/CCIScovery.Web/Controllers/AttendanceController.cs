@@ -7,6 +7,7 @@ using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
@@ -91,6 +92,7 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
     [HttpPost("Attendance/CheckIn")]
     [Authorize(Policy = AppPolicies.RequireOrganizerOrAdmin)]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("checkin")]
     public async Task<IActionResult> CheckIn(
         [FromForm] int eventId,
         [FromForm] string? token,

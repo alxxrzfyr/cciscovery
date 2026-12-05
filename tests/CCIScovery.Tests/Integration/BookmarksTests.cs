@@ -29,7 +29,7 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
         using var added = await client.PostFormAsync(
             "/Bookmarks/Toggle",
             ToggleFields(eventId, "https://example.test/"),
-            "/Auth/Login"
+            "/Events"
         );
         Assert.Equal(HttpStatusCode.Redirect, added.StatusCode);
         Assert.Equal("/Bookmarks/Mine", added.Headers.Location!.OriginalString);
@@ -106,7 +106,7 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
         using var organizerToggle = await organizer.PostFormAsync(
             "/Bookmarks/Toggle",
             ToggleFields(eventId),
-            "/Auth/Login"
+            "/Events"
         );
         Assert.Equal(HttpStatusCode.Redirect, organizerMine.StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, organizerToggle.StatusCode);
@@ -125,8 +125,8 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
         using var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         var pendingEvent = await EventIdAsync(factory.Services, DemoDataSeeder.PendingEventTitle);
-        using var pending = await student.PostFormAsync("/Bookmarks/Toggle", ToggleFields(pendingEvent), "/Auth/Login");
-        using var unknown = await student.PostFormAsync("/Bookmarks/Toggle", ToggleFields(int.MaxValue), "/Auth/Login");
+        using var pending = await student.PostFormAsync("/Bookmarks/Toggle", ToggleFields(pendingEvent), "/Events");
+        using var unknown = await student.PostFormAsync("/Bookmarks/Toggle", ToggleFields(int.MaxValue), "/Events");
         Assert.Equal(HttpStatusCode.NotFound, pending.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }
@@ -143,7 +143,7 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
         using var client = isolated.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         await client.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         var eventId = await EventIdAsync(isolated.Services, AwsEvent);
-        using var result = await client.PostFormAsync("/Bookmarks/Toggle", ToggleFields(eventId), "/Auth/Login");
+        using var result = await client.PostFormAsync("/Bookmarks/Toggle", ToggleFields(eventId), "/Events");
         Assert.Equal(HttpStatusCode.Redirect, result.StatusCode);
         Assert.Contains("This event is already bookmarked.", await client.GetStringAsync(result.Headers.Location));
 

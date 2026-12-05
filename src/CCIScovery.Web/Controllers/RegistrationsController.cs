@@ -9,6 +9,7 @@ using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
@@ -56,6 +57,7 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("registration-write")]
     public async Task<IActionResult> Create(int eventId, string? returnUrl, CancellationToken cancellationToken)
     {
         if (!int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId))

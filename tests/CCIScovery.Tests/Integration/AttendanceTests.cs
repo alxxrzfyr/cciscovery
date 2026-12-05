@@ -148,7 +148,7 @@ public sealed class AttendanceTests(CCIScoveryWebApplicationFactory factory)
         using var wrongRoleCheckIn = await student.PostFormAsync(
             "/Attendance/CheckIn",
             CheckInFields(ownEvent),
-            "/Auth/Login"
+            "/Events"
         );
         Assert.Contains("/Auth/AccessDenied", wrongRoleScan.Headers.Location!.OriginalString);
         Assert.Contains("/Auth/AccessDenied", wrongRoleCheckIn.Headers.Location!.OriginalString);

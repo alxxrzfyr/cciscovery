@@ -6,6 +6,7 @@ using CCIScovery.Web.Models.Enums;
 using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
@@ -15,6 +16,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock) : Cont
 {
     public const int PageSize = 12;
 
+    [EnableRateLimiting("search")]
     public async Task<IActionResult> Index(
         [FromQuery] EventSearchCriteria criteria,
         CancellationToken cancellationToken
