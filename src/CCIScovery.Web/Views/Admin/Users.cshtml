@@ -38,7 +38,7 @@ else
                         <p class="small text-muted text-break mb-1">@user.Email</p>
                         <p class="small text-body-tertiary mb-0">Organization: @(user.OrganizationName ?? "None")</p>
                     </div>
-                    <form asp-action="SetRole" method="post" class="d-flex flex-wrap align-items-end gap-2 m-0">
+                    <form asp-action="SetRole" method="post" class="cci-role-form m-0" data-organization-role="@AppRoles.Organization">
                         <input type="hidden" name="userId" value="@user.UserId" />
                         <div>
                             <label class="form-label small text-muted mb-1" for="role-@user.UserId">Role</label>

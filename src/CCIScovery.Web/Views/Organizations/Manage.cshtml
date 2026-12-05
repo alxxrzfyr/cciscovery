@@ -18,7 +18,7 @@
 
 @if (Model.OrganizationStatus is not null)
 {
-    <p class="mb-4">Organization status: <span class="badge bg-body-tertiary text-body-tertiary border">@Model.OrganizationStatus.Value.Label()</span></p>
+    <p class="mb-4">Organization status: <span class="badge @(Model.OrganizationStatus == OrganizationStatus.Verified ? "seat-badge-open" : "seat-badge-low")">@Model.OrganizationStatus.Value.Label()</span></p>
 }
 
 @if (Model.Events.Count == 0)
@@ -34,14 +34,30 @@ else
         @foreach (var item in Model.Events)
         {
             var starts = PhilippineTime.ToLocal(item.StartDateUtc);
+            var statusClass = item.Status switch
+            {
+                EventStatus.Approved => "seat-badge-open",
+                EventStatus.PendingApproval => "seat-badge-low",
+                EventStatus.Rejected => "cci-status-returned",
+                _ => "seat-badge-full"
+            };
             <li class="cci-card p-3 p-md-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
                     <div class="min-w-0">
                         <div class="d-flex flex-wrap gap-2 mb-2">
-                            <span class="badge bg-body-tertiary text-body-tertiary border">@item.Status.Label()</span>
-                            <span class="badge seat-badge-open">@item.ConfirmedRegistrations of @item.Capacity confirmed</span>
+                            <span class="badge @statusClass">@item.Status.Label()</span>
+                            <span class="small text-muted align-self-center">@item.ConfirmedRegistrations of @item.Capacity confirmed</span>
                         </div>
-                        <h2 class="h5 mb-1 text-break">@item.Title</h2>
+                        <h2 class="h5 mb-1 text-break">
+                            @if (item.Status == EventStatus.Approved)
+                            {
+                                <a asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId">@item.Title</a>
+                            }
+                            else
+                            {
+                                @item.Title
+                            }
+                        </h2>
                         <p class="small text-muted mb-0">
                             <time datetime="@starts.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@starts.ToString("ddd, dd MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time>
                         </p>

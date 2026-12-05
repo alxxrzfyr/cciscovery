@@ -3,17 +3,20 @@
   --cci-primary: #1d4ed8;
   --cci-primary-dark: #0b1b5e;
   --cci-accent: #facc15;
-  --cci-accent-hover: #eab308;
+  --cci-accent-hover: #ffda55;
   --cci-ink: #111827;
   --cci-surface: #1b1f27;
   --cci-surface-raised: #242936;
   --cci-text: #f8fafc;
   --cci-text-secondary: #cbd5e1;
-  --cci-text-muted: #94a3b8;
-  --cci-border: rgb(255 255 255 / 10%);
-  --cci-control-border: #68768b;
-  --cci-radius: 0.75rem;
+  --cci-text-muted: #a7b4c7;
+  --cci-border: rgb(255 255 255 / 13%);
+  --cci-control-border: #748398;
+  --cci-radius: 1rem;
+  --cci-control-radius: 0.625rem;
+  --cci-header-height: 3.8125rem;
   --cci-display-font: Georgia, "Times New Roman", serif;
+  --cci-ease: cubic-bezier(0.2, 0.7, 0.25, 1);
 }
 
 [data-bs-theme="dark"] {
@@ -25,7 +28,7 @@
   --bs-emphasis-color: var(--cci-text);
   --bs-emphasis-color-rgb: 248, 250, 252;
   --bs-secondary-color: var(--cci-text-muted);
-  --bs-secondary-color-rgb: 148, 163, 184;
+  --bs-secondary-color-rgb: 167, 180, 199;
   --bs-secondary-bg: var(--cci-surface);
   --bs-secondary-bg-rgb: 27, 31, 39;
   --bs-tertiary-color: var(--cci-text-secondary);
@@ -53,16 +56,9 @@ html {
   box-shadow: none;
 }
 
-.cci-ambient-top {
-  background-image: radial-gradient(ellipse at 48% 0%, #10247a, transparent 69%),
-    linear-gradient(180deg, #0d1e6b, transparent);
-  background-repeat: no-repeat;
-  background-size: 100% 21rem, 100% 15rem;
-}
-
 .cci-skip-link {
   position: fixed;
-  z-index: 1030;
+  z-index: 1040;
   inset-block-start: 0.75rem;
   inset-inline-start: 0.75rem;
   padding: 0.65rem 1rem;
@@ -87,7 +83,7 @@ html {
 
 @supports (backdrop-filter: blur(12px)) {
   .cci-navbar {
-    background: rgb(11 27 94 / 93%);
+    background: rgb(11 27 94 / 96%);
     backdrop-filter: blur(12px);
   }
 }
@@ -97,7 +93,7 @@ html {
   align-items: center;
   gap: 0.55rem;
   min-height: 2.75rem;
-  font: 700 1.5rem var(--cci-display-font);
+  font: 600 1.5rem var(--cci-display-font);
   letter-spacing: -0.025em;
 }
 
@@ -128,6 +124,19 @@ html {
   overflow-wrap: anywhere;
   color: var(--cci-text-muted);
   font-size: 0.875rem;
+}
+
+.cci-navbar .navbar-brand svg {
+  color: var(--cci-accent);
+}
+
+.cci-navbar .nav-link {
+  border-radius: var(--cci-control-radius);
+}
+
+.cci-navbar .nav-link:hover,
+.cci-navbar .nav-link.active {
+  background: var(--cci-surface-raised);
 }
 
 @media (min-width: 992px) {
@@ -161,9 +170,8 @@ html {
 }
 
 .cci-glass-card {
-  background: linear-gradient(145deg, rgb(29 78 216 / 12%), transparent 70%),
-    rgb(27 31 39 / 93%);
-  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 22%);
+  background: var(--cci-surface);
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 16%);
 }
 
 .card {
@@ -173,13 +181,7 @@ html {
 }
 
 .event-card {
-  border-top: 2px solid var(--cci-accent);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .event-card:hover {
-    box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 30%);
-  }
+  border-inline-start: 3px solid var(--cci-control-border);
 }
 
 .event-card .card-title a {
@@ -260,6 +262,34 @@ html {
   border-color: var(--cci-control-border);
 }
 
+.form-control,
+.form-select {
+  min-height: 44px;
+  border-radius: var(--cci-control-radius);
+}
+
+.btn {
+  --bs-btn-border-radius: var(--cci-control-radius);
+  min-height: 44px;
+  transition: background-color 140ms var(--cci-ease), border-color 140ms var(--cci-ease),
+    color 140ms var(--cci-ease), transform 140ms var(--cci-ease);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
+.badge {
+  max-width: 100%;
+  padding: 0.375rem 0.625rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .form-control:focus,
 .form-select:focus {
   background-color: var(--cci-surface);
@@ -332,7 +362,7 @@ html {
   position: absolute;
   inset-block-start: 0.45rem;
   inset-inline-start: 0;
-  width: calc(0.75rem + 1px);
+  width: 0.8125rem;
   aspect-ratio: 1;
   border: 2px solid var(--cci-accent);
   border-radius: 50%;
@@ -341,12 +371,7 @@ html {
 
 @media (max-width: 575.98px) {
   .cci-timeline {
-    --cci-timeline-gutter: 0rem;
-  }
-
-  .cci-timeline-spine,
-  .cci-timeline-node {
-    display: none;
+    --cci-timeline-gutter: 1.25rem;
   }
 }
 
@@ -362,8 +387,8 @@ html {
 .cci-flash-stack .btn-close {
   inset: 50% 0.5rem auto auto;
   box-sizing: border-box;
-  width: 2rem;
-  height: 2rem;
+  width: 2.75rem;
+  height: 2.75rem;
   padding: 0;
   opacity: 0.8;
   transform: translateY(-50%);
@@ -374,20 +399,26 @@ html {
 }
 
 .cci-footer-card {
-  padding: clamp(1.5rem, 3vw, 2.25rem) 1rem;
-  text-align: center;
-  background: radial-gradient(ellipse at 50% 145%, #172469, transparent 73%), var(--cci-surface);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1.5rem 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--cci-border);
+  border-radius: 0;
 }
 
-.cci-footer-class {
-  margin-bottom: 0.25rem;
-  color: var(--cci-accent);
-  font: 700 1.25rem var(--cci-display-font);
+.cci-footer-brand {
+  color: var(--cci-text);
+  font: 600 1.25rem var(--cci-display-font);
+  text-decoration: none;
 }
 
 .cci-footer-campus {
-  max-width: 36rem;
-  margin: 1rem auto 0;
+  margin: 0.5rem 0 0;
 }
 
 .cci-error-card {
@@ -419,6 +450,14 @@ html {
 
 .cci-workspace-head > * {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cci-workspace-head h1,
+.cci-auth-card h1 {
+  font-family: var(--cci-display-font);
+  font-size: clamp(2rem, 4vw, 3rem);
+  letter-spacing: -0.035em;
 }
 
 .cci-workspace-card h2 a,
@@ -594,8 +633,8 @@ a.cci-stat:focus-visible {
   border: 1px solid rgb(255 255 255 / 14%);
   border-top: 3px solid var(--cci-accent);
   border-radius: 1rem;
-  background: linear-gradient(150deg, rgb(29 78 216 / 16%), transparent 48%), var(--cci-surface);
-  box-shadow: 0 1.25rem 2.75rem rgb(0 0 0 / 32%);
+  background: var(--cci-surface);
+  box-shadow: 0 1.25rem 2.75rem rgb(0 0 0 / 20%);
 }
 
 .cci-pass-main {
@@ -635,8 +674,6 @@ a.cci-stat:focus-visible {
   color: var(--cci-text-muted);
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .cci-pass-meta-item dd {
@@ -718,8 +755,6 @@ a.cci-stat:focus-visible {
   color: var(--cci-text-secondary);
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .cci-ticket-code-value code {
@@ -769,12 +804,12 @@ a.cci-stat:focus-visible {
 }
 
 .cci-progress::-webkit-progress-value {
-  background: linear-gradient(90deg, var(--cci-primary), var(--cci-accent));
+  background: var(--cci-accent);
   border-radius: 999px;
 }
 
 .cci-progress::-moz-progress-bar {
-  background: linear-gradient(90deg, var(--cci-primary), var(--cci-accent));
+  background: var(--cci-accent);
   border-radius: 999px;
 }
 
@@ -838,5 +873,479 @@ a.cci-stat:focus-visible {
   .cci-pass-actions .btn {
     width: 100%;
     justify-content: center;
+  }
+}
+
+/* The campus landing shares its ticket anatomy with the attendance pass. */
+.cci-display {
+  font: 500 clamp(2.375rem, 5vw, 4rem)/1.06 var(--cci-display-font);
+  letter-spacing: -0.046em;
+}
+
+.cci-campus-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: clamp(2rem, 5vw, 4rem);
+  min-height: calc(100svh - var(--cci-header-height));
+  padding-block: clamp(1.5rem, 7vh, 5rem);
+}
+
+.cci-campus-label {
+  margin-bottom: 1rem;
+  color: var(--cci-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cci-campus-title {
+  margin: 0 0 1.25rem;
+  font: 500 clamp(2.75rem, 6.4vw, 6rem)/0.98 var(--cci-display-font);
+  letter-spacing: -0.06em;
+}
+
+.cci-campus-intro {
+  max-width: 33ch;
+  margin-bottom: 1.5rem;
+  color: var(--cci-text-secondary);
+  font-size: clamp(1rem, 1.8vw, 1.25rem);
+  line-height: 1.55;
+}
+
+.cci-campus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.cci-campus-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding-inline: 1rem;
+}
+
+.cci-campus-ticket {
+  --ticket-line: rgb(17 24 39 / 38%);
+  position: relative;
+  align-self: center;
+  background: var(--cci-accent);
+  border: 1px solid var(--cci-accent-hover);
+  border-radius: var(--cci-radius);
+  box-shadow: 0 0.5rem 0 -0.25rem #b79647, 0 1rem 0 -0.5rem #63522d,
+    0 1.5rem 2.5rem rgb(0 0 0 / 26%);
+  color: var(--cci-ink);
+  overflow-wrap: anywhere;
+}
+
+.cci-campus-ticket-header,
+.cci-campus-ticket-stub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.875rem clamp(1rem, 2.5vw, 1.75rem);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cci-campus-ticket-header {
+  border-bottom: 1px solid var(--ticket-line);
+}
+
+.cci-campus-ticket-body {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(0.75rem, 2.5vw, 1.75rem);
+  padding: clamp(1rem, 3.5vw, 2.5rem) clamp(1rem, 2.5vw, 1.75rem);
+}
+
+.cci-campus-date {
+  flex: 0 0 auto;
+  padding-inline-end: clamp(0.75rem, 2vw, 1.25rem);
+  border-inline-end: 1px solid var(--ticket-line);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cci-campus-date span {
+  display: block;
+  font: 500 clamp(2.25rem, 5vw, 3.75rem)/1 var(--cci-display-font);
+}
+
+.cci-campus-event {
+  min-width: 0;
+}
+
+.cci-campus-event h2 {
+  margin-block: 0.25rem 0.75rem;
+  font: 500 clamp(1.4rem, 3.1vw, 2.6rem)/1.12 var(--cci-display-font);
+  letter-spacing: -0.035em;
+}
+
+.cci-campus-event p {
+  margin-bottom: 0;
+  font-size: 0.875rem;
+}
+
+.cci-campus-ticket-stub {
+  position: relative;
+  border-top: 1px dashed var(--ticket-line);
+}
+
+.cci-campus-ticket-stub::before,
+.cci-campus-ticket-stub::after {
+  position: absolute;
+  inset-block-start: -0.4375rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--cci-canvas);
+  content: "";
+}
+
+.cci-campus-ticket-stub::before {
+  inset-inline-start: -0.5rem;
+}
+
+.cci-campus-ticket-stub::after {
+  inset-inline-end: -0.5rem;
+}
+
+.cci-campus-ticket-stub a {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cci-ink);
+  text-underline-offset: 0.2em;
+}
+
+.cci-campus-ticket-stub a:focus-visible {
+  outline-color: var(--cci-ink);
+}
+
+.cci-discovery-head {
+  margin-bottom: 1.5rem;
+}
+
+.cci-discovery-search {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.cci-filter-details {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--cci-border);
+}
+
+.cci-filter-details summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 0.625rem 0.25rem;
+  color: var(--bs-link-color);
+  cursor: pointer;
+}
+
+.cci-filter-details summary:hover {
+  color: var(--bs-link-hover-color);
+}
+
+.cci-home-main .cci-discovery-head {
+  border-top: 1px solid var(--cci-border);
+  padding-top: clamp(2rem, 5vw, 4rem);
+}
+
+.cci-event-detail,
+.cci-admin-shell,
+.cci-admin-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.cci-event-title,
+.cci-event-description {
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+.cci-event-title {
+  border-bottom: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius) var(--cci-radius) 0 0;
+  background: var(--cci-surface-raised);
+}
+
+.cci-event-description p {
+  max-width: 66ch;
+  white-space: pre-line;
+  line-height: 1.75;
+}
+
+.cci-closed-note {
+  padding: 0.75rem;
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-control-radius);
+  color: var(--cci-text-secondary);
+  text-align: center;
+}
+
+.cci-rail-link {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  text-align: center;
+}
+
+.cci-admin-sidebar {
+  align-self: start;
+  padding: 1rem;
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius);
+  background: var(--cci-primary-dark);
+}
+
+.cci-admin-sidebar ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+}
+
+.cci-admin-sidebar a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--cci-control-radius);
+  color: var(--cci-text-secondary);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.cci-admin-sidebar a:hover,
+.cci-admin-sidebar a[aria-current="page"] {
+  background: var(--cci-surface-raised);
+  color: var(--cci-text);
+}
+
+.cci-admin-sidebar a[aria-current="page"] {
+  box-shadow: inset 3px 0 var(--cci-accent);
+}
+
+.cci-admin-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cci-admin-stats .cci-stat {
+  height: 100%;
+  overflow-wrap: anywhere;
+}
+
+.cci-admin-stats .cci-figure {
+  font: 500 clamp(2rem, 4vw, 3rem)/1.2 var(--cci-display-font);
+}
+
+.cci-admin-queue {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius);
+  background: var(--cci-surface);
+}
+
+.cci-role-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 36rem;
+}
+
+.cci-status-returned {
+  background: #44252f;
+  color: #fecdd3;
+}
+
+.cci-roster th,
+.cci-roster td {
+  padding: 0.875rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.cci-roster-stats,
+.cci-scan-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.cci-roster-stats > :last-child {
+  grid-column: 1 / -1;
+}
+
+.cci-roster-label {
+  display: none;
+}
+
+.cci-schedule-list {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 54rem;
+}
+
+.cci-schedule-card {
+  border-inline-start: 3px solid var(--cci-control-border);
+}
+
+.cci-auth-card {
+  border-top: 3px solid var(--cci-accent);
+}
+
+@media (min-width: 768px) {
+  .cci-campus-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  }
+
+  .cci-discovery-search {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .cci-roster-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cci-roster-stats > :last-child {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .cci-campus-actions .btn {
+    flex: 1 1 100%;
+  }
+
+  .cci-role-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .cci-role-form button {
+    grid-column: 1 / -1;
+  }
+
+  .cci-roster,
+  .cci-roster tbody {
+    display: block;
+  }
+
+  .cci-roster thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
+  .cci-roster tbody tr {
+    display: block;
+    padding: 0.75rem 1rem;
+  }
+
+  .cci-roster tbody tr + tr {
+    border-top: 1px solid var(--cci-border);
+  }
+
+  .cci-roster td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.25rem 0;
+    border: 0;
+  }
+
+  .cci-roster-label {
+    display: block;
+    color: var(--cci-text-muted);
+  }
+}
+
+@media (min-width: 992px) {
+  .cci-event-detail {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 0.54fr);
+    align-items: start;
+    gap: 1.5rem;
+  }
+
+  .cci-event-rail,
+  .cci-admin-sidebar {
+    position: sticky;
+    top: 5.5rem;
+  }
+
+  .cci-admin-shell {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .cci-admin-sidebar ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cci-admin-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .event-card,
+  .cci-schedule-card,
+  a.cci-stat {
+    transition: transform 180ms var(--cci-ease), border-color 180ms var(--cci-ease),
+      box-shadow 180ms var(--cci-ease);
+  }
+
+  .event-card:hover,
+  .cci-schedule-card:hover,
+  a.cci-stat:hover {
+    transform: translateY(-2px);
+    border-color: var(--cci-control-border);
+    box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 18%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cci-campus-hero[data-enter] > * {
+    animation: cci-campus-enter 420ms var(--cci-ease) both;
+  }
+
+  .cci-campus-ticket {
+    animation-delay: 80ms;
+  }
+
+  @keyframes cci-campus-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .event-card,
+  .cci-schedule-card,
+  a.cci-stat {
+    transition: none;
+  }
+
+  .btn:active:not(:disabled),
+  .event-card:hover,
+  .cci-schedule-card:hover,
+  a.cci-stat:hover {
+    transform: none;
   }
 }

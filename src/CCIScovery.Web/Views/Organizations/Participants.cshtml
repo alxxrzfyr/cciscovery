@@ -16,25 +16,21 @@
     </div>
 </header>
 
-<dl class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <div class="cci-card p-3 h-100">
-            <dt class="small text-muted">Capacity</dt>
-            <dd class="h4 mb-0 cci-figure">@Model.Capacity</dd>
-        </div>
+<dl class="cci-roster-stats mb-4">
+    <div class="cci-card p-3">
+        <dt class="small text-muted">Capacity</dt>
+        <dd class="h4 mb-0 cci-figure">@Model.Capacity</dd>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="cci-card p-3 h-100">
-            <dt class="small text-muted">Confirmed</dt>
-            <dd class="h4 mb-0 cci-figure">@Model.ConfirmedCount</dd>
-        </div>
+    <div class="cci-card p-3">
+        <dt class="small text-muted">Confirmed</dt>
+        <dd class="h4 mb-0 cci-figure">@Model.ConfirmedCount</dd>
     </div>
-    <div class="col-12 col-md-6">
-        <div class="cci-card p-3 h-100">
-            <dt class="small text-muted">Seats left</dt>
-            <dd class="h4 mb-0 cci-figure">@Model.RemainingSeats</dd>
+    <div class="cci-card p-3">
+        <dt class="small text-muted">Seats left</dt>
+        <dd class="h4 mb-0 cci-figure">
+            @Model.RemainingSeats
             <span class="visually-hidden">Remaining seats: @Model.RemainingSeats</span>
-        </div>
+        </dd>
     </div>
 </dl>
 <p class="visually-hidden">Capacity: @Model.Capacity</p>
@@ -50,25 +46,25 @@
 else
 {
     <div class="table-responsive cci-card">
-        <table class="table mb-0">
+        <table class="table cci-roster mb-0" role="table" aria-label="Confirmed participants">
             <thead>
                 <tr>
-                    <th>Full name</th>
-                    <th>Student number</th>
-                    <th>Program</th>
-                    <th>Attendance</th>
-                    <th>Registered (PHT)</th>
+                    <th scope="col">Full name</th>
+                    <th scope="col">Student number</th>
+                    <th scope="col">Program</th>
+                    <th scope="col">Attendance</th>
+                    <th scope="col">Registered (PHT)</th>
                 </tr>
             </thead>
             <tbody>
             @foreach (var participant in Model.Participants)
             {
                 <tr>
-                    <td class="text-break">@participant.FullName</td>
-                    <td>@participant.StudentNumber</td>
-                    <td>@participant.ProgramCode</td>
-                    <td>@participant.AttendanceStatus.Label()</td>
-                    <td class="cci-figure">@PhilippineTime.ToLocal(participant.RegisteredAtUtc).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                    <td class="text-break"><span class="cci-roster-label" aria-hidden="true">Full name</span><span>@participant.FullName</span></td>
+                    <td><span class="cci-roster-label" aria-hidden="true">Student number</span><span>@participant.StudentNumber</span></td>
+                    <td><span class="cci-roster-label" aria-hidden="true">Program</span><span>@participant.ProgramCode</span></td>
+                    <td><span class="cci-roster-label" aria-hidden="true">Attendance</span><span>@participant.AttendanceStatus.Label()</span></td>
+                    <td class="cci-figure"><span class="cci-roster-label" aria-hidden="true">Registered (PHT)</span><span>@PhilippineTime.ToLocal(participant.RegisteredAtUtc).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</span></td>
                 </tr>
             }
             </tbody>

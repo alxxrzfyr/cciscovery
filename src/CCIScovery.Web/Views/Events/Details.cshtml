@@ -19,29 +19,31 @@
 
 <nav class="mb-4" aria-label="Breadcrumb">
     <ol class="breadcrumb small mb-0">
-        <li class="breadcrumb-item"><a asp-controller="Events" asp-action="Index">Events</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Events" asp-action="Index" asp-fragment="discovery">Events</a></li>
         <li class="breadcrumb-item active text-break" aria-current="page">@Model.Title</li>
     </ol>
 </nav>
 
-<div class="row g-4">
-    <div class="col-lg-8">
-        <article class="cci-card p-3 p-sm-4 p-xl-5">
-            <header class="border-bottom pb-4 mb-4">
+<div class="cci-event-detail">
+    <div>
+        <article class="cci-card cci-event-story">
+            <header class="cci-event-title">
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     <span class="badge badge-org">@Model.OrganizationShortCode</span>
                     <span class="badge bg-body-tertiary text-body-tertiary border">@Model.Category.Label()</span>
                     <span class="badge bg-body-tertiary text-body-tertiary border">@Model.EventType.Label()</span>
                 </div>
-                <h1 class="display-5 fw-semibold text-break mb-2">@Model.Title</h1>
+                <h1 class="cci-display text-break mb-3">@Model.Title</h1>
                 <p class="text-muted text-break mb-0">Hosted by @Model.OrganizationName</p>
             </header>
-            <h2 class="h5 mb-3">About this event</h2>
-            <p class="text-body-tertiary text-break mb-0" style="white-space: pre-line">@Model.Description</p>
+            <div class="cci-event-description">
+                <h2 class="h5 mb-3">About this event</h2>
+                <p class="text-body-tertiary text-break mb-0">@Model.Description</p>
+            </div>
         </article>
     </div>
 
-    <aside class="col-lg-4" aria-label="Event information">
+    <aside class="cci-event-rail" aria-label="Event information">
         <div class="cci-glass-card p-3 p-sm-4">
             <section aria-labelledby="event-schedule">
                 <h2 id="event-schedule" class="h5 mb-1">Schedule</h2>
@@ -71,13 +73,11 @@
                     <h2 id="event-seats" class="h5 mb-0">Seats</h2>
                     <span class="badge @seatClass">@(Model.RemainingSeats == 0 ? "Full" : $"{Model.RemainingSeats} of {Model.Capacity} seats left")</span>
                 </div>
-                <div class="progress mb-3" role="progressbar" aria-label="Seats filled" aria-valuenow="@Model.PercentFilled" aria-valuemin="0" aria-valuemax="100">
-                    <div class="progress-bar" style="width: @(Model.PercentFilled)%; background-color: var(--cci-primary)"></div>
-                </div>
+                <progress class="cci-progress mb-3" value="@Model.PercentFilled" max="100" aria-label="Seats filled"></progress>
 
                 @if (User.IsInRole(AppRoles.Student) && Model.IsRegistered && Model.CurrentRegistrationId is { } registrationId)
                 {
-                    <p class="small text-success mb-2">You are registered for this event.</p>
+                    <p class="small cci-figure-present mb-2">You are registered for this event.</p>
                     <a class="btn btn-cci-gold w-100 py-2 mb-2" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@registrationId">View attendance ticket</a>
                     <form asp-controller="Registrations" asp-action="Cancel" asp-route-id="@registrationId" method="post">
                         <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
@@ -87,7 +87,7 @@
                 }
                 else if (!Model.RegistrationOpen)
                 {
-                    <button type="button" class="btn btn-secondary w-100 py-2" disabled>Registration closed</button>
+                    <p class="cci-closed-note mb-0" role="status">Registration closed</p>
                 }
                 else if (User.IsInRole(AppRoles.Student))
                 {
@@ -104,6 +104,7 @@
                 else
                 {
                     <a class="btn btn-cci-gold w-100 py-2" asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@Context.Request.Path">Sign in to register</a>
+                    <a class="cci-rail-link" asp-controller="Auth" asp-action="Register" asp-route-returnUrl="@Context.Request.Path">Create a student account</a>
                 }
 
                 @if (User.IsInRole(AppRoles.Student))

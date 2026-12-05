@@ -1,4 +1,15 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const mainNav = document.getElementById("mainNav");
+  if (mainNav) {
+    mainNav.addEventListener("click", (event) => {
+      const link = event.target.closest("a[href]");
+      if (link?.hash && link.pathname === window.location.pathname &&
+          link.search === window.location.search && mainNav.classList.contains("show")) {
+        window.bootstrap?.Collapse.getInstance(mainNav)?.hide();
+      }
+    });
+  }
+
   document.querySelectorAll("button[data-toggle-password]").forEach((button) => {
     const targetId = button.getAttribute("aria-controls") || button.dataset.target?.replace(/^#/, "");
     const input = targetId ? document.getElementById(targetId) : null;
@@ -79,6 +90,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("button[data-copy-token]").forEach((button) => {
     const token = button.dataset.copyToken;
     if (!token || !navigator.clipboard?.writeText) {
+      button.hidden = true;
       return;
     }
 
@@ -102,10 +114,27 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 2000);
       } catch {
         if (statusNode) {
-          statusNode.textContent = "Unable to copy code automatically.";
+          statusNode.textContent = "Select the check-in code above to copy it manually.";
         }
       }
     });
+  });
+
+  document.querySelectorAll("form[data-organization-role]").forEach((form) => {
+    const role = form.elements.namedItem("role");
+    const organization = form.elements.namedItem("organizationId");
+    if (!(role instanceof HTMLSelectElement) || !(organization instanceof HTMLSelectElement)) {
+      return;
+    }
+
+    const syncOrganization = () => {
+      const needsOrganization = role.value === form.dataset.organizationRole;
+      organization.disabled = !needsOrganization;
+      organization.required = needsOrganization;
+    };
+
+    role.addEventListener("change", syncOrganization);
+    syncOrganization();
   });
 
   const scanInput = document.querySelector("input[data-autofocus-scan]");

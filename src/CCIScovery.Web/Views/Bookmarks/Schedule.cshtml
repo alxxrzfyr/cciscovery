@@ -24,13 +24,13 @@
 }
 else
 {
-    <ul class="list-unstyled row g-3 mb-4">
+    <ul class="list-unstyled cci-schedule-list mb-4">
         @foreach (var item in Model.Items)
         {
             var starts = PhilippineTime.ToLocal(item.StartDateUtc);
             var ends = PhilippineTime.ToLocal(item.EndDateUtc);
             var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
-            <li class="col-12 col-md-6">
+            <li>
                 <article class="cci-card cci-schedule-card h-100 p-3 p-md-4 @(item.HasConflict ? "has-conflict" : null)">
                     <div class="d-flex align-items-start gap-3">
                         <time class="cci-date-stamp" datetime="@startStamp">

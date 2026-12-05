@@ -1,0 +1,15 @@
+@{
+    var section = ViewContext.RouteData.Values["action"]?.ToString();
+}
+
+<aside class="cci-admin-sidebar">
+    <nav aria-label="Administration">
+        <p class="cci-kicker">Moderation workspace</p>
+        <ul class="list-unstyled mb-0">
+            <li><a asp-controller="Admin" asp-action="Index" aria-current="@(section == "Index" ? "page" : null)">Overview</a></li>
+            <li><a asp-controller="Admin" asp-action="PendingEvents" aria-current="@(section == "PendingEvents" ? "page" : null)">Pending events</a></li>
+            <li><a asp-controller="Admin" asp-action="Organizations" aria-current="@(section == "Organizations" ? "page" : null)">Organizations</a></li>
+            <li><a asp-controller="Admin" asp-action="Users" aria-current="@(section == "Users" ? "page" : null)">Users</a></li>
+        </ul>
+    </nav>
+</aside>

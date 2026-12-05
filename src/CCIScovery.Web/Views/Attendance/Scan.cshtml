@@ -68,18 +68,14 @@
                       max="@progressMax"
                       aria-label="Attendance check-in progress">@percent%</progress>
 
-            <dl class="row g-2 mb-0">
-                <div class="col-6">
-                    <div class="cci-scan-stat">
-                        <dt class="small text-muted">Present</dt>
-                        <dd class="h4 mb-0 cci-figure cci-figure-present">@Model.PresentCount</dd>
-                    </div>
+            <dl class="cci-scan-stats mb-0">
+                <div class="cci-scan-stat">
+                    <dt class="small text-muted">Present</dt>
+                    <dd class="h4 mb-0 cci-figure cci-figure-present">@Model.PresentCount</dd>
                 </div>
-                <div class="col-6">
-                    <div class="cci-scan-stat">
-                        <dt class="small text-muted">Remaining</dt>
-                        <dd class="h4 mb-0 cci-figure">@remaining</dd>
-                    </div>
+                <div class="cci-scan-stat">
+                    <dt class="small text-muted">Remaining</dt>
+                    <dd class="h4 mb-0 cci-figure">@remaining</dd>
                 </div>
             </dl>
         </div>

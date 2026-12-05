@@ -1,6 +1,8 @@
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    var inAdmin = currentController == "Admin";
+    var isHome = currentController == "Events" && currentAction == "Index" && Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
     var flashMessages = new[]
     {
         (Text: TempData["SuccessMessage"] as string, Style: "alert-success", Role: "status"),
@@ -9,17 +11,23 @@
     };
 }
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="en" data-bs-theme="dark" data-type="software">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <meta name="description" content="Discover workshops, talks and campus events hosted by PUP CCIS organizations." />
+    <meta property="og:title" content="@(ViewData["Title"] ?? "CCIScovery") | CCIScovery" />
+    <meta property="og:description" content="Discover workshops, talks and campus events hosted by PUP CCIS organizations." />
+    <meta name="theme-color" content="#0b1b5e" />
     <title>@(ViewData["Title"] ?? "CCIScovery") | CCIScovery</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body class="d-flex flex-column min-vh-100 cci-ambient-top">
+<body class="d-flex flex-column min-vh-100">
 <a class="cci-skip-link visually-hidden-focusable" href="#main-content">Skip to main content</a>
-<header class="sticky-top">
+<header class="cci-site-header sticky-top">
     <nav class="navbar navbar-expand-lg cci-navbar" aria-label="Main navigation">
         <div class="container">
             <a class="navbar-brand" asp-controller="Events" asp-action="Index">
@@ -43,7 +51,7 @@
             </button>
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav me-lg-auto">
-                    <li class="nav-item"><a class="nav-link @(currentController == "Events" ? "active" : null)" asp-controller="Events" asp-action="Index">Browse events</a></li>
+                    <li class="nav-item"><a class="nav-link @(currentController == "Events" && !isHome ? "active" : null)" asp-controller="Events" asp-action="Index" asp-fragment="discovery">Browse events</a></li>
                     @if (User.IsInRole(AppRoles.Student))
                     {
                         <li class="nav-item"><a class="nav-link @(currentController == "Bookmarks" && currentAction == "Schedule" ? "active" : null)" asp-controller="Bookmarks" asp-action="Schedule">Calendar</a></li>
@@ -80,7 +88,7 @@
     </nav>
 </header>
 
-<main id="main-content" class="container flex-grow-1 py-4 py-lg-5" tabindex="-1">
+<main id="main-content" class="container flex-grow-1 @(isHome ? "cci-home-main pb-4" : "py-4 py-lg-5")" tabindex="-1">
     <div class="cci-flash-stack">
         @foreach (var flash in flashMessages)
         {
@@ -93,14 +101,28 @@
             }
         }
     </div>
-    @RenderBody()
+    @if (inAdmin)
+    {
+        <div class="cci-admin-shell">
+            <partial name="_AdminNavigation" />
+            <div class="cci-admin-content">
+                @RenderBody()
+            </div>
+        </div>
+    }
+    else
+    {
+        @RenderBody()
+    }
 </main>
 
 <footer class="container mt-auto pb-4">
     <div class="cci-footer-card">
-        <p class="cci-footer-class">BSCS 2-4</p>
-        <p class="mb-1 fw-semibold">Applications Development and Emerging Technologies</p>
-        <p class="cci-footer-campus small text-muted">College of Computer and Information Sciences, Polytechnic University of the Philippines - Main Campus</p>
+        <div>
+            <a class="cci-footer-brand" href="~/">CCIScovery</a>
+            <p class="cci-footer-campus small text-muted">College of Computer and Information Sciences · PUP Main Campus</p>
+        </div>
+        <p class="small text-muted mb-0">COMP 019 · BSCS 2-4</p>
     </div>
 </footer>
 

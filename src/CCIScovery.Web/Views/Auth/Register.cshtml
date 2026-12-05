@@ -1,18 +1,20 @@
 @model CCIScovery.Web.Models.ViewModels.RegisterViewModel
 @{
     ViewData["Title"] = "Create account";
+    var requestedUrl = Context.Request.Query["returnUrl"].ToString();
+    var returnUrl = Url.IsLocalUrl(requestedUrl) ? requestedUrl : null;
 }
 
 <div class="row justify-content-center">
     <div class="col-md-10 col-lg-8 col-xl-6">
-        <section class="cci-glass-card p-4 p-lg-5" aria-labelledby="register-title">
+        <section class="cci-glass-card cci-auth-card p-4 p-lg-5" aria-labelledby="register-title">
             <header class="mb-4">
                 <p class="small fw-semibold text-muted mb-2">PUP Main &middot; CCIScovery</p>
                 <h1 id="register-title" class="h2 fw-semibold mb-2">Create a student account</h1>
                 <p class="text-muted mb-0">A CCIS administrator grants Organization and Administrator access.</p>
             </header>
 
-            <form asp-action="Register" method="post" novalidate>
+            <form asp-action="Register" asp-route-returnUrl="@returnUrl" method="post" novalidate>
                 @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
                 {
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger small text-break" role="alert"></div>
@@ -54,7 +56,11 @@
                 <button type="submit" class="btn btn-cci-gold w-100 py-2">Create account</button>
             </form>
 
-            <p class="small text-muted border-top mt-4 pt-3 mb-0">Already have an account? <a asp-action="Login">Log in</a></p>
+            <p class="small text-muted border-top mt-4 pt-3 mb-0">Already have an account? <a asp-action="Login" asp-route-returnUrl="@returnUrl">Log in</a></p>
+            @if (returnUrl is not null)
+            {
+                <a class="d-inline-flex align-items-center py-2 mt-2 small" href="@returnUrl">Back to the previous page</a>
+            }
         </section>
     </div>
 </div>

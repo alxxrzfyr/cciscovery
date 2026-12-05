@@ -11,62 +11,85 @@
     var eventDates = Model.Events.GroupBy(e => PhilippineTime.ToLocal(e.StartDateUtc).Date);
     var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
     var isStudent = User.IsInRole(AppRoles.Student);
+    var isLanding = Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
+    if (isLanding)
+    {
+        ViewData["Title"] = "PUP CCIS campus events";
+    }
 }
 
-<header class="mb-4">
-    <h1 class="display-5 fw-semibold mb-2">Discover technology events</h1>
+@if (isLanding)
+{
+    <partial name="_CampusLanding" model="Model" />
+}
+
+<header id="discovery" class="cci-discovery-head" tabindex="-1">
+    @if (isLanding)
+    {
+        <h2 class="cci-display mb-2">Discover technology events</h2>
+    }
+    else
+    {
+        <p class="cci-kicker mb-2">PUP CCIS events</p>
+        <h1 class="cci-display mb-2">Discover technology events</h1>
+    }
     <p class="text-body-tertiary mb-0">Workshops, seminars and talks hosted by PUP CCIS organizations</p>
 </header>
 
 <form method="get" asp-controller="Events" asp-action="Index" class="cci-card p-3 p-sm-4 mb-4" role="search" aria-label="Find events">
-    <div class="row g-3 align-items-end">
-        <div class="col-12 col-xl-4">
+    <div class="cci-discovery-search">
+        <div>
             <label class="form-label small fw-semibold" for="Search">Search</label>
             <input class="form-control" type="search" id="Search" name="Search" value="@c.Search" placeholder="Title, venue or organization" />
         </div>
-        <div class="col-12 col-sm-4 col-xl-3">
-            <label class="form-label small fw-semibold" for="OrganizationId">Organization</label>
-            <select class="form-select" id="OrganizationId" name="OrganizationId">
-                <option value="">All organizations</option>
-                @foreach (var org in Model.Organizations)
-                {
-                    <option value="@org.OrganizationId" selected="@(c.OrganizationId == org.OrganizationId)">@org.ShortCode</option>
-                }
-            </select>
-        </div>
-        <div class="col-6 col-sm-4 col-xl-3">
-            <label class="form-label small fw-semibold" for="Category">Category</label>
-            <select class="form-select" id="Category" name="Category">
-                <option value="">All categories</option>
-                @foreach (var value in Enum.GetValues<EventCategory>())
-                {
-                    <option value="@value" selected="@(c.Category == value)">@value.Label()</option>
-                }
-            </select>
-        </div>
-        <div class="col-6 col-sm-4 col-xl-2">
-            <label class="form-label small fw-semibold" for="EventType">Event type</label>
-            <select class="form-select" id="EventType" name="EventType">
-                <option value="">All types</option>
-                @foreach (var value in Enum.GetValues<EventType>())
-                {
-                    <option value="@value" selected="@(c.EventType == value)">@value.Label()</option>
-                }
-            </select>
-        </div>
-        <div class="col-6 col-md-3">
-            <label class="form-label small fw-semibold" for="DateFrom">From date</label>
-            <input class="form-control" type="date" id="DateFrom" name="DateFrom" value="@dateFrom" />
-        </div>
-        <div class="col-6 col-md-3">
-            <label class="form-label small fw-semibold" for="DateTo">To date</label>
-            <input class="form-control" type="date" id="DateTo" name="DateTo" value="@dateTo" />
-        </div>
-        <div class="col-12 col-md-6 d-flex gap-2 justify-content-md-end">
+        <div class="d-flex gap-2">
             <button type="submit" class="btn btn-cci-gold py-2 px-4">Apply filters</button>
-            <a class="btn btn-outline-secondary py-2 px-3" asp-controller="Events" asp-action="Index">Clear</a>
+            <a class="btn btn-outline-secondary py-2 px-3" asp-controller="Events" asp-action="Index" asp-fragment="discovery">Clear</a>
         </div>
     </div>
+    <details class="cci-filter-details" open="@(c.OrganizationId.HasValue || c.Category.HasValue || c.EventType.HasValue || c.DateFrom.HasValue || c.DateTo.HasValue)">
+        <summary>More filters</summary>
+        <div class="row g-3 pb-2">
+            <div class="col-12 col-sm-4">
+                <label class="form-label small fw-semibold" for="OrganizationId">Organization</label>
+                <select class="form-select" id="OrganizationId" name="OrganizationId">
+                    <option value="">All organizations</option>
+                    @foreach (var org in Model.Organizations)
+                    {
+                        <option value="@org.OrganizationId" selected="@(c.OrganizationId == org.OrganizationId)">@org.ShortCode</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-sm-4">
+                <label class="form-label small fw-semibold" for="Category">Category</label>
+                <select class="form-select" id="Category" name="Category">
+                    <option value="">All categories</option>
+                    @foreach (var value in Enum.GetValues<EventCategory>())
+                    {
+                        <option value="@value" selected="@(c.Category == value)">@value.Label()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-sm-4">
+                <label class="form-label small fw-semibold" for="EventType">Event type</label>
+                <select class="form-select" id="EventType" name="EventType">
+                    <option value="">All types</option>
+                    @foreach (var value in Enum.GetValues<EventType>())
+                    {
+                        <option value="@value" selected="@(c.EventType == value)">@value.Label()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-sm-6">
+                <label class="form-label small fw-semibold" for="DateFrom">From date</label>
+                <input class="form-control" type="date" id="DateFrom" name="DateFrom" value="@dateFrom" />
+            </div>
+            <div class="col-12 col-sm-6">
+                <label class="form-label small fw-semibold" for="DateTo">To date</label>
+                <input class="form-control" type="date" id="DateTo" name="DateTo" value="@dateTo" />
+            </div>
+        </div>
+    </details>
     @if (hasFilters)
     {
         <div class="border-top mt-3 pt-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
@@ -97,7 +120,7 @@
                     <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">To: @to.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</li>
                 }
             </ul>
-            <a class="small" asp-controller="Events" asp-action="Index">Clear filters</a>
+            <a class="small" asp-controller="Events" asp-action="Index" asp-fragment="discovery">Clear filters</a>
         </div>
     }
 </form>
@@ -110,9 +133,9 @@
 @if (Model.Events.Count == 0)
 {
     <section class="cci-card p-4">
-        <h2 class="h5 mb-2">No events match these filters</h2>
-        <p class="text-muted mb-3">Try a broader search or check back for new events.</p>
-        <a class="btn btn-outline-secondary py-2" asp-controller="Events" asp-action="Index">Clear filters</a>
+        <h2 class="h5 mb-2">@(hasFilters ? "No events match these filters" : "No upcoming events")</h2>
+        <p class="text-muted mb-3">@(hasFilters ? "Try broadening your search." : "Check back when CCIS organizations publish new events.")</p>
+        <a class="btn btn-outline-secondary py-2" asp-controller="Events" asp-action="Index" asp-fragment="discovery">Clear filters</a>
     </section>
 }
 else

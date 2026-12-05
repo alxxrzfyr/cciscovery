@@ -1,0 +1,66 @@
+@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.EventListViewModel
+@{
+    var nextEvent = Model.Events.FirstOrDefault();
+}
+
+<section class="cci-campus-hero" aria-labelledby="campus-title" data-enter>
+    <div class="cci-campus-copy">
+        <p class="cci-campus-label">Polytechnic University of the Philippines</p>
+        <h1 id="campus-title" class="cci-campus-title">Find your next<br />CCIS event</h1>
+        <p class="cci-campus-intro">Make time for a workshop, tech talk or campus meetup hosted by PUP CCIS organizations.</p>
+        <div class="cci-campus-actions">
+            <a class="btn btn-cci-gold" href="~/Events">Browse events <span aria-hidden="true">↗</span></a>
+            @if (User.IsInRole(AppRoles.Student))
+            {
+                <a class="btn btn-outline-secondary" asp-controller="Bookmarks" asp-action="Schedule">Open calendar</a>
+            }
+            else if (User.Identity?.IsAuthenticated != true)
+            {
+                <a class="btn btn-outline-secondary" asp-controller="Auth" asp-action="Register">Create a student account</a>
+            }
+        </div>
+    </div>
+    <div class="cci-campus-ticket" data-visual>
+        @if (nextEvent is not null)
+        {
+            var local = PhilippineTime.ToLocal(nextEvent.StartDateUtc);
+            var stamp = new DateTimeOffset(local.Ticks, PhilippineTime.Offset);
+            <div class="cci-campus-ticket-header">
+                <span>Coming up</span>
+                <span>@nextEvent.OrganizationShortCode</span>
+            </div>
+            <div class="cci-campus-ticket-body">
+                <time class="cci-campus-date" datetime="@stamp.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture)">
+                    <span>@local.ToString("dd", CultureInfo.InvariantCulture)</span>
+                    @local.ToString("MMM yyyy", CultureInfo.InvariantCulture)
+                </time>
+                <div class="cci-campus-event">
+                    <p>@nextEvent.Category.Label() · @local.ToString("h:mm tt", CultureInfo.InvariantCulture) PHT</p>
+                    <h2>@nextEvent.Title</h2>
+                    <p>@nextEvent.Venue</p>
+                </div>
+            </div>
+            <div class="cci-campus-ticket-stub">
+                <a asp-controller="Events" asp-action="Details" asp-route-id="@nextEvent.EventId">View event <span aria-hidden="true">↗</span></a>
+                <span>@Model.TotalCount upcoming @(Model.TotalCount == 1 ? "event" : "events")</span>
+            </div>
+        }
+        else
+        {
+            <div class="cci-campus-ticket-header">
+                <span>Campus calendar</span>
+                <span>PUP CCIS</span>
+            </div>
+            <div class="cci-campus-ticket-body">
+                <div class="cci-campus-event">
+                    <h2>No upcoming events</h2>
+                    <p>New events appear here after approval.</p>
+                </div>
+            </div>
+            <div class="cci-campus-ticket-stub">
+                <span>Philippine time (UTC+8)</span>
+            </div>
+        }
+    </div>
+</section>
