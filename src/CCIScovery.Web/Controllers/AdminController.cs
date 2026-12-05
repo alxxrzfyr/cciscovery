@@ -1,15 +1,23 @@
+using System.Globalization;
+using System.Security.Claims;
 using CCIScovery.Web.Data;
+using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
 using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
 
 [Authorize(Policy = AppPolicies.RequireAdministrator)]
-public sealed partial class AdminController(AppDbContext db, TimeProvider clock, ILogger<AdminController> logger)
-    : Controller
+public sealed partial class AdminController(
+    AppDbContext db,
+    TimeProvider clock,
+    UserManager<ApplicationUser> users,
+    ILogger<AdminController> logger
+) : Controller
 {
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
@@ -156,6 +164,123 @@ public sealed partial class AdminController(AppDbContext db, TimeProvider clock,
         return RedirectToAction(nameof(Organizations));
     }
 
+    [HttpGet("/Admin/Users")]
+    public async Task<IActionResult> Users(CancellationToken cancellationToken)
+    {
+        var roleNames = AppRoles.All.ToArray();
+        var userItems = await db
+            .Users.AsNoTracking()
+            .OrderBy(u => u.FullName)
+            .ThenBy(u => u.Id)
+            .Select(u => new AdminUserItemViewModel(
+                u.Id,
+                u.FullName,
+                u.Email ?? string.Empty,
+                db.UserRoles.Where(ur => ur.UserId == u.Id)
+                    .Join(db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                    .Where(name => name != null && roleNames.Contains(name))
+                    .OrderBy(name => name)
+                    .Select(name => name!)
+                    .FirstOrDefault()
+                    ?? string.Empty,
+                u.OrganizationId,
+                u.Organization == null ? null : u.Organization.Name
+            ))
+            .ToListAsync(cancellationToken);
+
+        var organizations = await db
+            .Organizations.AsNoTracking()
+            .OrderBy(o => o.Name)
+            .ThenBy(o => o.OrganizationId)
+            .Select(o => new OrganizationOption(o.OrganizationId, o.Name, o.ShortCode))
+            .ToListAsync(cancellationToken);
+
+        return View(new AdminUsersViewModel { Users = userItems, Organizations = organizations });
+    }
+
+    [HttpPost("/Admin/Users/SetRole")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetRole(
+        int userId,
+        string? role,
+        int? organizationId,
+        CancellationToken cancellationToken
+    )
+    {
+        var selectedRole = role?.Trim() ?? string.Empty;
+        if (!AppRoles.All.Contains(selectedRole))
+        {
+            TempData["ErrorMessage"] = "Select a valid role.";
+            return RedirectToAction(nameof(Users));
+        }
+
+        var target = await users.FindByIdAsync(userId.ToString(CultureInfo.InvariantCulture));
+        if (target is null)
+        {
+            return NotFound();
+        }
+
+        var currentUserIdValue = users.GetUserId(User);
+        _ = int.TryParse(currentUserIdValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var currentUserId);
+        if (target.Id == currentUserId && selectedRole != AppRoles.Administrator)
+        {
+            TempData["ErrorMessage"] = "You cannot remove your own Administrator role.";
+            return RedirectToAction(nameof(Users));
+        }
+
+        int? selectedOrganizationId = null;
+        if (selectedRole == AppRoles.Organization)
+        {
+            if (organizationId is null)
+            {
+                TempData["ErrorMessage"] = "Select an organization for the Organization role.";
+                return RedirectToAction(nameof(Users));
+            }
+
+            var organizationExists = await db.Organizations.AnyAsync(
+                o => o.OrganizationId == organizationId.Value,
+                cancellationToken
+            );
+            if (!organizationExists)
+            {
+                TempData["ErrorMessage"] = "Select a valid organization.";
+                return RedirectToAction(nameof(Users));
+            }
+
+            selectedOrganizationId = organizationId.Value;
+        }
+
+        var currentRoles = await users.GetRolesAsync(target);
+        if (currentRoles.Count > 0)
+        {
+            var removeResult = await users.RemoveFromRolesAsync(target, currentRoles);
+            if (!removeResult.Succeeded)
+            {
+                TempData["ErrorMessage"] = "Could not update the user role.";
+                return RedirectToAction(nameof(Users));
+            }
+        }
+
+        var addResult = await users.AddToRoleAsync(target, selectedRole);
+        if (!addResult.Succeeded)
+        {
+            TempData["ErrorMessage"] = "Could not update the user role.";
+            return RedirectToAction(nameof(Users));
+        }
+
+        target.OrganizationId = selectedOrganizationId;
+        var updateResult = await users.UpdateAsync(target);
+        if (!updateResult.Succeeded)
+        {
+            TempData["ErrorMessage"] = "Could not update the user role.";
+            return RedirectToAction(nameof(Users));
+        }
+
+        LogUserRoleUpdated(logger, target.Id);
+        TempData["SuccessMessage"] = "User role updated.";
+        return RedirectToAction(nameof(Users));
+    }
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Event {ModeratedEventId} approved by administrator")]
     private static partial void LogEventApproved(ILogger logger, int moderatedEventId);
 
@@ -167,4 +292,7 @@ public sealed partial class AdminController(AppDbContext db, TimeProvider clock,
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Organization {OrganizationId} verified by administrator")]
     private static partial void LogOrganizationVerified(ILogger logger, int organizationId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "User {TargetUserId} role updated by administrator")]
+    private static partial void LogUserRoleUpdated(ILogger logger, int targetUserId);
 }

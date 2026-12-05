@@ -346,6 +346,172 @@ public sealed class AdminTests
         Assert.Equal(OrganizationStatus.Pending, await OrganizationStatusByIdAsync(factory, pendingId));
     }
 
+    [Fact]
+    public async Task Administrator_can_view_users_and_assign_roles()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var studentId = await UserIdByEmailAsync(factory, DemoDataSeeder.StudentEmail);
+        var orgId = await OrganizationIdByShortCodeAsync(factory, "AWSCC");
+
+        var page = await client.GetAsync("/Admin/Users");
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("Users", html);
+        Assert.Contains(DemoDataSeeder.StudentEmail, html);
+
+        var toOrg = await client.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = studentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["role"] = AppRoles.Organization,
+                ["organizationId"] = orgId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            },
+            tokenFromPage: "/Admin/Users"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, toOrg.StatusCode);
+        Assert.Contains("/Admin/Users", toOrg.Headers.Location!.OriginalString);
+        Assert.Equal(AppRoles.Organization, await SingleRoleNameAsync(factory, studentId));
+        Assert.Equal(orgId, await UserOrganizationIdAsync(factory, studentId));
+
+        var toStudent = await client.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = studentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["role"] = AppRoles.Student,
+                ["organizationId"] = string.Empty,
+            },
+            tokenFromPage: "/Admin/Users"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, toStudent.StatusCode);
+        Assert.Equal(AppRoles.Student, await SingleRoleNameAsync(factory, studentId));
+        Assert.Null(await UserOrganizationIdAsync(factory, studentId));
+        Assert.Contains("User role updated.", await client.GetStringAsync("/Admin/Users"));
+    }
+
+    [Fact]
+    public async Task Administrator_cannot_demote_self_or_set_invalid_role()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var adminId = await UserIdByEmailAsync(factory, DemoDataSeeder.AdminEmail);
+        var studentId = await UserIdByEmailAsync(factory, DemoDataSeeder.StudentEmail);
+
+        var selfDemote = await client.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = adminId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["role"] = AppRoles.Student,
+            },
+            tokenFromPage: "/Admin/Users"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, selfDemote.StatusCode);
+        Assert.Equal(AppRoles.Administrator, await SingleRoleNameAsync(factory, adminId));
+        Assert.Contains("cannot remove your own Administrator role", await client.GetStringAsync("/Admin/Users"));
+
+        var invalidRole = await client.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = studentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["role"] = "NotARole",
+            },
+            tokenFromPage: "/Admin/Users"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, invalidRole.StatusCode);
+        Assert.Equal(AppRoles.Student, await SingleRoleNameAsync(factory, studentId));
+        Assert.Contains("Select a valid role.", await client.GetStringAsync("/Admin/Users"));
+
+        var missingOrg = await client.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = studentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["role"] = AppRoles.Organization,
+                ["organizationId"] = string.Empty,
+            },
+            tokenFromPage: "/Admin/Users"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, missingOrg.StatusCode);
+        Assert.Equal(AppRoles.Student, await SingleRoleNameAsync(factory, studentId));
+        Assert.Contains(
+            "Select an organization for the Organization role.",
+            await client.GetStringAsync("/Admin/Users")
+        );
+    }
+
+    [Fact]
+    public async Task Anonymous_student_and_organizer_cannot_access_or_set_roles()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var studentId = await UserIdByEmailAsync(factory, DemoDataSeeder.StudentEmail);
+
+        var anonymous = factory.CreateNoRedirectClient();
+        var anonymousPage = await anonymous.GetAsync("/Admin/Users");
+        Assert.Equal(HttpStatusCode.Redirect, anonymousPage.StatusCode);
+        Assert.Contains("/Auth/Login", anonymousPage.Headers.Location!.OriginalString);
+        var anonymousPost = await anonymous.PostAsync(
+            "/Admin/Users/SetRole",
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["userId"] = studentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["role"] = AppRoles.Administrator,
+                }
+            )
+        );
+        Assert.Equal(HttpStatusCode.Redirect, anonymousPost.StatusCode);
+        Assert.Contains("/Auth/Login", anonymousPost.Headers.Location!.OriginalString);
+
+        var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var studentPage = await student.GetAsync("/Admin/Users");
+        Assert.Equal(HttpStatusCode.Redirect, studentPage.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", studentPage.Headers.Location!.OriginalString);
+
+        var organizer = factory.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        var organizerPost = await organizer.PostAsync(
+            "/Admin/Users/SetRole",
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["userId"] = studentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["role"] = AppRoles.Administrator,
+                }
+            )
+        );
+        Assert.Equal(HttpStatusCode.Redirect, organizerPost.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", organizerPost.Headers.Location!.OriginalString);
+        Assert.Equal(AppRoles.Student, await SingleRoleNameAsync(factory, studentId));
+    }
+
+    [Fact]
+    public async Task Set_role_post_requires_antiforgery_token()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var studentId = await UserIdByEmailAsync(factory, DemoDataSeeder.StudentEmail);
+
+        var response = await client.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = studentId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["role"] = AppRoles.Administrator,
+            }
+        );
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(AppRoles.Student, await SingleRoleNameAsync(factory, studentId));
+    }
+
     private static async Task<int> EventIdByTitleAsync(CCIScoveryWebApplicationFactory factory, string title)
     {
         using var scope = factory.Services.CreateScope();
@@ -397,6 +563,30 @@ public sealed class AdminTests
             .Where(o => o.OrganizationId == organizationId)
             .Select(o => o.Status)
             .SingleAsync();
+    }
+
+    private static async Task<int> UserIdByEmailAsync(CCIScoveryWebApplicationFactory factory, string email)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Users.AsNoTracking().Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
+    }
+
+    private static async Task<string> SingleRoleNameAsync(CCIScoveryWebApplicationFactory factory, int userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db
+            .UserRoles.Where(ur => ur.UserId == userId)
+            .Join(db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name!)
+            .SingleAsync();
+    }
+
+    private static async Task<int?> UserOrganizationIdAsync(CCIScoveryWebApplicationFactory factory, int userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.OrganizationId).SingleAsync();
     }
 
     private static async Task AddDraftEventAsync(CCIScoveryWebApplicationFactory factory, string title)

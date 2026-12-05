@@ -1,0 +1,74 @@
+@model AdminUsersViewModel
+@{
+    ViewData["Title"] = "Users";
+}
+
+<h1>Users</h1>
+
+@if (Model.Users.Count == 0)
+{
+    <p>No users found.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Full name</th>
+                <th>Email</th>
+                <th>Current role</th>
+                <th>Organization</th>
+                <th>Set role</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var user in Model.Users)
+        {
+            <tr>
+                <td>@user.FullName</td>
+                <td>@user.Email</td>
+                <td>@user.Role</td>
+                <td>@(user.OrganizationName ?? "None")</td>
+                <td>
+                    <form asp-action="SetRole" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="userId" value="@user.UserId" />
+                        <label for="role-@user.UserId">Role</label>
+                        <select id="role-@user.UserId" name="role">
+                            @foreach (var role in AppRoles.All)
+                            {
+                                if (string.Equals(user.Role, role, StringComparison.Ordinal))
+                                {
+                                    <option value="@role" selected>@role</option>
+                                }
+                                else
+                                {
+                                    <option value="@role">@role</option>
+                                }
+                            }
+                        </select>
+                        <label for="organizationId-@user.UserId">Organization</label>
+                        <select id="organizationId-@user.UserId" name="organizationId">
+                            <option value="">None</option>
+                            @foreach (var org in Model.Organizations)
+                            {
+                                if (user.OrganizationId == org.OrganizationId)
+                                {
+                                    <option value="@org.OrganizationId" selected>@org.Name (@org.ShortCode)</option>
+                                }
+                                else
+                                {
+                                    <option value="@org.OrganizationId">@org.Name (@org.ShortCode)</option>
+                                }
+                            }
+                        </select>
+                        <button type="submit">Save</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<p><a asp-action="Index">Admin dashboard</a></p>
