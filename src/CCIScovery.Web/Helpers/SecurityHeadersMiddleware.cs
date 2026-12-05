@@ -23,10 +23,10 @@ public sealed class SecurityHeadersMiddleware(
             headers.TryAdd("Cross-Origin-Opener-Policy", "same-origin");
             headers.TryAdd("Cross-Origin-Resource-Policy", "same-origin");
 
-            var enforceInDev = configuration.GetValue("Security:ForceCspReportOnly", false);
+            var enforceInDev = configuration.GetValue("Security:ForceCspEnforce", false);
             if (!environment.IsDevelopment() || enforceInDev)
             {
-                headers.TryAdd("Content-Security-Policy-Report-Only", CspPolicy);
+                headers.TryAdd("Content-Security-Policy", CspPolicy);
             }
 
             return Task.CompletedTask;

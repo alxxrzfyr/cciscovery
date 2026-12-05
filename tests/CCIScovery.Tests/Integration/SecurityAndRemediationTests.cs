@@ -1,0 +1,449 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using CCIScovery.Tests.Infrastructure;
+using CCIScovery.Web.Data;
+using CCIScovery.Web.Helpers;
+using CCIScovery.Web.Models;
+using CCIScovery.Web.Models.Enums;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace CCIScovery.Tests.Integration;
+
+public sealed class SecurityAndRemediationTests
+{
+    [Theory]
+    [InlineData("/Admin")]
+    [InlineData("/Admin/Events/Pending")]
+    [InlineData("/Admin/Organizations")]
+    [InlineData("/Admin/Users")]
+    [InlineData("/Organizations/Manage")]
+    [InlineData("/Organizations/Events/Create")]
+    [InlineData("/Organizations/Profile")]
+    [InlineData("/Registrations/Mine")]
+    [InlineData("/Bookmarks/Mine")]
+    [InlineData("/Schedule")]
+    public async Task Anonymous_requests_to_protected_routes_redirect_to_login(string path)
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+
+        using var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Auth/Login", response.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task Authorization_matrix_enforces_role_boundaries()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        foreach (var path in new[] { "/Admin", "/Admin/Users", "/Organizations/Manage", "/Organizations/Profile" })
+        {
+            using var resp = await student.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+            Assert.Contains("/Auth/AccessDenied", resp.Headers.Location!.OriginalString);
+        }
+
+        using var org = factory.CreateNoRedirectClient();
+        await org.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        foreach (var path in new[] { "/Admin", "/Admin/Users", "/Registrations/Mine", "/Bookmarks/Mine", "/Schedule" })
+        {
+            using var resp = await org.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+            Assert.Contains("/Auth/AccessDenied", resp.Headers.Location!.OriginalString);
+        }
+    }
+
+    [Fact]
+    public async Task Demoted_administrator_loses_access_on_very_next_request()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        int secondAdminId;
+        const string secondAdminEmail = "second.admin@example.test";
+        const string secondAdminPass = "SecondAdmin@123!";
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser
+            {
+                UserName = secondAdminEmail,
+                Email = secondAdminEmail,
+                EmailConfirmed = true,
+                FullName = "Second Admin",
+            };
+            Assert.True((await users.CreateAsync(user, secondAdminPass)).Succeeded);
+            Assert.True((await users.AddToRoleAsync(user, AppRoles.Administrator)).Succeeded);
+            secondAdminId = user.Id;
+        }
+
+        using var secondAdminClient = factory.CreateNoRedirectClient();
+        await secondAdminClient.LoginAsync(secondAdminEmail, secondAdminPass);
+        using var beforeDemotion = await secondAdminClient.GetAsync("/Admin");
+        Assert.Equal(HttpStatusCode.OK, beforeDemotion.StatusCode);
+
+        using var primaryAdmin = factory.CreateNoRedirectClient();
+        await primaryAdmin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        using var demote = await primaryAdmin.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = secondAdminId.ToString(CultureInfo.InvariantCulture),
+                ["role"] = AppRoles.Student,
+            },
+            tokenFromPage: "/Admin/Users"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, demote.StatusCode);
+
+        // Existing cookie must be rejected immediately on the very next request.
+        using var afterDemotion = await secondAdminClient.GetAsync("/Admin");
+        Assert.Equal(HttpStatusCode.Redirect, afterDemotion.StatusCode);
+        Assert.Contains("/Auth/Login", afterDemotion.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task Login_rate_limiter_returns_429_with_designed_view_and_preserves_campus_nat_peers()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+        var token = await client.GetAntiforgeryTokenAsync("/Auth/Login");
+
+        HttpResponseMessage? throttled = null;
+        for (var i = 0; i < 12; i++)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, "/Auth/Login")
+            {
+                Content = new FormUrlEncodedContent(
+                    new Dictionary<string, string>
+                    {
+                        ["Email"] = "burst.target@example.test",
+                        ["Password"] = "Wrong@Pass1!",
+                        ["__RequestVerificationToken"] = token,
+                    }
+                ),
+            };
+            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/html"));
+            var resp = await client.SendAsync(req);
+            if (resp.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                throttled = resp;
+                break;
+            }
+            resp.Dispose();
+        }
+
+        Assert.NotNull(throttled);
+        Assert.True(throttled.Headers.Contains("Retry-After"));
+        var html = await throttled.Content.ReadAsStringAsync();
+        Assert.Contains("Please wait a moment", html);
+        Assert.Contains("cci-rate-limit-pass", html);
+        throttled.Dispose();
+
+        // Non-HTML request gets plain text 429 without HTML wrapper.
+        using var apiReq = new HttpRequestMessage(HttpMethod.Post, "/Auth/Login")
+        {
+            Content = new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["Email"] = "burst.target@example.test",
+                    ["Password"] = "Wrong@Pass1!",
+                    ["__RequestVerificationToken"] = token,
+                }
+            ),
+        };
+        apiReq.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        using var apiResp = await client.SendAsync(apiReq);
+        Assert.Equal(HttpStatusCode.TooManyRequests, apiResp.StatusCode);
+        Assert.Equal("text/plain", apiResp.Content.Headers.ContentType?.MediaType);
+
+        // Campus NAT peer on the same IP logging in with a different email is NOT blocked.
+        using var peer = factory.CreateNoRedirectClient();
+        using var peerResp = await peer.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        Assert.Equal(HttpStatusCode.Redirect, peerResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_returns_identical_generic_error_for_unknown_and_locked_out_accounts()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+        var token = await client.GetAntiforgeryTokenAsync("/Auth/Login");
+
+        string? lockedBody = null;
+        for (var i = 0; i < 6; i++)
+        {
+            using var resp = await client.PostAsync(
+                "/Auth/Login",
+                new FormUrlEncodedContent(
+                    new Dictionary<string, string>
+                    {
+                        ["Email"] = DemoDataSeeder.StudentEmail,
+                        ["Password"] = "Wrong@Pass1!",
+                        ["__RequestVerificationToken"] = token,
+                    }
+                )
+            );
+            lockedBody = await resp.Content.ReadAsStringAsync();
+        }
+
+        using var unknownResp = await client.PostAsync(
+            "/Auth/Login",
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["Email"] = "definitely.missing@example.test",
+                    ["Password"] = "Wrong@Pass1!",
+                    ["__RequestVerificationToken"] = token,
+                }
+            )
+        );
+        var unknownBody = await unknownResp.Content.ReadAsStringAsync();
+
+        Assert.Contains("Invalid email or password.", lockedBody);
+        Assert.Contains("Invalid email or password.", unknownBody);
+        Assert.DoesNotContain("locked", lockedBody, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Authenticated_responses_set_no_store_on_dynamic_pages_only_and_not_on_static_assets()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+
+        using var dynamicResp = await client.GetAsync("/Admin/Users");
+        Assert.Equal(HttpStatusCode.OK, dynamicResp.StatusCode);
+        var dynCc = dynamicResp.Headers.CacheControl?.ToString() ?? string.Empty;
+        Assert.Contains("no-store", dynCc, StringComparison.OrdinalIgnoreCase);
+
+        foreach (
+            var staticPath in new[]
+            {
+                "/css/site.css",
+                "/js/site.js",
+                "/img/pup-campus.webp",
+                "/fonts/mona-sans-latin-wdth-normal.woff2",
+            }
+        )
+        {
+            using var staticResp = await client.GetAsync(staticPath);
+            Assert.Equal(HttpStatusCode.OK, staticResp.StatusCode);
+            var staticCc = staticResp.Headers.CacheControl?.ToString() ?? string.Empty;
+            Assert.DoesNotContain("no-store", staticCc, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("public", staticCc, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task Authenticated_users_are_bounced_from_login_and_register_and_register_preserves_local_return_url()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        using var loginGet = await student.GetAsync("/Auth/Login");
+        Assert.Equal(HttpStatusCode.Redirect, loginGet.StatusCode);
+        Assert.Equal("/Events", loginGet.Headers.Location!.OriginalString);
+
+        using var registerGet = await student.GetAsync("/Auth/Register");
+        Assert.Equal(HttpStatusCode.Redirect, registerGet.StatusCode);
+        Assert.Equal("/Events", registerGet.Headers.Location!.OriginalString);
+
+        // Fresh user registering with local returnUrl is redirected there; external URL is rejected.
+        using var anon = factory.CreateNoRedirectClient();
+        using var localReg = await anon.PostFormAsync(
+            "/Auth/Register?returnUrl=%2FSchedule",
+            new Dictionary<string, string>
+            {
+                ["FullName"] = "Return Student",
+                ["Email"] = "return.student@example.test",
+                ["Password"] = "Valid@Pass1",
+                ["ConfirmPassword"] = "Valid@Pass1",
+                ["ReturnUrl"] = "/Schedule",
+            },
+            tokenFromPage: "/Auth/Register?returnUrl=%2FSchedule"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, localReg.StatusCode);
+        Assert.Equal("/Schedule", localReg.Headers.Location!.OriginalString);
+
+        using var anon2 = factory.CreateNoRedirectClient();
+        using var openRedirectReg = await anon2.PostFormAsync(
+            "/Auth/Register",
+            new Dictionary<string, string>
+            {
+                ["FullName"] = "Safe Student",
+                ["Email"] = "safe.student@example.test",
+                ["Password"] = "Valid@Pass1",
+                ["ConfirmPassword"] = "Valid@Pass1",
+                ["ReturnUrl"] = "https://evil.example/phish",
+            },
+            tokenFromPage: "/Auth/Register"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, openRedirectReg.StatusCode);
+        Assert.DoesNotContain("evil.example", openRedirectReg.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task Registration_cancel_is_blocked_after_present_or_event_end()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        int regId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var reg = await db.Registrations.Include(r => r.Event).FirstAsync();
+            reg.AttendanceStatus = AttendanceStatus.Present;
+            reg.CheckedInAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            regId = reg.RegistrationId;
+        }
+
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        using var cancelResp = await student.PostFormAsync(
+            $"/Registrations/Cancel/{regId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Events"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, cancelResp.StatusCode);
+        Assert.Contains(
+            "Checked-in registrations cannot be cancelled.",
+            await student.GetStringAsync("/Registrations/Mine")
+        );
+    }
+
+    [Fact]
+    public async Task Event_form_rejects_oversized_venue_and_map_url_with_validation_not_500()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var org = factory.CreateNoRedirectClient();
+        await org.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        var startLocal = DateTime.UtcNow.AddHours(8).AddDays(15);
+        using var resp = await org.PostFormAsync(
+            "/Organizations/Events/Create",
+            new Dictionary<string, string>
+            {
+                ["Title"] = "Length Guard Event",
+                ["Description"] = "Testing that oversized Venue and VenueMapUrl are rejected cleanly.",
+                ["Category"] = nameof(EventCategory.Workshop),
+                ["EventType"] = nameof(EventType.OnSite),
+                ["StartDateLocal"] = startLocal.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+                ["EndDateLocal"] = startLocal.AddHours(2).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+                ["RegistrationDeadlineLocal"] = startLocal
+                    .AddDays(-1)
+                    .ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+                ["Venue"] = new string('V', 260),
+                ["VenueMapUrl"] = "https://maps.example.com/" + new string('a', 500),
+                ["Capacity"] = "20",
+            },
+            tokenFromPage: "/Organizations/Events/Create"
+        );
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Role_aware_root_redirects_and_seeder_refuses_staging()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+
+        using var anon = factory.CreateNoRedirectClient();
+        using var anonHome = await anon.GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, anonHome.StatusCode);
+        Assert.True(anonHome.Headers.Contains("Content-Security-Policy"));
+        Assert.True(anonHome.Headers.Contains("Cross-Origin-Opener-Policy"));
+        Assert.True(anonHome.Headers.Contains("Cross-Origin-Resource-Policy"));
+
+        using var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        using var adminHome = await admin.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Redirect, adminHome.StatusCode);
+        Assert.Equal("/Admin", adminHome.Headers.Location!.OriginalString);
+
+        using var org = factory.CreateNoRedirectClient();
+        await org.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        using var orgHome = await org.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Redirect, orgHome.StatusCode);
+        Assert.Equal("/Organizations/Manage", orgHome.Headers.Location!.OriginalString);
+
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        using var studentHome = await student.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Redirect, studentHome.StatusCode);
+        Assert.Equal("/Events", studentHome.Headers.Location!.OriginalString);
+
+        // Verify DemoDataSeeder refuses SeedDemoData in Staging.
+        using var unseededFactory = CCIScoveryWebApplicationFactory.CreateUnseeded();
+        var rootPath = unseededFactory.Services.GetRequiredService<IHostEnvironment>().ContentRootPath;
+        var initializer = new DatabaseInitializer(
+            unseededFactory.Services,
+            Options.Create(new DatabaseOptions { SeedDemoData = true }),
+            new StagingHostEnvironment(rootPath),
+            NullLogger<DatabaseInitializer>.Instance
+        );
+        await initializer.StartAsync(CancellationToken.None);
+
+        using var scope = unseededFactory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(0, await db.Users.CountAsync());
+    }
+
+    [Fact]
+    public async Task Seo_endpoints_robots_sitemap_noindex_and_json_ld_work()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+
+        using var robots = await client.GetAsync("/robots.txt");
+        Assert.Equal(HttpStatusCode.OK, robots.StatusCode);
+        Assert.Contains("Disallow: /Admin/", await robots.Content.ReadAsStringAsync());
+
+        using var sitemap = await client.GetAsync("/sitemap.xml");
+        Assert.Equal(HttpStatusCode.OK, sitemap.StatusCode);
+        Assert.Contains("<urlset", await sitemap.Content.ReadAsStringAsync());
+
+        var loginHtml = await client.GetStringAsync("/Auth/Login");
+        Assert.Contains("name=\"robots\" content=\"noindex, nofollow\"", loginHtml);
+
+        int eventId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            eventId = await db.Events.Where(e => e.Status == EventStatus.Approved).Select(e => e.EventId).FirstAsync();
+        }
+
+        var detailsHtml = await client.GetStringAsync($"/Events/Details/{eventId}");
+        Assert.Contains("application/ld+json", detailsHtml);
+        Assert.Contains("https://schema.org", detailsHtml);
+        Assert.Contains("rel=\"canonical\"", detailsHtml);
+
+        // Ensure JSON-LD payload parses cleanly.
+        const string marker = "<script type=\"application/ld+json\">";
+        var start = detailsHtml.IndexOf(marker, StringComparison.Ordinal) + marker.Length;
+        var end = detailsHtml.IndexOf("</script>", start, StringComparison.Ordinal);
+        var json = detailsHtml[start..end].Replace("<\\/", "</", StringComparison.Ordinal);
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal("Event", doc.RootElement.GetProperty("@type").GetString());
+    }
+
+    private sealed class StagingHostEnvironment(string contentRootPath) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = Environments.Staging;
+        public string ApplicationName { get; set; } = "CCIScovery.Web";
+        public string ContentRootPath { get; set; } = contentRootPath;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    }
+}

@@ -8,6 +8,7 @@ using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -127,7 +128,17 @@ builder.Services.ConfigureApplicationCookie(options =>
             && tracker.IsRevoked(userId)
         )
         {
-            await SecurityStampValidator.ValidatePrincipalAsync(context);
+            var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await userManager.FindByIdAsync(userId.ToString(CultureInfo.InvariantCulture));
+            var cookieStamp = context.Principal?.FindFirstValue(
+                userManager.Options.ClaimsIdentity.SecurityStampClaimType
+            );
+            var currentStamp = user is null ? null : await userManager.GetSecurityStampAsync(user);
+            if (user is null || !string.Equals(cookieStamp, currentStamp, StringComparison.Ordinal))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+            }
         }
     };
 });
