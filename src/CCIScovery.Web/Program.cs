@@ -204,19 +204,35 @@ builder.Services.AddRateLimiter(options =>
         return !string.IsNullOrEmpty(userId) ? $"user:{userId}" : $"ip:{GetClientIp(ctx)}";
     }
 
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
-    {
-        var isAuthenticated = ctx.User.Identity?.IsAuthenticated == true;
-        return RateLimitPartition.GetSlidingWindowLimiter(
-            GetActorPartition(ctx),
-            _ => new SlidingWindowRateLimiterOptions
+    options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+        {
+            var isAuthenticated = ctx.User.Identity?.IsAuthenticated == true;
+            return RateLimitPartition.GetSlidingWindowLimiter(
+                GetActorPartition(ctx),
+                _ => new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = isAuthenticated ? 300 : 600,
+                    Window = TimeSpan.FromMinutes(1),
+                    SegmentsPerWindow = 4,
+                }
+            );
+        }),
+        PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+        {
+            if (
+                HttpMethods.IsPost(ctx.Request.Method)
+                && ctx.Request.Path.StartsWithSegments("/Auth/Login", StringComparison.OrdinalIgnoreCase)
+            )
             {
-                PermitLimit = isAuthenticated ? 300 : 600,
-                Window = TimeSpan.FromMinutes(1),
-                SegmentsPerWindow = 4,
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    $"login-ip:{GetClientIp(ctx)}",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }
+                );
             }
-        );
-    });
+            return RateLimitPartition.GetNoLimiter("not-login");
+        })
+    );
 
     options.AddPolicy("search", ctx =>
     {
@@ -279,6 +295,9 @@ builder.Services.AddRateLimiter(options =>
     );
 });
 
+builder.Services.AddOutputCache(options =>
+    options.AddPolicy("PublicAnonymous", new AnonymousPublicOutputCachePolicy())
+);
 builder.Services.AddProblemDetails();
 builder.Services.AddControllersWithViews(options => options.Filters.Add<NoStoreAuthenticatedFilter>());
 
@@ -308,6 +327,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseOutputCache();
 
 app.Use(
     (context, next) =>

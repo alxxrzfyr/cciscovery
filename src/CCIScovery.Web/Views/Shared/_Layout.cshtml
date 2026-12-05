@@ -25,6 +25,10 @@
             ? "container flex-grow-1 cci-home-main pb-4"
             : "container flex-grow-1 py-4 py-lg-5";
     var hasFlash = flashMessages.Any(m => !string.IsNullOrWhiteSpace(m.Text));
+    var isPublicIndexable = currentController is "Events" or "Info";
+    var pageDescription = ViewData["Description"] as string ?? "Discover workshops, talks and campus events hosted by PUP CCIS organizations.";
+    var canonicalUrl = $"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path}";
+    var ogImageUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/img/pup-campus.webp";
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark" data-type="software">
@@ -33,9 +37,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
-    <meta name="description" content="Discover workshops, talks and campus events hosted by PUP CCIS organizations." />
+    <meta name="description" content="@pageDescription" />
     <meta property="og:title" content="@(ViewData["Title"] ?? "CCIScovery") | CCIScovery" />
-    <meta property="og:description" content="Discover workshops, talks and campus events hosted by PUP CCIS organizations." />
+    <meta property="og:description" content="@pageDescription" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="@canonicalUrl" />
+    <meta property="og:image" content="@ogImageUrl" />
+    @if (isPublicIndexable)
+    {
+        <link rel="canonical" href="@canonicalUrl" />
+    }
+    else
+    {
+        <meta name="robots" content="noindex, nofollow" />
+    }
     <meta name="theme-color" content="#0b1b5e" />
     <title>@(ViewData["Title"] ?? "CCIScovery") | CCIScovery</title>
     <link rel="preload" as="font" type="font/woff2" href="~/fonts/mona-sans-latin-wdth-normal.woff2" crossorigin />
@@ -70,7 +85,7 @@
             </button>
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav me-lg-auto">
-                    <li class="nav-item"><a class="nav-link @(currentController == "Events" && !isHome ? "active" : null)" asp-controller="Events" asp-action="Index" asp-fragment="discovery">Browse events</a></li>
+                    <li class="nav-item"><a class="nav-link @(currentController == "Events" && !isHome ? "active" : null)" href="~/Events#discovery">Browse events</a></li>
                     @if (User.IsInRole(AppRoles.Student))
                     {
                         <li class="nav-item"><a class="nav-link @(currentController == "Bookmarks" && currentAction == "Schedule" ? "active" : null)" asp-controller="Bookmarks" asp-action="Schedule">Calendar</a></li>
@@ -164,7 +179,7 @@
                 <div class="cci-footer-col">
                     <p class="cci-footer-heading">Platform &amp; Help</p>
                     <ul class="cci-footer-links list-unstyled mb-0">
-                        <li><a asp-controller="Events" asp-action="Index" asp-fragment="discovery">Browse events</a></li>
+                        <li><a href="~/Events#discovery">Browse events</a></li>
                         <li><a asp-controller="Info" asp-action="Faq">FAQ &amp; Help</a></li>
                         <li><a asp-controller="Info" asp-action="Accessibility">Accessibility</a></li>
                     </ul>

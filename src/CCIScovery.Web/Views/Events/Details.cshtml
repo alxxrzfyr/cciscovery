@@ -1,7 +1,38 @@
 @using System.Globalization
+@using System.Text.Json
 @model CCIScovery.Web.Models.ViewModels.EventDetailViewModel
 @{
     ViewData["Title"] = Model.Title;
+    var summary = Model.Description.Length > 160 ? $"{Model.Description[..157]}..." : Model.Description;
+    ViewData["Description"] = summary;
+    var startOffset = new DateTimeOffset(PhilippineTime.ToLocal(Model.StartDateUtc).Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+    var endOffset = new DateTimeOffset(PhilippineTime.ToLocal(Model.EndDateUtc).Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+    var jsonLd = JsonSerializer.Serialize(new Dictionary<string, object?>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "Event",
+        ["name"] = Model.Title,
+        ["description"] = summary,
+        ["startDate"] = startOffset,
+        ["endDate"] = endOffset,
+        ["eventStatus"] = "https://schema.org/EventScheduled",
+        ["eventAttendanceMode"] = Model.EventType switch
+        {
+            EventType.Online => "https://schema.org/OnlineEventAttendanceMode",
+            EventType.Hybrid => "https://schema.org/MixedEventAttendanceMode",
+            _ => "https://schema.org/OfflineEventAttendanceMode",
+        },
+        ["location"] = new Dictionary<string, object?>
+        {
+            ["@type"] = "Place",
+            ["name"] = Model.Venue,
+        },
+        ["organizer"] = new Dictionary<string, object?>
+        {
+            ["@type"] = "Organization",
+            ["name"] = Model.OrganizationName,
+        },
+    }).Replace("</", "<\\/", StringComparison.Ordinal);
     var seatClass = Model.RemainingSeats == 0 ? "seat-badge-full" : Model.RemainingSeats <= 5 ? "seat-badge-low" : "seat-badge-open";
     var safeMapUrl =
         Model.VenueMapUrl is { } url
@@ -19,7 +50,7 @@
 
 <nav class="mb-4" aria-label="Breadcrumb">
     <ol class="breadcrumb small mb-0">
-        <li class="breadcrumb-item"><a asp-controller="Events" asp-action="Index" asp-fragment="discovery">Events</a></li>
+        <li class="breadcrumb-item"><a href="~/Events#discovery">Events</a></li>
         <li class="breadcrumb-item active text-break" aria-current="page">@Model.Title</li>
     </ol>
 </nav>
@@ -125,3 +156,5 @@
         </div>
     </aside>
 </div>
+
+<script type="application/ld+json">@Html.Raw(jsonLd)</script>

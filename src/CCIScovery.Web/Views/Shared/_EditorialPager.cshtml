@@ -1,0 +1,33 @@
+@model CCIScovery.Web.Models.ViewModels.PaginationViewModel
+@if (Model.TotalPages > 1)
+{
+    var prevValues = Model.RouteValues is null
+        ? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        : new Dictionary<string, string?>(Model.RouteValues, StringComparer.OrdinalIgnoreCase);
+    prevValues["page"] = (Model.Page - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    var nextValues = Model.RouteValues is null
+        ? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        : new Dictionary<string, string?>(Model.RouteValues, StringComparer.OrdinalIgnoreCase);
+    nextValues["page"] = (Model.Page + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    <nav class="cci-pager" aria-label="@Model.AriaLabel">
+        @if (Model.Page > 1)
+        {
+            <a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-all-route-data="prevValues">Previous</a>
+        }
+        else
+        {
+            <span class="cci-pager-disabled" aria-disabled="true">Previous</span>
+        }
+        <span class="cci-pager-status cci-figure">Page @Model.Page of @Model.TotalPages</span>
+        @if (Model.Page < Model.TotalPages)
+        {
+            <a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-all-route-data="nextValues">Next</a>
+        }
+        else
+        {
+            <span class="cci-pager-disabled" aria-disabled="true">Next</span>
+        }
+    </nav>
+}

@@ -8,15 +8,24 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace CCIScovery.Web.Controllers;
 
 [Authorize(Policy = AppPolicies.RequireOrganizerOrAdmin)]
-public sealed class OrganizationsController(AppDbContext db, UserManager<ApplicationUser> users, TimeProvider clock)
-    : Controller
+public sealed class OrganizationsController(
+    AppDbContext db,
+    UserManager<ApplicationUser> users,
+    TimeProvider clock,
+    IMemoryCache cache,
+    IOutputCacheStore outputCache
+) : Controller
 {
-    public async Task<IActionResult> Manage(CancellationToken cancellationToken)
+    public const int PageSize = 25;
+
+    public async Task<IActionResult> Manage(int page = 1, CancellationToken cancellationToken = default)
     {
         var user = await GetCurrentUserAsync(cancellationToken);
         if (user is null)
@@ -36,9 +45,15 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
             query = query.Where(e => e.OrganizationId == user.OrganizationId.Value);
         }
 
+        var count = await query.CountAsync(cancellationToken);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+
         var events = await query
             .OrderByDescending(e => e.CreatedAtUtc)
             .ThenBy(e => e.EventId)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
             .Select(e => new OrganizerEventRowViewModel(
                 e.EventId,
                 e.Title,
@@ -52,7 +67,7 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
         var orgName = user.Organization?.Name;
         var orgStatus = user.Organization?.Status;
 
-        return View(new OrganizerWorkspaceViewModel(user.FullName, orgName, orgStatus, events));
+        return View(new OrganizerWorkspaceViewModel(user.FullName, orgName, orgStatus, events, page, totalPages));
     }
 
     [HttpGet("/Organizations/Events/Create")]
@@ -91,7 +106,7 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
             return RedirectToAction(nameof(Manage));
         }
 
-        await ValidateEventInputAsync(input, organizationId, null, cancellationToken);
+        await ValidateEventInputAsync(input);
         if (!ModelState.IsValid)
         {
             return View(input);
@@ -163,7 +178,7 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
             return NotFound();
         }
 
-        await ValidateEventInputAsync(input, evt.OrganizationId, evt.EventId, cancellationToken);
+        await ValidateEventInputAsync(input);
         if (!ModelState.IsValid)
         {
             input.EventId = id;
@@ -230,7 +245,7 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
     }
 
     [HttpGet("/Organizations/Events/Participants/{id:int}")]
-    public async Task<IActionResult> Participants(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Participants(int id, int page = 1, CancellationToken cancellationToken = default)
     {
         var user = await GetCurrentUserAsync(cancellationToken);
         if (user is null)
@@ -257,19 +272,6 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
                 e.Title,
                 e.Capacity,
                 ConfirmedCount = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
-                Participants = e
-                    .Registrations.Where(r => r.Status == RegistrationStatus.Confirmed)
-                    .OrderBy(r => r.RegisteredAtUtc)
-                    .ThenBy(r => r.RegistrationId)
-                    .Select(r => new EventParticipantRowViewModel(
-                        r.RegistrationId,
-                        r.User.FullName,
-                        r.User.StudentNumber,
-                        r.User.ProgramCode,
-                        r.AttendanceStatus,
-                        r.RegisteredAtUtc
-                    ))
-                    .ToList(),
             })
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -278,6 +280,26 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
             return NotFound();
         }
 
+        var totalPages = Math.Max(1, (int)Math.Ceiling(row.ConfirmedCount / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+
+        var participants = await db
+            .Registrations.AsNoTracking()
+            .Where(r => r.EventId == id && r.Status == RegistrationStatus.Confirmed)
+            .OrderBy(r => r.RegisteredAtUtc)
+            .ThenBy(r => r.RegistrationId)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
+            .Select(r => new EventParticipantRowViewModel(
+                r.RegistrationId,
+                r.User.FullName,
+                r.User.StudentNumber,
+                r.User.ProgramCode,
+                r.AttendanceStatus,
+                r.RegisteredAtUtc
+            ))
+            .ToListAsync(cancellationToken);
+
         return View(
             new EventParticipantsViewModel(
                 row.EventId,
@@ -285,7 +307,9 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
                 row.Capacity,
                 row.ConfirmedCount,
                 EventCapacityCalculator.RemainingSeats(row.Capacity, row.ConfirmedCount),
-                row.Participants
+                participants,
+                page,
+                totalPages
             )
         );
     }
@@ -385,6 +409,8 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
         organization.ContactEmail = string.IsNullOrWhiteSpace(input.ContactEmail) ? null : input.ContactEmail.Trim();
 
         await db.SaveChangesAsync(cancellationToken);
+        cache.Remove(CacheKeys.VerifiedOrganizations);
+        await outputCache.EvictByTagAsync("public-events", cancellationToken);
         TempData["SuccessMessage"] = "Organization profile updated.";
         return RedirectToAction(
             nameof(Profile),
@@ -497,16 +523,11 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
             Status = organization.Status,
         };
 
-    private async Task ValidateEventInputAsync(
-        OrganizationEventInputModel input,
-        int organizationId,
-        int? eventId,
-        CancellationToken cancellationToken
-    )
+    private Task ValidateEventInputAsync(OrganizationEventInputModel input)
     {
         if (input.StartDateLocal is null || input.EndDateLocal is null || input.RegistrationDeadlineLocal is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         var startUtc = ToUtc(input.StartDateLocal.Value);
@@ -540,22 +561,7 @@ public sealed class OrganizationsController(AppDbContext db, UserManager<Applica
             }
         }
 
-        var orgExists = await db
-            .Organizations.AsNoTracking()
-            .AnyAsync(o => o.OrganizationId == organizationId, cancellationToken);
-        if (!orgExists)
-        {
-            ModelState.AddModelError(string.Empty, "Organization not found.");
-        }
-
-        if (eventId.HasValue)
-        {
-            var exists = await db.Events.AsNoTracking().AnyAsync(e => e.EventId == eventId.Value, cancellationToken);
-            if (!exists)
-            {
-                ModelState.AddModelError(string.Empty, "Event not found.");
-            }
-        }
+        return Task.CompletedTask;
     }
 
     private static DateTime ToUtc(DateTime philippineLocal)

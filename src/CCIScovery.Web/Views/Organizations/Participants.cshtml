@@ -70,4 +70,5 @@ else
             </tbody>
         </table>
     </div>
+    <partial name="_EditorialPager" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Participant pages", "Participants", "Organizations", new Dictionary<string, string?> { ["id"] = Model.EventId.ToString(CultureInfo.InvariantCulture) })' />
 }

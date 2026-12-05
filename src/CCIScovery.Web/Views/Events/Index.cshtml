@@ -12,6 +12,7 @@
     var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
     var isStudent = User.IsInRole(AppRoles.Student);
     var isLanding = Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
+    var nowUtc = DateTime.UtcNow;
     if (isLanding)
     {
         ViewData["Title"] = "PUP CCIS campus events";
@@ -21,6 +22,17 @@
 @if (isLanding)
 {
     <partial name="_CampusLanding" model="Model" />
+}
+else if (isStudent)
+{
+    <nav class="cci-student-home-bar mb-4" aria-label="Student quick links">
+        <span class="cci-kicker">Student home</span>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary btn-sm py-2 px-3" asp-controller="Bookmarks" asp-action="Schedule">Open calendar</a>
+            <a class="btn btn-outline-secondary btn-sm py-2 px-3" asp-controller="Bookmarks" asp-action="Mine">Bookmarks</a>
+            <a class="btn btn-outline-secondary btn-sm py-2 px-3" asp-controller="Registrations" asp-action="Mine">My registrations</a>
+        </div>
+    </nav>
 }
 
 <div class="@(!isLanding ? "cci-discovery-feature" : null)">
@@ -41,7 +53,7 @@
         <div class="cci-discovery-search">
             <div>
                 <label class="form-label small fw-semibold" for="Search">Search</label>
-                <input class="form-control" type="search" id="Search" name="Search" value="@c.Search" placeholder="Title, venue or organization" />
+                <input class="form-control" type="search" id="Search" name="Search" value="@c.Search" maxlength="100" placeholder="Title, venue or organization" />
             </div>
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-cci-gold py-2 px-4">Apply filters</button>
@@ -166,9 +178,24 @@ else
                             var endFormat = starts.Date == ends.Date ? "h:mm tt" : "dd MMM yyyy, h:mm tt";
                             var remainingSeats = e.RemainingSeats;
                             var seatClass = remainingSeats == 0 ? "seat-badge-full" : remainingSeats <= 5 ? "seat-badge-low" : "seat-badge-open";
+                            var deadlinePassed = !e.IsRegistered && e.RegistrationDeadlineUtc != default && e.RegistrationDeadlineUtc < nowUtc;
 
                             <article class="card event-card cci-explore-card">
-                                <partial name="_EventArtwork" model="e.Category" />
+                                <div class="cci-card-art-wrap">
+                                    <partial name="_EventArtwork" model="e.Category" />
+                                    @if (e.IsBookmarked)
+                                    {
+                                        <span class="cci-art-pin" aria-label="Bookmarked">Pinned</span>
+                                    }
+                                    @if (e.IsRegistered)
+                                    {
+                                        <span class="cci-art-stamp cci-art-stamp-registered">Registered</span>
+                                    }
+                                    else if (remainingSeats == 0)
+                                    {
+                                        <span class="cci-art-stamp cci-art-stamp-full">Full</span>
+                                    }
+                                </div>
                                 <div class="card-body cci-explore-card-body">
                                     <div class="d-flex flex-wrap gap-2 mb-2">
                                         <span class="badge badge-org">@e.OrganizationShortCode</span>
@@ -181,6 +208,10 @@ else
                                         <div class="small text-body-tertiary">
                                             <p class="mb-1"><time datetime="@startTime">@starts.ToString("h:mm tt", CultureInfo.InvariantCulture)</time> &ndash; <time datetime="@endTime">@ends.ToString(endFormat, CultureInfo.InvariantCulture)</time></p>
                                             <p class="mb-0 text-break">@e.Venue</p>
+                                            @if (deadlinePassed)
+                                            {
+                                                <p class="cci-deadline-passed mb-0 mt-1">Deadline passed</p>
+                                            }
                                         </div>
                                         <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
                                             @if (isStudent)
@@ -188,14 +219,18 @@ else
                                                 <form asp-controller="Bookmarks" asp-action="Toggle" method="post" class="m-0">
                                                     <input type="hidden" name="eventId" value="@e.EventId" />
                                                     <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                                    <button type="submit" class="btn btn-outline-secondary py-2 cci-bookmark-btn" aria-label="Bookmark @e.Title">
+                                                    <button type="submit" class="btn btn-outline-secondary py-2 cci-bookmark-btn @(e.IsBookmarked ? "is-saved" : null)" aria-pressed="@(e.IsBookmarked ? "true" : "false")" aria-label="@(e.IsBookmarked ? $"Remove bookmark for {e.Title}" : $"Bookmark {e.Title}")">
                                                         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                                             <path d="M6 4.5h12a1 1 0 0 1 1 1V21l-7-3.5L5 21V5.5a1 1 0 0 1 1-1Z" />
                                                         </svg>
-                                                        Bookmark
+                                                        @(e.IsBookmarked ? "Saved" : "Bookmark")
                                                     </button>
                                                 </form>
-                                                @if (remainingSeats > 0)
+                                                @if (e.IsRegistered && e.CurrentRegistrationId is { } regId)
+                                                {
+                                                    <a class="btn btn-cci-gold py-2 px-3" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@regId">View ticket</a>
+                                                }
+                                                else if (e.RegistrationOpen)
                                                 {
                                                     <form asp-controller="Registrations" asp-action="Create" method="post" class="m-0">
                                                         <input type="hidden" name="eventId" value="@e.EventId" />

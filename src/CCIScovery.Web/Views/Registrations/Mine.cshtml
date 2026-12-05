@@ -12,7 +12,7 @@
         <h1 class="h2 fw-semibold mb-2">My registrations</h1>
         <p class="text-muted mb-0">Confirmed seats and attendance for events you joined. Times are Philippine time (UTC+8).</p>
     </div>
-    <a class="btn btn-outline-secondary py-2" asp-controller="Events" asp-action="Index">Browse events</a>
+    <a class="btn btn-outline-secondary py-2" href="~/Events">Browse events</a>
 </header>
 
 @if (Model.Registrations.Count == 0)
@@ -63,17 +63,4 @@ else
     </ul>
 }
 
-@if (totalPages > 1)
-{
-    <nav class="cci-pager" aria-label="Registration pages">
-        @if (page > 1)
-        {
-            <a asp-action="Mine" asp-route-page="@(page - 1)">Previous</a>
-        }
-        <span>Page @(page) of @totalPages</span>
-        @if (page < totalPages)
-        {
-            <a asp-action="Mine" asp-route-page="@(page + 1)">Next</a>
-        }
-    </nav>
-}
+<partial name="_EditorialPager" model='new PaginationViewModel(page, totalPages, "Registration pages", "Mine", "Registrations")' />

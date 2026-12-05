@@ -258,6 +258,23 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  const orgTemplate = document.getElementById("cci-org-options");
+  if (orgTemplate instanceof HTMLTemplateElement) {
+    document.querySelectorAll("select[data-hydrate-orgs]").forEach((select) => {
+      if (!(select instanceof HTMLSelectElement)) {
+        return;
+      }
+      const selected = select.getAttribute("data-selected-org") || "";
+      const fragment = orgTemplate.content.cloneNode(true);
+      fragment.querySelectorAll("option").forEach((option) => {
+        if (option.value === selected) {
+          option.remove();
+        }
+      });
+      select.appendChild(fragment);
+    });
+  }
+
   document.querySelectorAll("form[data-organization-role]").forEach((form) => {
     const role = form.elements.namedItem("role");
     const organization = form.elements.namedItem("organizationId");

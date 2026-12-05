@@ -114,7 +114,10 @@ public sealed class EventLifecycleIntegrationTests
         // 8. Student registers from the event details page.
         var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
-        Assert.Contains("My registrations", await student.GetStringAsync("/"));
+        var studentHomeRedirect = await student.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Redirect, studentHomeRedirect.StatusCode);
+        Assert.Equal("/Events", studentHomeRedirect.Headers.Location!.OriginalString);
+        Assert.Contains("My registrations", await student.GetStringAsync("/Events"));
 
         var beforeHtml = await student.GetStringAsync(detailsUrl);
         Assert.Contains("Register for this event", beforeHtml);
@@ -237,7 +240,11 @@ public sealed class EventLifecycleIntegrationTests
         var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
 
-        var homeHtml = await student.GetStringAsync("/");
+        var homeRedirect = await student.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Redirect, homeRedirect.StatusCode);
+        Assert.Equal("/Events", homeRedirect.Headers.Location!.OriginalString);
+
+        var homeHtml = await student.GetStringAsync("/Events");
         Assert.Contains("/Schedule", homeHtml);
         Assert.Contains("/Bookmarks/Mine", homeHtml);
         Assert.Contains("/Registrations/Mine", homeHtml);

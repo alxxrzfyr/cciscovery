@@ -9,14 +9,19 @@ using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
 
 [Authorize(Policy = AppPolicies.RequireStudent)]
-public sealed class RegistrationsController(AppDbContext db, UserManager<ApplicationUser> users, TimeProvider clock)
-    : Controller
+public sealed class RegistrationsController(
+    AppDbContext db,
+    UserManager<ApplicationUser> users,
+    TimeProvider clock,
+    IOutputCacheStore outputCache
+) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Mine(int page, CancellationToken cancellationToken)
@@ -71,10 +76,19 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
                 .Database.CreateExecutionStrategy()
                 .ExecuteAsync(async () =>
                 {
+                    var isSqlServer = db.Database.IsSqlServer();
                     await using var transaction = await db.Database.BeginTransactionAsync(
-                        IsolationLevel.Serializable,
+                        isSqlServer ? IsolationLevel.ReadCommitted : IsolationLevel.Serializable,
                         cancellationToken
                     );
+                    if (isSqlServer)
+                    {
+                        // Lock only the target Event row instead of range-locking the Registrations table.
+                        await db.Database.ExecuteSqlInterpolatedAsync(
+                            $"SELECT 1 FROM Events WITH (UPDLOCK, HOLDLOCK) WHERE EventId = {eventId}",
+                            cancellationToken
+                        );
+                    }
                     var evt = await db
                         .Events.AsNoTracking()
                         .Where(e => e.EventId == eventId && e.Status == EventStatus.Approved)
@@ -130,6 +144,7 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
                     registration.CheckInToken = RandomNumberGenerator.GetHexString(32);
                     await db.SaveChangesAsync(cancellationToken);
                     await transaction.CommitAsync(cancellationToken);
+                    await outputCache.EvictByTagAsync("public-events", cancellationToken);
                     TempData["SuccessMessage"] = "Registration confirmed.";
                     return CreateRedirect(eventId, returnUrl);
                 });
@@ -204,6 +219,7 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
         {
             registration.Status = RegistrationStatus.Cancelled;
             await db.SaveChangesAsync(cancellationToken);
+            await outputCache.EvictByTagAsync("public-events", cancellationToken);
             TempData["SuccessMessage"] = "Registration cancelled.";
         }
 

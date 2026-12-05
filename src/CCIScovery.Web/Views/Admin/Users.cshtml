@@ -58,17 +58,14 @@ else
                         </div>
                         <div>
                             <label class="form-label small text-muted mb-1" for="organizationId-@user.UserId">Organization</label>
-                            <select class="form-select form-select-sm" id="organizationId-@user.UserId" name="organizationId">
+                            <select class="form-select form-select-sm" id="organizationId-@user.UserId" name="organizationId" data-hydrate-orgs data-selected-org="@user.OrganizationId">
                                 <option value="">None</option>
-                                @foreach (var org in Model.Organizations)
+                                @if (user.OrganizationId is { } selectedOrgId)
                                 {
-                                    if (user.OrganizationId == org.OrganizationId)
+                                    var selectedOrg = Model.Organizations.FirstOrDefault(o => o.OrganizationId == selectedOrgId);
+                                    if (selectedOrg is not null)
                                     {
-                                        <option value="@org.OrganizationId" selected>@org.Name (@org.ShortCode)</option>
-                                    }
-                                    else
-                                    {
-                                        <option value="@org.OrganizationId">@org.Name (@org.ShortCode)</option>
+                                        <option value="@selectedOrg.OrganizationId" selected>@selectedOrg.Name (@selectedOrg.ShortCode)</option>
                                     }
                                 }
                             </select>
@@ -79,4 +76,11 @@ else
             </li>
         }
     </ul>
+    <template id="cci-org-options">
+        @foreach (var org in Model.Organizations)
+        {
+            <option value="@org.OrganizationId">@org.Name (@org.ShortCode)</option>
+        }
+    </template>
+    <partial name="_EditorialPager" model='new PaginationViewModel(Model.Page, Model.TotalPages, "User pages", "Users", "Admin")' />
 }

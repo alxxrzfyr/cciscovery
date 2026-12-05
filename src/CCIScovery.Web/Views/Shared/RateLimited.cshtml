@@ -18,8 +18,19 @@
             <strong>@waitSeconds seconds</strong> before trying again.
         </p>
 
-        <div class="cci-pass-actions">
-            <a class="btn btn-cci-gold py-2" asp-controller="Events" asp-action="Index">Browse events</a>
+        <div class="cci-pass-actions d-flex flex-wrap gap-2">
+            @if (User.IsInRole(AppRoles.Administrator))
+            {
+                <a class="btn btn-cci-gold py-2" asp-controller="Admin" asp-action="Index">Admin dashboard</a>
+            }
+            else if (User.IsInRole(AppRoles.Organization))
+            {
+                <a class="btn btn-cci-gold py-2" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a>
+            }
+            else
+            {
+                <a class="btn btn-cci-gold py-2" href="~/Events">Browse events</a>
+            }
         </div>
         @if (Model.ShowRequestId)
         {

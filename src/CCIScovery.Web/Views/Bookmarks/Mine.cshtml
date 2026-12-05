@@ -20,7 +20,7 @@
     <section class="cci-card p-4">
         <h2 class="h5 mb-2">Nothing saved</h2>
         <p class="mb-3">You have no bookmarks.</p>
-        <a class="btn btn-cci-gold py-2" asp-controller="Events" asp-action="Index">Browse events</a>
+        <a class="btn btn-cci-gold py-2" href="~/Events">Browse events</a>
     </section>
 }
 else
@@ -60,17 +60,4 @@ else
     </ul>
 }
 
-@if (totalPages > 1)
-{
-    <nav class="cci-pager" aria-label="Bookmark pages">
-        @if (currentPage > 1)
-        {
-            <a asp-action="Mine" asp-route-page="@(currentPage - 1)">Previous</a>
-        }
-        <span>Page @currentPage of @totalPages</span>
-        @if (currentPage < totalPages)
-        {
-            <a asp-action="Mine" asp-route-page="@(currentPage + 1)">Next</a>
-        }
-    </nav>
-}
+<partial name="_EditorialPager" model='new PaginationViewModel(currentPage, totalPages, "Bookmark pages", "Mine", "Bookmarks")' />

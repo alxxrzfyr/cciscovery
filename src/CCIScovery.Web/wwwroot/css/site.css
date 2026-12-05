@@ -741,7 +741,8 @@ body {
   gap: 12px 16px;
 }
 
-.cci-pager a {
+.cci-pager a,
+.cci-pager-disabled {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -750,6 +751,16 @@ body {
   border-radius: 8px;
   color: var(--cci-text);
   text-decoration: none;
+}
+
+.cci-pager-disabled {
+  color: var(--cci-text-muted);
+  opacity: 0.55;
+}
+
+.cci-pager-status {
+  color: var(--cci-text-secondary);
+  font-size: 0.9375rem;
 }
 
 .cci-navbar .nav-link.active {
@@ -1404,6 +1415,68 @@ a.cci-stat:focus-visible {
 
 .cci-explore-card .cci-event-artwork {
   padding-inline: 0.5rem;
+}
+
+.cci-card-art-wrap {
+  position: relative;
+  display: grid;
+  align-items: stretch;
+}
+
+.cci-art-pin {
+  position: absolute;
+  inset-block-start: 0.625rem;
+  inset-inline-end: 0.625rem;
+  z-index: 2;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.25rem;
+  background: var(--cci-accent);
+  color: var(--cci-ink);
+  font: 700 0.6875rem/1.1 var(--cci-display-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
+}
+
+.cci-art-stamp {
+  position: absolute;
+  inset-block-start: 0.625rem;
+  inset-inline-start: 0.625rem;
+  z-index: 2;
+  padding: 0.2rem 0.5rem;
+  border: 1.5px solid currentColor;
+  border-radius: 0.25rem;
+  font: 700 0.6875rem/1.1 var(--cci-display-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+}
+
+.cci-art-stamp-registered {
+  background: rgb(11 27 94 / 92%);
+  color: var(--cci-accent);
+}
+
+.cci-art-stamp-full {
+  background: rgb(15 23 42 / 90%);
+  color: #ffa6a6;
+}
+
+.cci-deadline-passed {
+  color: #ffa6a6;
+  text-decoration: line-through;
+}
+
+.cci-student-home-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius);
+  background: var(--cci-surface);
 }
 
 .cci-explore-card .card-title {

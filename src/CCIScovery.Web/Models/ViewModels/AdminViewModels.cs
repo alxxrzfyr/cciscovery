@@ -17,6 +17,8 @@ public sealed record PendingEventModerationItemViewModel(
 public sealed class AdminPendingEventsViewModel
 {
     public required IReadOnlyList<PendingEventModerationItemViewModel> Events { get; init; }
+    public int Page { get; init; } = 1;
+    public int TotalPages { get; init; } = 1;
 }
 
 public sealed record AdminOrganizationItemViewModel(
@@ -32,6 +34,8 @@ public sealed record AdminOrganizationItemViewModel(
 public sealed class AdminOrganizationsViewModel
 {
     public required IReadOnlyList<AdminOrganizationItemViewModel> Organizations { get; init; }
+    public int Page { get; init; } = 1;
+    public int TotalPages { get; init; } = 1;
 }
 
 public sealed record AdminUserItemViewModel(
@@ -47,4 +51,6 @@ public sealed class AdminUsersViewModel
 {
     public required IReadOnlyList<AdminUserItemViewModel> Users { get; init; }
     public required IReadOnlyList<OrganizationOption> Organizations { get; init; }
+    public int Page { get; init; } = 1;
+    public int TotalPages { get; init; } = 1;
 }

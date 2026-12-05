@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models.Enums;
 
@@ -5,6 +6,7 @@ namespace CCIScovery.Web.Models.ViewModels;
 
 public sealed class EventSearchCriteria
 {
+    [StringLength(100)]
     public string? Search { get; set; }
     public int? OrganizationId { get; set; }
     public EventCategory? Category { get; set; }
@@ -32,7 +34,12 @@ public sealed record EventCardViewModel(
     DateTime EndDateUtc,
     string Venue,
     int Capacity,
-    int ConfirmedRegistrations
+    int ConfirmedRegistrations,
+    DateTime RegistrationDeadlineUtc = default,
+    bool IsRegistered = false,
+    int? CurrentRegistrationId = null,
+    bool IsBookmarked = false,
+    bool RegistrationOpen = true
 )
 {
     public int RemainingSeats => EventCapacityCalculator.RemainingSeats(Capacity, ConfirmedRegistrations);

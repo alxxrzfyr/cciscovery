@@ -8,7 +8,9 @@ using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace CCIScovery.Web.Controllers;
 
@@ -18,29 +20,51 @@ public sealed partial class AdminController(
     TimeProvider clock,
     UserManager<ApplicationUser> users,
     RoleRevocationTracker revocationTracker,
+    IMemoryCache cache,
+    IOutputCacheStore outputCache,
     ILogger<AdminController> logger
 ) : Controller
 {
+    public const int PageSize = 25;
+
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
+        var orgCounts = await db
+            .Organizations.AsNoTracking()
+            .GroupBy(o => o.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        var eventCounts = await db
+            .Events.AsNoTracking()
+            .Where(e => e.Status == EventStatus.PendingApproval || e.Status == EventStatus.Approved)
+            .GroupBy(e => e.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        var userCount = await db.Users.CountAsync(cancellationToken);
+
         var model = new AdminDashboardViewModel(
-            await db.Organizations.CountAsync(cancellationToken),
-            await db.Organizations.CountAsync(o => o.Status == OrganizationStatus.Pending, cancellationToken),
-            await db.Events.CountAsync(e => e.Status == EventStatus.PendingApproval, cancellationToken),
-            await db.Events.CountAsync(e => e.Status == EventStatus.Approved, cancellationToken),
-            await db.Users.CountAsync(cancellationToken)
+            orgCounts.Sum(x => x.Count),
+            orgCounts.Where(x => x.Status == OrganizationStatus.Pending).Sum(x => x.Count),
+            eventCounts.Where(x => x.Status == EventStatus.PendingApproval).Sum(x => x.Count),
+            eventCounts.Where(x => x.Status == EventStatus.Approved).Sum(x => x.Count),
+            userCount
         );
         return View(model);
     }
 
     [HttpGet("/Admin/Events/Pending")]
-    public async Task<IActionResult> PendingEvents(CancellationToken cancellationToken)
+    public async Task<IActionResult> PendingEvents(int page = 1, CancellationToken cancellationToken = default)
     {
-        var events = await db
-            .Events.AsNoTracking()
-            .Where(e => e.Status == EventStatus.PendingApproval)
+        var query = db.Events.AsNoTracking().Where(e => e.Status == EventStatus.PendingApproval);
+        var count = await query.CountAsync(cancellationToken);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+
+        var events = await query
             .OrderBy(e => e.StartDateUtc)
             .ThenBy(e => e.EventId)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
             .Select(e => new PendingEventModerationItemViewModel(
                 e.EventId,
                 e.Title,
@@ -54,7 +78,14 @@ public sealed partial class AdminController(
             ))
             .ToListAsync(cancellationToken);
 
-        return View(new AdminPendingEventsViewModel { Events = events });
+        return View(
+            new AdminPendingEventsViewModel
+            {
+                Events = events,
+                Page = page,
+                TotalPages = totalPages,
+            }
+        );
     }
 
     [HttpPost("/Admin/Events/Approve/{id:int}")]
@@ -76,6 +107,7 @@ public sealed partial class AdminController(
         evt.Status = EventStatus.Approved;
         evt.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(cancellationToken);
+        await outputCache.EvictByTagAsync("public-events", cancellationToken);
 
         LogEventApproved(logger, id);
         TempData["SuccessMessage"] = "Event approved.";
@@ -121,13 +153,19 @@ public sealed partial class AdminController(
     }
 
     [HttpGet("/Admin/Organizations")]
-    public async Task<IActionResult> Organizations(CancellationToken cancellationToken)
+    public async Task<IActionResult> Organizations(int page = 1, CancellationToken cancellationToken = default)
     {
-        var organizations = await db
-            .Organizations.AsNoTracking()
+        var query = db.Organizations.AsNoTracking();
+        var count = await query.CountAsync(cancellationToken);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+
+        var organizations = await query
             .OrderBy(o => o.Status)
             .ThenBy(o => o.Name)
             .ThenBy(o => o.OrganizationId)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
             .Select(o => new AdminOrganizationItemViewModel(
                 o.OrganizationId,
                 o.Name,
@@ -139,7 +177,14 @@ public sealed partial class AdminController(
             ))
             .ToListAsync(cancellationToken);
 
-        return View(new AdminOrganizationsViewModel { Organizations = organizations });
+        return View(
+            new AdminOrganizationsViewModel
+            {
+                Organizations = organizations,
+                Page = page,
+                TotalPages = totalPages,
+            }
+        );
     }
 
     [HttpPost("/Admin/Organizations/Verify/{id:int}")]
@@ -160,6 +205,8 @@ public sealed partial class AdminController(
 
         organization.Status = OrganizationStatus.Verified;
         await db.SaveChangesAsync(cancellationToken);
+        cache.Remove(CacheKeys.VerifiedOrganizations);
+        await outputCache.EvictByTagAsync("public-events", cancellationToken);
 
         LogOrganizationVerified(logger, id);
         TempData["SuccessMessage"] = "Organization verified.";
@@ -167,13 +214,19 @@ public sealed partial class AdminController(
     }
 
     [HttpGet("/Admin/Users")]
-    public async Task<IActionResult> Users(CancellationToken cancellationToken)
+    public async Task<IActionResult> Users(int page = 1, CancellationToken cancellationToken = default)
     {
         var roleNames = AppRoles.All.ToArray();
-        var userItems = await db
-            .Users.AsNoTracking()
+        var userQuery = db.Users.AsNoTracking();
+        var count = await userQuery.CountAsync(cancellationToken);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+
+        var userItems = await userQuery
             .OrderBy(u => u.FullName)
             .ThenBy(u => u.Id)
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
             .Select(u => new AdminUserItemViewModel(
                 u.Id,
                 u.FullName,
@@ -197,7 +250,15 @@ public sealed partial class AdminController(
             .Select(o => new OrganizationOption(o.OrganizationId, o.Name, o.ShortCode))
             .ToListAsync(cancellationToken);
 
-        return View(new AdminUsersViewModel { Users = userItems, Organizations = organizations });
+        return View(
+            new AdminUsersViewModel
+            {
+                Users = userItems,
+                Organizations = organizations,
+                Page = page,
+                TotalPages = totalPages,
+            }
+        );
     }
 
     [HttpPost("/Admin/Users/SetRole")]

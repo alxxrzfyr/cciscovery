@@ -212,6 +212,8 @@ namespace CCIScovery.Web.Data.Migrations
 
                     b.HasIndex("Status", "StartDateUtc");
 
+                    b.HasIndex("Status", "EndDateUtc", "StartDateUtc");
+
                     b.ToTable("Events");
                 });
 
@@ -298,7 +300,7 @@ namespace CCIScovery.Web.Data.Migrations
                     b.HasIndex("CheckInToken")
                         .IsUnique();
 
-                    b.HasIndex("EventId");
+                    b.HasIndex("EventId", "Status");
 
                     b.HasIndex("UserId", "EventId")
                         .IsUnique();

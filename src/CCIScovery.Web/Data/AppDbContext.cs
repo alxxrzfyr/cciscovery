@@ -53,8 +53,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(e => e.EventType).HasConversion<string>().HasMaxLength(32);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(32);
 
-            // Discovery always filters by status and orders by start date.
+            // Discovery always filters by status and orders by start date (and filters by EndDateUtc >= nowUtc).
             entity.HasIndex(e => new { e.Status, e.StartDateUtc });
+            entity.HasIndex(e => new
+            {
+                e.Status,
+                e.EndDateUtc,
+                e.StartDateUtc,
+            });
 
             // Restrict (not cascade) prevents SQL Server multiple cascade path errors.
             entity
@@ -80,6 +86,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
             // Key rule from the project brief: one registration per student per event.
             entity.HasIndex(r => new { r.UserId, r.EventId }).IsUnique();
+            entity.HasIndex(r => new { r.EventId, r.Status });
 
             entity
                 .HasOne(r => r.User)

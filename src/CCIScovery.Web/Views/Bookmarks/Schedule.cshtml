@@ -12,7 +12,7 @@
         <h1 class="h2 fw-semibold mb-2">Calendar</h1>
         <p class="text-muted mb-0">Upcoming bookmarks and confirmed registrations, in start-time order. Times are in Philippine time (UTC+8).</p>
     </div>
-    <a class="btn btn-outline-secondary py-2" asp-controller="Events" asp-action="Index">Browse events</a>
+    <a class="btn btn-outline-secondary py-2" href="~/Events">Browse events</a>
 </header>
 
 @if (Model.Items.Count == 0)
@@ -58,17 +58,4 @@ else
     </ul>
 }
 
-@if (totalPages > 1)
-{
-    <nav class="cci-pager" aria-label="Schedule pages">
-        @if (currentPage > 1)
-        {
-            <a asp-action="Schedule" asp-route-page="@(currentPage - 1)">Previous</a>
-        }
-        <span>Page @currentPage of @totalPages</span>
-        @if (currentPage < totalPages)
-        {
-            <a asp-action="Schedule" asp-route-page="@(currentPage + 1)">Next</a>
-        }
-    </nav>
-}
+<partial name="_EditorialPager" model='new PaginationViewModel(currentPage, totalPages, "Schedule pages", "Schedule", "Bookmarks")' />

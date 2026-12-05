@@ -61,7 +61,9 @@ public sealed record EventParticipantsViewModel(
     int Capacity,
     int ConfirmedCount,
     int RemainingSeats,
-    IReadOnlyList<EventParticipantRowViewModel> Participants
+    IReadOnlyList<EventParticipantRowViewModel> Participants,
+    int Page = 1,
+    int TotalPages = 1
 );
 
 public sealed class OrganizationProfileInputModel
