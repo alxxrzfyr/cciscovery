@@ -75,4 +75,44 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   });
+
+  document.querySelectorAll("button[data-copy-token]").forEach((button) => {
+    const token = button.dataset.copyToken;
+    if (!token || !navigator.clipboard?.writeText) {
+      return;
+    }
+
+    const defaultLabel = button.textContent?.trim() || "Copy code";
+    const statusNode = button.parentElement?.querySelector("[data-copy-status]");
+    let resetTimer = 0;
+
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(token);
+        window.clearTimeout(resetTimer);
+        button.textContent = "Copied";
+        if (statusNode) {
+          statusNode.textContent = "Check-in code copied to clipboard.";
+        }
+        resetTimer = window.setTimeout(() => {
+          button.textContent = defaultLabel;
+          if (statusNode) {
+            statusNode.textContent = "";
+          }
+        }, 2000);
+      } catch {
+        if (statusNode) {
+          statusNode.textContent = "Unable to copy code automatically.";
+        }
+      }
+    });
+  });
+
+  const scanInput = document.querySelector("input[data-autofocus-scan]");
+  if (scanInput instanceof HTMLInputElement && document.activeElement === document.body) {
+    scanInput.focus({ preventScroll: true });
+    if (scanInput.value) {
+      scanInput.select();
+    }
+  }
 });
