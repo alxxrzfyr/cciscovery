@@ -12,7 +12,6 @@
     var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
     var isStudent = User.IsInRole(AppRoles.Student);
     var isLanding = Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
-    ViewData["EventDiscovery"] = true;
     if (isLanding)
     {
         ViewData["Title"] = "PUP CCIS campus events";

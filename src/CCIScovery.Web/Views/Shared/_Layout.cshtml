@@ -2,6 +2,16 @@
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
     var inAdmin = currentController == "Admin";
+    var isAccountForm = currentController == "Auth" && currentAction is "Login" or "Register";
+    var area = currentController switch
+    {
+        "Admin" => "cci-area-admin",
+        "Organizations" => "cci-area-organizer",
+        "Bookmarks" or "Registrations" => "cci-area-student",
+        "Attendance" => "cci-area-attendance",
+        "Auth" => "cci-area-auth",
+        _ => "cci-area-public",
+    };
     var isHome = currentController == "Events" && currentAction == "Index" && Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
     var flashMessages = new[]
     {
@@ -25,7 +35,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body class="d-flex flex-column min-vh-100 @(ViewData["EventDiscovery"] is true ? "cci-event-discovery" : null)">
+<body class="d-flex flex-column min-vh-100 @area @(isHome ? "cci-area-home" : null)">
 <a class="cci-skip-link visually-hidden-focusable" href="#main-content">Skip to main content</a>
 <header class="cci-site-header sticky-top">
     <nav class="navbar navbar-expand-lg cci-navbar" aria-label="Main navigation">
@@ -106,6 +116,17 @@
         <div class="cci-admin-shell">
             <partial name="_AdminNavigation" />
             <div class="cci-admin-content">
+                @RenderBody()
+            </div>
+        </div>
+    }
+    else if (isAccountForm)
+    {
+        <div class="cci-auth-shell">
+            <div class="cci-auth-visual" aria-hidden="true">
+                <partial name="~/Views/Events/_EventArtwork.cshtml" model="EventCategory.CommunityEvent" />
+            </div>
+            <div class="cci-auth-content">
                 @RenderBody()
             </div>
         </div>
