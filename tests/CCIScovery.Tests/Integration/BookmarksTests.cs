@@ -106,7 +106,7 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
         using var organizerToggle = await organizer.PostFormAsync(
             "/Bookmarks/Toggle",
             ToggleFields(eventId),
-            "/Events"
+            "/Organizations/Manage"
         );
         Assert.Equal(HttpStatusCode.Redirect, organizerMine.StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, organizerToggle.StatusCode);

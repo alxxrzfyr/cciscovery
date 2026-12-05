@@ -23,12 +23,10 @@
         @if (isAdmin)
         {
             <a class="btn btn-cci-gold" asp-controller="Admin" asp-action="Index">Admin dashboard</a>
-            <a class="btn btn-outline-secondary" href="~/Events">Browse events</a>
         }
         else if (isOrg)
         {
             <a class="btn btn-cci-gold" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a>
-            <a class="btn btn-outline-secondary" href="~/Events">Browse events</a>
         }
         else if (isStudent)
         {

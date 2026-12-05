@@ -170,9 +170,9 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
 
         var organizer = isolated.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
-        var organizerHtml = await organizer.GetStringAsync(detailsUrl);
-        Assert.Contains("Only student accounts can register for events.", organizerHtml);
-        Assert.DoesNotContain("/Registrations/Create", organizerHtml);
+        var organizerDetails = await organizer.GetAsync(detailsUrl);
+        Assert.Equal(HttpStatusCode.Redirect, organizerDetails.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", organizerDetails.Headers.Location!.OriginalString);
 
         var anonymousHtml = await isolated.CreateNoRedirectClient().GetStringAsync(detailsUrl);
         Assert.Contains("Sign in to register", anonymousHtml);
@@ -316,7 +316,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
 
         var organizer = factory.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
-        response = await organizer.PostFormAsync("/Registrations/Create", fields, "/Events");
+        response = await organizer.PostFormAsync("/Registrations/Create", fields, "/Organizations/Manage");
         Assert.Contains("/Auth/AccessDenied", response.Headers.Location!.OriginalString);
     }
 

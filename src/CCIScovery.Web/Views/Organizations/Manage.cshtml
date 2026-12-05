@@ -48,16 +48,7 @@ else
                             <span class="badge @statusClass">@item.Status.Label()</span>
                             <span class="small text-muted align-self-center">@item.ConfirmedRegistrations of @item.Capacity confirmed</span>
                         </div>
-                        <h2 class="h5 mb-1 text-break">
-                            @if (item.Status == EventStatus.Approved)
-                            {
-                                <a asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId">@item.Title</a>
-                            }
-                            else
-                            {
-                                @item.Title
-                            }
-                        </h2>
+                        <h2 class="h5 mb-1 text-break">@item.Title</h2>
                         <p class="small text-muted mb-0">
                             <time datetime="@starts.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@starts.ToString("ddd, dd MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time>
                         </p>

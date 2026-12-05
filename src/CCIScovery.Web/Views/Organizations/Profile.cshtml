@@ -1,5 +1,4 @@
 @model CCIScovery.Web.Models.ViewModels.OrganizationProfileInputModel
-@using Microsoft.AspNetCore.Mvc.Rendering
 @{
     ViewData["Title"] = "Organization profile";
 }
@@ -15,19 +14,6 @@
                 </div>
                 <a class="btn btn-outline-secondary py-2" asp-action="Manage">Back to workspace</a>
             </header>
-
-            @if (ViewData["OrganizationOptions"] is List<SelectListItem> options && options.Count > 0)
-            {
-                <form asp-action="Profile" method="get" class="row g-2 align-items-end mb-4">
-                    <div class="col-md-8">
-                        <label class="form-label fw-semibold" for="organizationId">Organization</label>
-                        <select class="form-select py-2" id="organizationId" name="organizationId" asp-items="options"></select>
-                    </div>
-                    <div class="col-md-4">
-                        <button type="submit" class="btn btn-outline-secondary w-100 py-2">View profile</button>
-                    </div>
-                </form>
-            }
 
             <form asp-action="Profile" method="post">
                 @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)

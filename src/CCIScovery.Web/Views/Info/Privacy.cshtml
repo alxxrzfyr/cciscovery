@@ -3,7 +3,18 @@
 }
 
 <article class="cci-info-doc">
-    <a class="cci-auth-home-link mb-3" asp-controller="Events" asp-action="Index">&larr; Back to events</a>
+    @if (User.IsInRole(AppRoles.Administrator))
+    {
+        <a class="cci-auth-home-link mb-3" asp-controller="Admin" asp-action="Index">&larr; Back to admin dashboard</a>
+    }
+    else if (User.IsInRole(AppRoles.Organization))
+    {
+        <a class="cci-auth-home-link mb-3" asp-controller="Organizations" asp-action="Manage">&larr; Back to organizer workspace</a>
+    }
+    else
+    {
+        <a class="cci-auth-home-link mb-3" asp-controller="Events" asp-action="Index">&larr; Back to events</a>
+    }
 
     <header class="cci-info-head mb-4">
         <p class="cci-kicker mb-2">Trust &amp; Legal &middot; RA 10173</p>
@@ -21,7 +32,7 @@
         <ul class="mb-0">
             <li><strong>Account details:</strong> Full name, email address, hashed password, assigned campus role, and optional student number.</li>
             <li><strong>Event activity:</strong> Confirmed or cancelled event registrations, bookmarked events, and timestamps recorded in UTC (displayed in Philippine Time, UTC+8).</li>
-            <li><strong>Attendance verification:</strong> An opaque, randomly generated QR check-in token per confirmed registration and the check-in status/timestamp when scanned by an authorized organizer or administrator.</li>
+            <li><strong>Attendance verification:</strong> An opaque, randomly generated QR check-in token per confirmed registration and the check-in status/timestamp when scanned by an authorized organization representative.</li>
         </ul>
     </section>
 

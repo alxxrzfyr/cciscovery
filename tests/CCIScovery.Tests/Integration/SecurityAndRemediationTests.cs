@@ -47,9 +47,30 @@ public sealed class SecurityAndRemediationTests
     {
         using var factory = new CCIScoveryWebApplicationFactory();
 
+        int approvedEventId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            approvedEventId = await db
+                .Events.Where(e => e.Status == EventStatus.Approved)
+                .Select(e => e.EventId)
+                .FirstAsync();
+        }
+
         using var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
-        foreach (var path in new[] { "/Admin", "/Admin/Users", "/Organizations/Manage", "/Organizations/Profile" })
+        Assert.Equal(HttpStatusCode.OK, (await student.GetAsync("/Events")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await student.GetAsync($"/Events/Details/{approvedEventId}")).StatusCode);
+        foreach (
+            var path in new[]
+            {
+                "/Admin",
+                "/Admin/Users",
+                "/Organizations/Manage",
+                "/Organizations/Profile",
+                $"/Attendance/Scan/{approvedEventId}",
+            }
+        )
         {
             using var resp = await student.GetAsync(path);
             Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
@@ -58,12 +79,52 @@ public sealed class SecurityAndRemediationTests
 
         using var org = factory.CreateNoRedirectClient();
         await org.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
-        foreach (var path in new[] { "/Admin", "/Admin/Users", "/Registrations/Mine", "/Bookmarks/Mine", "/Schedule" })
+        foreach (
+            var path in new[]
+            {
+                "/Admin",
+                "/Admin/Users",
+                "/Events",
+                $"/Events/Details/{approvedEventId}",
+                "/Registrations/Mine",
+                "/Bookmarks/Mine",
+                "/Schedule",
+            }
+        )
         {
             using var resp = await org.GetAsync(path);
             Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
             Assert.Contains("/Auth/AccessDenied", resp.Headers.Location!.OriginalString);
         }
+
+        var orgManageHtml = await org.GetStringAsync("/Organizations/Manage");
+        Assert.DoesNotContain("Browse events", orgManageHtml);
+
+        using var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        foreach (
+            var path in new[]
+            {
+                "/Events",
+                $"/Events/Details/{approvedEventId}",
+                "/Organizations/Manage",
+                "/Organizations/Profile",
+                "/Organizations/Events/Create",
+                $"/Attendance/Scan/{approvedEventId}",
+                "/Registrations/Mine",
+                "/Bookmarks/Mine",
+                "/Schedule",
+            }
+        )
+        {
+            using var resp = await admin.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+            Assert.Contains("/Auth/AccessDenied", resp.Headers.Location!.OriginalString);
+        }
+
+        var adminDashboardHtml = await admin.GetStringAsync("/Admin");
+        Assert.DoesNotContain("Browse events", adminDashboardHtml);
+        Assert.DoesNotContain("Organizer workspace", adminDashboardHtml);
     }
 
     [Fact]

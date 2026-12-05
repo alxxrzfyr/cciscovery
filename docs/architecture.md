@@ -36,7 +36,7 @@ flowchart LR
 ### Public contracts and security boundaries
 
 - **Authentication**: Cookie-based ASP.NET Core Identity (`HttpOnly`, `SameSite=Lax`, `SecurePolicy=SameAsRequest`, 8-hour sliding expiration, lockout after 5 failed attempts). Public registration (`POST /Auth/Register`) unconditionally assigns `AppRoles.Student` and ignores any supplied role fields.
-- **Authorization**: Named policies in `AppPolicies` (`RequireStudent`, `RequireOrganization`, `RequireAdministrator`, `RequireOrganizerOrAdmin`). Anonymous access to protected pages redirects to `/Auth/Login`; authenticated users without the required role receive `403 Forbidden` via `/Auth/AccessDenied`.
+- **Authorization**: Named policies in `AppPolicies` (`RequireStudent`, `RequireOrganization`, `RequireAdministrator`). Public `/Events` discovery and details are restricted to guests and students (organizers and administrators are separated into their own workspaces). Anonymous access to protected pages redirects to `/Auth/Login`; authenticated users without the required role receive `403 Forbidden` via `/Auth/AccessDenied`.
 - **Input and transport safety**: All state-changing POST forms enforce `[ValidateAntiForgeryToken]`, login redirects are guarded with `Url.IsLocalUrl`, external map links are rendered only when starting with `https://`, and `SecurityHeadersMiddleware` emits `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy`.
 - **Health endpoint**: `GET /health` returns JSON `{ status, timestampUtc, checks }` with an EF Core database connectivity check (HTTP `200` when healthy, `503` when unhealthy).
 

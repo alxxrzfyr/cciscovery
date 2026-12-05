@@ -115,7 +115,7 @@ Shows a student their event-specific QR ticket and lets an organizer/administrat
   - `POST /Attendance/CheckIn` (organizer/admin, `BE-L5`)
 - **Policies:**
   - `Ticket`: `[Authorize(Policy = AppPolicies.RequireStudent)]` — must verify `registration.UserId == currentUserId` and `registration.Status == RegistrationStatus.Confirmed` (otherwise `NotFound()`).
-  - `Scan` and `CheckIn`: `[Authorize(Policy = AppPolicies.RequireOrganizerOrAdmin)]` with `[ValidateAntiForgeryToken]` on `CheckIn` — must verify the signed-in organizer's `ApplicationUser.OrganizationId == event.OrganizationId` (`Administrator` may access any event).
+  - `Scan` and `CheckIn`: `[Authorize(Policy = AppPolicies.RequireOrganization)]` with `[ValidateAntiForgeryToken]` on `CheckIn` — must verify the signed-in organizer's `ApplicationUser.OrganizationId == event.OrganizationId`.
 - **POST Form Input Names:**
   - `CheckIn`: `eventId` (`int eventId`), `token` (`string token`)
 - **ViewModel Contract (`src/CCIScovery.Web/Models/ViewModels/AttendanceViewModels.cs`):**
@@ -134,7 +134,7 @@ Shows a student their event-specific QR ticket and lets an organizer/administrat
 
 **Backend Owner:** Charles Galano (`BE-C1`, `BE-C2`). **Frontend Owner:** Alex Berin (`FE-A5`). **Status:** workspace entry point only (`Manage` live).
 
-`OrganizationsController.Manage` proves the `RequireOrganizerOrAdmin` boundary. This feature delivers draft creation/editing, submission for approval, participant rosters, and organization profile updates.
+`OrganizationsController.Manage` proves the `RequireOrganization` boundary. This feature delivers draft creation/editing, submission for approval, participant rosters, and organization profile updates.
 
 - **Routes & HTTP Methods:**
   - `GET /Organizations/Manage` (exists; upgraded in `BE-C1` to list org events)
@@ -143,7 +143,7 @@ Shows a student their event-specific QR ticket and lets an organizer/administrat
   - `POST /Organizations/Events/Submit/{id:int}` (`BE-C2`)
   - `GET /Organizations/Events/Participants/{id:int}` (`BE-C2`)
   - `GET /Organizations/Profile` & `POST /Organizations/Profile` (`BE-C2`)
-- **Policy:** `[Authorize(Policy = AppPolicies.RequireOrganizerOrAdmin)]`. Every `POST` uses `[ValidateAntiForgeryToken]`. Every query and mutation scopes to `ApplicationUser.OrganizationId` (`Administrator` may access all organizations).
+- **Policy:** `[Authorize(Policy = AppPolicies.RequireOrganization)]`. Every `POST` uses `[ValidateAntiForgeryToken]`. Every query and mutation scopes to `ApplicationUser.OrganizationId` (administrators remain moderation-only under `/Admin`).
 - **POST Form Input Names:**
   - `Create` / `Edit`: `Title`, `Description`, `Category`, `EventType`, `StartDateLocal`, `EndDateLocal`, `RegistrationDeadlineLocal`, `Venue`, `VenueMapUrl`, `Capacity` (converted from Philippine time UTC+8 to UTC before saving)
   - `Submit`: route `id` (`int id`)

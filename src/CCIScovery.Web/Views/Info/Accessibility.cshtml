@@ -3,7 +3,18 @@
 }
 
 <article class="cci-info-doc">
-    <a class="cci-auth-home-link mb-3" asp-controller="Events" asp-action="Index">&larr; Back to events</a>
+    @if (User.IsInRole(AppRoles.Administrator))
+    {
+        <a class="cci-auth-home-link mb-3" asp-controller="Admin" asp-action="Index">&larr; Back to admin dashboard</a>
+    }
+    else if (User.IsInRole(AppRoles.Organization))
+    {
+        <a class="cci-auth-home-link mb-3" asp-controller="Organizations" asp-action="Manage">&larr; Back to organizer workspace</a>
+    }
+    else
+    {
+        <a class="cci-auth-home-link mb-3" asp-controller="Events" asp-action="Index">&larr; Back to events</a>
+    }
 
     <header class="cci-info-head mb-4">
         <p class="cci-kicker mb-2">Accessibility &middot; WCAG 2.2 Level AA</p>

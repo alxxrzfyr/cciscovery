@@ -163,10 +163,7 @@ builder
     .Services.AddAuthorizationBuilder()
     .AddPolicy(AppPolicies.RequireStudent, policy => policy.RequireRole(AppRoles.Student))
     .AddPolicy(AppPolicies.RequireOrganization, policy => policy.RequireRole(AppRoles.Organization))
-    .AddPolicy(AppPolicies.RequireAdministrator, policy => policy.RequireRole(AppRoles.Administrator))
-    .AddPolicy(AppPolicies.RequireOrganizerOrAdmin, policy =>
-        policy.RequireRole(AppRoles.Organization, AppRoles.Administrator)
-    );
+    .AddPolicy(AppPolicies.RequireAdministrator, policy => policy.RequireRole(AppRoles.Administrator));
 
 // 4. Standard ASP.NET Core MVC, compression, rate limiting & operational health checks
 builder.Services.AddResponseCompression(options =>

@@ -52,6 +52,11 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
             }
         }
 
+        if (User.IsInRole(AppRoles.Administrator) || User.IsInRole(AppRoles.Organization))
+        {
+            return Forbid();
+        }
+
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var query = db.Events.AsNoTracking().Where(e => e.Status == EventStatus.Approved && e.EndDateUtc >= nowUtc);
 
@@ -225,6 +230,11 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
     [OutputCache(PolicyName = "PublicAnonymous")]
     public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
     {
+        if (User.IsInRole(AppRoles.Administrator) || User.IsInRole(AppRoles.Organization))
+        {
+            return Forbid();
+        }
+
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var userId = 0;
         var hasStudentUserId =

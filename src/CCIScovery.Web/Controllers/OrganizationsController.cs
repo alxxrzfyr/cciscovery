@@ -7,14 +7,13 @@ using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace CCIScovery.Web.Controllers;
 
-[Authorize(Policy = AppPolicies.RequireOrganizerOrAdmin)]
+[Authorize(Policy = AppPolicies.RequireOrganization)]
 public sealed class OrganizationsController(
     AppDbContext db,
     UserManager<ApplicationUser> users,
@@ -33,17 +32,12 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        var isAdmin = User.IsInRole(AppRoles.Administrator);
-        var query = db.Events.AsNoTracking().AsQueryable();
-        if (!isAdmin)
+        if (user.OrganizationId is null)
         {
-            if (user.OrganizationId is null)
-            {
-                return Forbid();
-            }
-
-            query = query.Where(e => e.OrganizationId == user.OrganizationId.Value);
+            return Forbid();
         }
+
+        var query = db.Events.AsNoTracking().Where(e => e.OrganizationId == user.OrganizationId.Value);
 
         var count = await query.CountAsync(cancellationToken);
         var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)PageSize));
@@ -253,16 +247,12 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        var query = db.Events.AsNoTracking().AsQueryable();
-        if (!User.IsInRole(AppRoles.Administrator))
+        if (user.OrganizationId is null)
         {
-            if (user.OrganizationId is null)
-            {
-                return NotFound();
-            }
-
-            query = query.Where(e => e.OrganizationId == user.OrganizationId.Value);
+            return NotFound();
         }
+
+        var query = db.Events.AsNoTracking().Where(e => e.OrganizationId == user.OrganizationId.Value);
 
         var row = await query
             .Where(e => e.EventId == id)
@@ -315,7 +305,7 @@ public sealed class OrganizationsController(
     }
 
     [HttpGet("/Organizations/Profile")]
-    public async Task<IActionResult> Profile(int? organizationId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Profile(CancellationToken cancellationToken)
     {
         var user = await GetCurrentUserAsync(cancellationToken);
         if (user is null)
@@ -323,40 +313,21 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        var isAdmin = User.IsInRole(AppRoles.Administrator);
-        int? targetId = isAdmin ? organizationId : user.OrganizationId;
-        if (targetId is null)
+        if (user.OrganizationId is not { } targetId)
         {
-            if (!isAdmin)
-            {
-                TempData["ErrorMessage"] = "Your account is not linked to an organization.";
-                return RedirectToAction(nameof(Manage));
-            }
-
-            targetId = await db
-                .Organizations.AsNoTracking()
-                .OrderBy(o => o.Name)
-                .ThenBy(o => o.OrganizationId)
-                .Select(o => (int?)o.OrganizationId)
-                .FirstOrDefaultAsync(cancellationToken);
-        }
-
-        if (targetId is null)
-        {
-            TempData["ErrorMessage"] = "No organization profile is available.";
+            TempData["ErrorMessage"] = "Your account is not linked to an organization.";
             return RedirectToAction(nameof(Manage));
         }
 
         var organization = await db
             .Organizations.AsNoTracking()
-            .SingleOrDefaultAsync(o => o.OrganizationId == targetId.Value, cancellationToken);
+            .SingleOrDefaultAsync(o => o.OrganizationId == targetId, cancellationToken);
         if (organization is null)
         {
             TempData["ErrorMessage"] = "Organization not found.";
             return RedirectToAction(nameof(Manage));
         }
 
-        await LoadProfileOptionsAsync(isAdmin, targetId, cancellationToken);
         return View(ToProfileInputModel(organization));
     }
 
@@ -372,17 +343,13 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        var isAdmin = User.IsInRole(AppRoles.Administrator);
-        if (!isAdmin)
+        if (user.OrganizationId is not { } organizationId)
         {
-            if (user.OrganizationId is null)
-            {
-                TempData["ErrorMessage"] = "Your account is not linked to an organization.";
-                return RedirectToAction(nameof(Manage));
-            }
-
-            input.OrganizationId = user.OrganizationId.Value;
+            TempData["ErrorMessage"] = "Your account is not linked to an organization.";
+            return RedirectToAction(nameof(Manage));
         }
+
+        input.OrganizationId = organizationId;
 
         var organization = await db.Organizations.SingleOrDefaultAsync(
             o => o.OrganizationId == input.OrganizationId,
@@ -391,7 +358,6 @@ public sealed class OrganizationsController(
         if (organization is null)
         {
             TempData["ErrorMessage"] = "Organization not found.";
-            await LoadProfileOptionsAsync(isAdmin, input.OrganizationId, cancellationToken);
             return View(input);
         }
 
@@ -399,7 +365,6 @@ public sealed class OrganizationsController(
         await ValidateProfileInputAsync(input, cancellationToken);
         if (!ModelState.IsValid)
         {
-            await LoadProfileOptionsAsync(isAdmin, input.OrganizationId, cancellationToken);
             return View(input);
         }
 
@@ -412,10 +377,7 @@ public sealed class OrganizationsController(
         cache.Remove(CacheKeys.VerifiedOrganizations);
         await outputCache.EvictByTagAsync("public-events", cancellationToken);
         TempData["SuccessMessage"] = "Organization profile updated.";
-        return RedirectToAction(
-            nameof(Profile),
-            new { organizationId = isAdmin ? organization.OrganizationId : (int?)null }
-        );
+        return RedirectToAction(nameof(Profile));
     }
 
     private async Task<ApplicationUser?> GetCurrentUserAsync(CancellationToken cancellationToken)
@@ -452,13 +414,9 @@ public sealed class OrganizationsController(
             return null;
         }
 
-        var isAdmin = User.IsInRole(AppRoles.Administrator);
-        if (!isAdmin)
+        if (user.OrganizationId is null || evt.OrganizationId != user.OrganizationId.Value)
         {
-            if (user.OrganizationId is null || evt.OrganizationId != user.OrganizationId.Value)
-            {
-                return null;
-            }
+            return null;
         }
 
         if (evt.Status is not EventStatus.Draft and not EventStatus.Rejected)
@@ -469,28 +427,8 @@ public sealed class OrganizationsController(
         return evt;
     }
 
-    private bool CanAccessOrganization(ApplicationUser user, int organizationId) =>
-        User.IsInRole(AppRoles.Administrator)
-        || (user.OrganizationId is { } linkedOrganizationId && linkedOrganizationId == organizationId);
-
-    private async Task LoadProfileOptionsAsync(
-        bool isAdmin,
-        int? selectedOrganizationId,
-        CancellationToken cancellationToken
-    )
-    {
-        ViewData["OrganizationOptions"] = isAdmin
-            ? await db
-                .Organizations.AsNoTracking()
-                .OrderBy(o => o.Name)
-                .ThenBy(o => o.OrganizationId)
-                .Select(o => new SelectListItem(o.Name, o.OrganizationId.ToString(CultureInfo.InvariantCulture))
-                {
-                    Selected = selectedOrganizationId.HasValue && o.OrganizationId == selectedOrganizationId.Value,
-                })
-                .ToListAsync(cancellationToken)
-            : [];
-    }
+    private static bool CanAccessOrganization(ApplicationUser user, int organizationId) =>
+        user.OrganizationId is { } linkedOrganizationId && linkedOrganizationId == organizationId;
 
     private async Task ValidateProfileInputAsync(
         OrganizationProfileInputModel input,

@@ -1,6 +1,12 @@
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    var isAdmin = User.IsInRole(AppRoles.Administrator);
+    var isOrg = User.IsInRole(AppRoles.Organization);
+    var isStudent = User.IsInRole(AppRoles.Student);
+    var canBrowseEvents = !isAdmin && !isOrg;
+    var brandController = isAdmin ? "Admin" : isOrg ? "Organizations" : "Events";
+    var brandAction = isAdmin ? "Index" : isOrg ? "Manage" : "Index";
     var inAdmin = currentController == "Admin";
     var isAccountForm = currentController == "Auth" && currentAction is "Login" or "Register";
     var area = currentController switch
@@ -64,7 +70,7 @@
 <header class="cci-site-header sticky-top">
     <nav class="navbar navbar-expand-lg cci-navbar" aria-label="Main navigation">
         <div class="container">
-            <a class="navbar-brand" asp-controller="Events" asp-action="Index">
+            <a class="navbar-brand" asp-controller="@brandController" asp-action="@brandAction">
                 <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor"
                      stroke-width="1.5" aria-hidden="true" focusable="false">
                     <rect x="10" y="3" width="3" height="8" rx="1.5" />
@@ -85,18 +91,21 @@
             </button>
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav me-lg-auto">
-                    <li class="nav-item"><a class="nav-link @(currentController == "Events" && !isHome ? "active" : null)" href="~/Events#discovery">Browse events</a></li>
-                    @if (User.IsInRole(AppRoles.Student))
+                    @if (canBrowseEvents)
+                    {
+                        <li class="nav-item"><a class="nav-link @(currentController == "Events" && !isHome ? "active" : null)" href="~/Events#discovery">Browse events</a></li>
+                    }
+                    @if (isStudent)
                     {
                         <li class="nav-item"><a class="nav-link @(currentController == "Bookmarks" && currentAction == "Schedule" ? "active" : null)" asp-controller="Bookmarks" asp-action="Schedule">Calendar</a></li>
                         <li class="nav-item"><a class="nav-link @(currentController == "Bookmarks" && currentAction == "Mine" ? "active" : null)" asp-controller="Bookmarks" asp-action="Mine">Bookmarks</a></li>
                         <li class="nav-item"><a class="nav-link @(currentController == "Registrations" ? "active" : null)" asp-controller="Registrations" asp-action="Mine">My registrations</a></li>
                     }
-                    @if (User.IsInRole(AppRoles.Organization) || User.IsInRole(AppRoles.Administrator))
+                    @if (isOrg)
                     {
                         <li class="nav-item"><a class="nav-link @(currentController == "Organizations" ? "active" : null)" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a></li>
                     }
-                    @if (User.IsInRole(AppRoles.Administrator))
+                    @if (isAdmin)
                     {
                         <li class="nav-item"><a class="nav-link @(currentController == "Admin" ? "active" : null)" asp-controller="Admin" asp-action="Index">Admin</a></li>
                     }
@@ -171,7 +180,7 @@
     <div class="cci-footer-card">
         <div class="cci-footer-grid">
             <div class="cci-footer-about">
-                <a class="cci-footer-brand" asp-controller="Events" asp-action="Index">CCIScovery</a>
+                <a class="cci-footer-brand" asp-controller="@brandController" asp-action="@brandAction">CCIScovery</a>
                 <p class="cci-footer-campus small text-muted">College of Computer and Information Sciences &middot; Polytechnic University of the Philippines &ndash; Main Campus</p>
                 <p class="small text-muted mb-0">COMP 019 &middot; BSCS 2-4</p>
             </div>
@@ -179,7 +188,18 @@
                 <div class="cci-footer-col">
                     <p class="cci-footer-heading">Platform &amp; Help</p>
                     <ul class="cci-footer-links list-unstyled mb-0">
-                        <li><a href="~/Events#discovery">Browse events</a></li>
+                        @if (canBrowseEvents)
+                        {
+                            <li><a href="~/Events#discovery">Browse events</a></li>
+                        }
+                        else if (isOrg)
+                        {
+                            <li><a asp-controller="Organizations" asp-action="Manage">Organizer workspace</a></li>
+                        }
+                        else if (isAdmin)
+                        {
+                            <li><a asp-controller="Admin" asp-action="Index">Admin dashboard</a></li>
+                        }
                         <li><a asp-controller="Info" asp-action="Faq">FAQ &amp; Help</a></li>
                         <li><a asp-controller="Info" asp-action="Accessibility">Accessibility</a></li>
                     </ul>
