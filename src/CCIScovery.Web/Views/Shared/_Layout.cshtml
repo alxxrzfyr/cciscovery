@@ -52,11 +52,11 @@
                     }
                     @if (User.IsInRole(AppRoles.Organization) || User.IsInRole(AppRoles.Administrator))
                     {
-                        <li class="nav-item"><a class="nav-link" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a></li>
+                        <li class="nav-item"><a class="nav-link @(currentController == "Organizations" ? "active" : null)" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a></li>
                     }
                     @if (User.IsInRole(AppRoles.Administrator))
                     {
-                        <li class="nav-item"><a class="nav-link" asp-controller="Admin" asp-action="Index">Admin</a></li>
+                        <li class="nav-item"><a class="nav-link @(currentController == "Admin" ? "active" : null)" asp-controller="Admin" asp-action="Index">Admin</a></li>
                     }
                 </ul>
                 <ul class="navbar-nav cci-navbar-auth align-items-lg-center">

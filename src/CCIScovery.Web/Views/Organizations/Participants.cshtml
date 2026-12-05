@@ -10,7 +10,10 @@
         <h1 class="h2 fw-semibold mb-2">Event participants</h1>
         <p class="text-muted mb-0">Event: @Model.EventTitle</p>
     </div>
-    <a class="btn btn-outline-secondary py-2" asp-action="Manage">Back to workspace</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-cci-gold py-2" asp-controller="Attendance" asp-action="Scan" asp-route-eventId="@Model.EventId">Attendance check-in</a>
+        <a class="btn btn-outline-secondary py-2" asp-action="Manage">Back to workspace</a>
+    </div>
 </header>
 
 <dl class="row g-3 mb-4">

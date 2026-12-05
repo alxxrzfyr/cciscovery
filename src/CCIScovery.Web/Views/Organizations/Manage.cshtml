@@ -54,6 +54,10 @@ else
                                 <button type="submit" class="btn btn-cci-gold py-2">Submit for approval</button>
                             </form>
                         }
+                        @if (item.Status == EventStatus.Approved)
+                        {
+                            <a class="btn btn-cci-gold py-2" asp-controller="Attendance" asp-action="Scan" asp-route-eventId="@item.EventId">Check-in</a>
+                        }
                         <a class="btn btn-outline-secondary py-2" asp-action="Participants" asp-route-id="@item.EventId">Participants</a>
                     </div>
                 </div>
