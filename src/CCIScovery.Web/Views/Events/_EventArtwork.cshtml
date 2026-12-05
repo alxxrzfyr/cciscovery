@@ -1,0 +1,15 @@
+@model CCIScovery.Web.Models.Enums.EventCategory
+@{
+    var tone = Model switch
+    {
+        EventCategory.Hackathon => "cci-artwork-grid",
+        EventCategory.TechTalk => "cci-artwork-signal",
+        EventCategory.Seminar => "cci-artwork-arch",
+        EventCategory.GeneralAssembly or EventCategory.CommunityEvent => "cci-artwork-orbit",
+        _ => "cci-artwork-print"
+    };
+}
+
+<div class="cci-event-artwork @tone" aria-hidden="true">
+    <span>@Model.Label()</span>
+</div>

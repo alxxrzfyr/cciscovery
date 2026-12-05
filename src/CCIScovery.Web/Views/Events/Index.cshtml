@@ -12,6 +12,7 @@
     var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
     var isStudent = User.IsInRole(AppRoles.Student);
     var isLanding = Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
+    ViewData["EventDiscovery"] = true;
     if (isLanding)
     {
         ViewData["Title"] = "PUP CCIS campus events";
@@ -23,107 +24,109 @@
     <partial name="_CampusLanding" model="Model" />
 }
 
-<header id="discovery" class="cci-discovery-head" tabindex="-1">
-    @if (isLanding)
-    {
-        <h2 class="cci-display mb-2">Discover technology events</h2>
-    }
-    else
-    {
-        <p class="cci-kicker mb-2">PUP CCIS events</p>
-        <h1 class="cci-display mb-2">Discover technology events</h1>
-    }
-    <p class="text-body-tertiary mb-0">Workshops, seminars and talks hosted by PUP CCIS organizations</p>
-</header>
+<div class="@(!isLanding ? "cci-discovery-feature" : null)">
+    <header id="discovery" class="cci-discovery-head" tabindex="-1">
+        @if (isLanding)
+        {
+            <h2 class="cci-display mb-2">Discover technology events</h2>
+        }
+        else
+        {
+            <p class="cci-campus-label"><span aria-hidden="true"></span> PUP CCIS event guide</p>
+            <h1 class="cci-display mb-2">Explore campus events</h1>
+        }
+        <p class="text-body-tertiary mb-0">Workshops, seminars and talks hosted by PUP CCIS organizations</p>
+    </header>
 
-<form method="get" asp-controller="Events" asp-action="Index" class="cci-card p-3 p-sm-4 mb-4" role="search" aria-label="Find events">
-    <div class="cci-discovery-search">
-        <div>
-            <label class="form-label small fw-semibold" for="Search">Search</label>
-            <input class="form-control" type="search" id="Search" name="Search" value="@c.Search" placeholder="Title, venue or organization" />
+    <form method="get" asp-controller="Events" asp-action="Index" class="cci-card cci-search-panel p-3 p-sm-4 mb-4" role="search" aria-label="Find events">
+        <div class="cci-discovery-search">
+            <div>
+                <label class="form-label small fw-semibold" for="Search">Search</label>
+                <input class="form-control" type="search" id="Search" name="Search" value="@c.Search" placeholder="Title, venue or organization" />
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-cci-gold py-2 px-4">Apply filters</button>
+                <a class="btn btn-outline-secondary py-2 px-3" asp-controller="Events" asp-action="Index" asp-fragment="discovery">Clear</a>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-cci-gold py-2 px-4">Apply filters</button>
-            <a class="btn btn-outline-secondary py-2 px-3" asp-controller="Events" asp-action="Index" asp-fragment="discovery">Clear</a>
-        </div>
-    </div>
-    <details class="cci-filter-details" open="@(c.OrganizationId.HasValue || c.Category.HasValue || c.EventType.HasValue || c.DateFrom.HasValue || c.DateTo.HasValue)">
-        <summary>More filters</summary>
-        <div class="row g-3 pb-2">
-            <div class="col-12 col-sm-4">
-                <label class="form-label small fw-semibold" for="OrganizationId">Organization</label>
-                <select class="form-select" id="OrganizationId" name="OrganizationId">
-                    <option value="">All organizations</option>
-                    @foreach (var org in Model.Organizations)
+        <details class="cci-filter-details" open="@(c.OrganizationId.HasValue || c.Category.HasValue || c.EventType.HasValue || c.DateFrom.HasValue || c.DateTo.HasValue)">
+            <summary>More filters</summary>
+            <div class="row g-3 pb-2">
+                <div class="col-12 col-sm-4">
+                    <label class="form-label small fw-semibold" for="OrganizationId">Organization</label>
+                    <select class="form-select" id="OrganizationId" name="OrganizationId">
+                        <option value="">All organizations</option>
+                        @foreach (var org in Model.Organizations)
+                        {
+                            <option value="@org.OrganizationId" selected="@(c.OrganizationId == org.OrganizationId)">@org.ShortCode</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-sm-4">
+                    <label class="form-label small fw-semibold" for="Category">Category</label>
+                    <select class="form-select" id="Category" name="Category">
+                        <option value="">All categories</option>
+                        @foreach (var value in Enum.GetValues<EventCategory>())
+                        {
+                            <option value="@value" selected="@(c.Category == value)">@value.Label()</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-sm-4">
+                    <label class="form-label small fw-semibold" for="EventType">Event type</label>
+                    <select class="form-select" id="EventType" name="EventType">
+                        <option value="">All types</option>
+                        @foreach (var value in Enum.GetValues<EventType>())
+                        {
+                            <option value="@value" selected="@(c.EventType == value)">@value.Label()</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label class="form-label small fw-semibold" for="DateFrom">From date</label>
+                    <input class="form-control" type="date" id="DateFrom" name="DateFrom" value="@dateFrom" />
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label class="form-label small fw-semibold" for="DateTo">To date</label>
+                    <input class="form-control" type="date" id="DateTo" name="DateTo" value="@dateTo" />
+                </div>
+            </div>
+        </details>
+        @if (hasFilters)
+        {
+            <div class="border-top mt-3 pt-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
+                <ul class="list-inline d-flex flex-wrap align-items-center gap-2 mb-0" aria-label="Active filters">
+                    @if (hasSearch)
                     {
-                        <option value="@org.OrganizationId" selected="@(c.OrganizationId == org.OrganizationId)">@org.ShortCode</option>
+                        <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border text-wrap text-break">Search: @(c.Search?.Trim())</li>
                     }
-                </select>
-            </div>
-            <div class="col-6 col-sm-4">
-                <label class="form-label small fw-semibold" for="Category">Category</label>
-                <select class="form-select" id="Category" name="Category">
-                    <option value="">All categories</option>
-                    @foreach (var value in Enum.GetValues<EventCategory>())
+                    @if (c.OrganizationId is { } organizationId)
                     {
-                        <option value="@value" selected="@(c.Category == value)">@value.Label()</option>
+                        var organization = Model.Organizations.FirstOrDefault(org => org.OrganizationId == organizationId);
+                        <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">Organization: @(organization?.ShortCode ?? organizationId.ToString(CultureInfo.InvariantCulture))</li>
                     }
-                </select>
-            </div>
-            <div class="col-6 col-sm-4">
-                <label class="form-label small fw-semibold" for="EventType">Event type</label>
-                <select class="form-select" id="EventType" name="EventType">
-                    <option value="">All types</option>
-                    @foreach (var value in Enum.GetValues<EventType>())
+                    @if (c.Category is { } category)
                     {
-                        <option value="@value" selected="@(c.EventType == value)">@value.Label()</option>
+                        <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">Category: @category.Label()</li>
                     }
-                </select>
+                    @if (c.EventType is { } eventType)
+                    {
+                        <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">Event type: @eventType.Label()</li>
+                    }
+                    @if (c.DateFrom is { } from)
+                    {
+                        <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">From: @from.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</li>
+                    }
+                    @if (c.DateTo is { } to)
+                    {
+                        <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">To: @to.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</li>
+                    }
+                </ul>
+                <a class="small" asp-controller="Events" asp-action="Index" asp-fragment="discovery">Clear filters</a>
             </div>
-            <div class="col-12 col-sm-6">
-                <label class="form-label small fw-semibold" for="DateFrom">From date</label>
-                <input class="form-control" type="date" id="DateFrom" name="DateFrom" value="@dateFrom" />
-            </div>
-            <div class="col-12 col-sm-6">
-                <label class="form-label small fw-semibold" for="DateTo">To date</label>
-                <input class="form-control" type="date" id="DateTo" name="DateTo" value="@dateTo" />
-            </div>
-        </div>
-    </details>
-    @if (hasFilters)
-    {
-        <div class="border-top mt-3 pt-3 d-flex flex-wrap gap-2 align-items-center justify-content-between">
-            <ul class="list-inline d-flex flex-wrap align-items-center gap-2 mb-0" aria-label="Active filters">
-                @if (hasSearch)
-                {
-                    <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border text-wrap text-break">Search: @(c.Search?.Trim())</li>
-                }
-                @if (c.OrganizationId is { } organizationId)
-                {
-                    var organization = Model.Organizations.FirstOrDefault(org => org.OrganizationId == organizationId);
-                    <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">Organization: @(organization?.ShortCode ?? organizationId.ToString(CultureInfo.InvariantCulture))</li>
-                }
-                @if (c.Category is { } category)
-                {
-                    <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">Category: @category.Label()</li>
-                }
-                @if (c.EventType is { } eventType)
-                {
-                    <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">Event type: @eventType.Label()</li>
-                }
-                @if (c.DateFrom is { } from)
-                {
-                    <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">From: @from.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</li>
-                }
-                @if (c.DateTo is { } to)
-                {
-                    <li class="badge rounded-pill bg-body-tertiary text-body-tertiary border">To: @to.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)</li>
-                }
-            </ul>
-            <a class="small" asp-controller="Events" asp-action="Index" asp-fragment="discovery">Clear filters</a>
-        </div>
-    }
-</form>
+        }
+    </form>
+</div>
 
 <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
     <p class="mb-0 fw-semibold" aria-live="polite">@Model.TotalCount upcoming @(Model.TotalCount == 1 ? "event" : "events")</p>
@@ -165,42 +168,45 @@ else
                             var remainingSeats = e.RemainingSeats;
                             var seatClass = remainingSeats == 0 ? "seat-badge-full" : remainingSeats <= 5 ? "seat-badge-low" : "seat-badge-open";
 
-                            <article class="cci-card event-card p-3 p-md-4">
-                                <div class="d-flex flex-wrap gap-2 mb-2">
-                                    <span class="badge badge-org">@e.OrganizationShortCode</span>
-                                    <span class="badge bg-body-tertiary text-body-tertiary border">@e.Category.Label()</span>
-                                    <span class="badge bg-body-tertiary text-body-tertiary border">@e.EventType.Label()</span>
-                                </div>
-                                <h2 class="h5 card-title"><a class="text-break" asp-controller="Events" asp-action="Details" asp-route-id="@e.EventId">@e.Title</a></h2>
-                                <p class="small text-muted text-break mb-3">Hosted by @e.OrganizationName</p>
-                                <div class="d-flex flex-column flex-sm-row flex-wrap justify-content-between align-items-start align-items-sm-end gap-2">
-                                    <div class="small text-body-tertiary">
-                                        <p class="mb-1"><time datetime="@startTime">@starts.ToString("h:mm tt", CultureInfo.InvariantCulture)</time> &ndash; <time datetime="@endTime">@ends.ToString(endFormat, CultureInfo.InvariantCulture)</time></p>
-                                        <p class="mb-0 text-break">@e.Venue</p>
+                            <article class="card event-card cci-explore-card">
+                                <partial name="_EventArtwork" model="e.Category" />
+                                <div class="card-body cci-explore-card-body">
+                                    <div class="d-flex flex-wrap gap-2 mb-2">
+                                        <span class="badge badge-org">@e.OrganizationShortCode</span>
+                                        <span class="badge bg-body-tertiary text-body-tertiary border">@e.Category.Label()</span>
+                                        <span class="badge bg-body-tertiary text-body-tertiary border">@e.EventType.Label()</span>
                                     </div>
-                                    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
-                                        @if (isStudent)
-                                        {
-                                            <form asp-controller="Bookmarks" asp-action="Toggle" method="post" class="m-0">
-                                                <input type="hidden" name="eventId" value="@e.EventId" />
-                                                <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                                <button type="submit" class="btn btn-outline-secondary py-2 cci-bookmark-btn" aria-label="Bookmark @e.Title">
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                                                        <path d="M6 4.5h12a1 1 0 0 1 1 1V21l-7-3.5L5 21V5.5a1 1 0 0 1 1-1Z" />
-                                                    </svg>
-                                                    Bookmark
-                                                </button>
-                                            </form>
-                                            @if (remainingSeats > 0)
+                                    <h2 class="h5 card-title"><a class="text-break" asp-controller="Events" asp-action="Details" asp-route-id="@e.EventId">@e.Title</a></h2>
+                                    <p class="small text-muted text-break mb-3">Hosted by @e.OrganizationName</p>
+                                    <div class="d-flex flex-column flex-sm-row flex-wrap justify-content-between align-items-start align-items-sm-end gap-2">
+                                        <div class="small text-body-tertiary">
+                                            <p class="mb-1"><time datetime="@startTime">@starts.ToString("h:mm tt", CultureInfo.InvariantCulture)</time> &ndash; <time datetime="@endTime">@ends.ToString(endFormat, CultureInfo.InvariantCulture)</time></p>
+                                            <p class="mb-0 text-break">@e.Venue</p>
+                                        </div>
+                                        <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+                                            @if (isStudent)
                                             {
-                                                <form asp-controller="Registrations" asp-action="Create" method="post" class="m-0">
+                                                <form asp-controller="Bookmarks" asp-action="Toggle" method="post" class="m-0">
                                                     <input type="hidden" name="eventId" value="@e.EventId" />
                                                     <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                                    <button type="submit" class="btn btn-cci-gold py-2 px-3">Register</button>
+                                                    <button type="submit" class="btn btn-outline-secondary py-2 cci-bookmark-btn" aria-label="Bookmark @e.Title">
+                                                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                                            <path d="M6 4.5h12a1 1 0 0 1 1 1V21l-7-3.5L5 21V5.5a1 1 0 0 1 1-1Z" />
+                                                        </svg>
+                                                        Bookmark
+                                                    </button>
                                                 </form>
+                                                @if (remainingSeats > 0)
+                                                {
+                                                    <form asp-controller="Registrations" asp-action="Create" method="post" class="m-0">
+                                                        <input type="hidden" name="eventId" value="@e.EventId" />
+                                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                        <button type="submit" class="btn btn-cci-gold py-2 px-3">Register</button>
+                                                    </form>
+                                                }
                                             }
-                                        }
-                                        <span class="badge @seatClass">@(remainingSeats == 0 ? "Full" : $"{remainingSeats} of {e.Capacity} seats left")</span>
+                                            <span class="badge @seatClass">@(remainingSeats == 0 ? "Full" : $"{remainingSeats} of {e.Capacity} seats left")</span>
+                                        </div>
                                     </div>
                                 </div>
                             </article>

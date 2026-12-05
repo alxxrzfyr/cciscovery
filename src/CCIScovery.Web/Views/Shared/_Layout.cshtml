@@ -25,7 +25,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100 @(ViewData["EventDiscovery"] is true ? "cci-event-discovery" : null)">
 <a class="cci-skip-link visually-hidden-focusable" href="#main-content">Skip to main content</a>
 <header class="cci-site-header sticky-top">
     <nav class="navbar navbar-expand-lg cci-navbar" aria-label="Main navigation">
@@ -124,6 +124,13 @@
         </div>
         <p class="small text-muted mb-0">COMP 019 · BSCS 2-4</p>
     </div>
+    @if (isHome)
+    {
+        <p class="small text-muted">
+            Campus photo by <a href="https://commons.wikimedia.org/wiki/File:PUP_Main_Entrance,_Santa_Mesa,_Manila,_Jul_2026.jpg">Ralff Nestor Nacor</a>
+            · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · Resized
+        </p>
+    }
 </footer>
 
 <script src="~/lib/jquery/dist/jquery.min.js"></script>

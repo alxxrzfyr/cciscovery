@@ -27,6 +27,7 @@
 <div class="cci-event-detail">
     <div>
         <article class="cci-card cci-event-story">
+            <partial name="_EventArtwork" model="Model.Category" />
             <header class="cci-event-title">
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     <span class="badge badge-org">@Model.OrganizationShortCode</span>
@@ -44,7 +45,7 @@
     </div>
 
     <aside class="cci-event-rail" aria-label="Event information">
-        <div class="cci-glass-card p-3 p-sm-4">
+        <div class="cci-glass-card cci-rsvp-panel p-3 p-sm-4">
             <section aria-labelledby="event-schedule">
                 <h2 id="event-schedule" class="h5 mb-1">Schedule</h2>
                 <p class="small text-muted mb-3">Philippine time (UTC+8)</p>
