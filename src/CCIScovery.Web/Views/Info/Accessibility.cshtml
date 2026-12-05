@@ -1,0 +1,33 @@
+@{
+    ViewData["Title"] = "Accessibility";
+}
+
+<article class="cci-info-doc">
+    <a class="cci-auth-home-link mb-3" asp-controller="Events" asp-action="Index">&larr; Back to events</a>
+
+    <header class="cci-info-head mb-4">
+        <p class="cci-kicker mb-2">Accessibility &middot; WCAG 2.2 Level AA</p>
+        <h1>Accessibility Statement</h1>
+        <p class="text-muted mb-0">Our commitment to making CCIScovery usable for every student, organizer, and administrator at PUP CCIS.</p>
+    </header>
+
+    <section class="cci-card p-4 mb-3">
+        <h2 class="h5 fw-semibold mb-2">Conformance target</h2>
+        <p class="mb-0">CCIScovery is designed and tested against the <strong>Web Content Accessibility Guidelines (WCAG) 2.2 Level AA</strong> standard so campus event discovery, registration, schedule tracking, and QR attendance work reliably across assistive technologies and mobile devices.</p>
+    </section>
+
+    <section class="cci-card p-4 mb-3">
+        <h2 class="h5 fw-semibold mb-2">Implemented accessibility features</h2>
+        <ul class="mb-0">
+            <li><strong>Keyboard navigation:</strong> Skip-to-main-content link on every page, logical heading order, and high-visibility focus outlines (<code>:focus-visible</code>) that remain unobstructed beneath the sticky header.</li>
+            <li><strong>Semantic landmarks:</strong> Named navigation regions (main navigation and footer navigation), explicit form labels, and ARIA live announcements for status alerts and copy actions.</li>
+            <li><strong>Color contrast &amp; typography:</strong> Dark-theme text, badges, form controls, and buttons meet or exceed WCAG AA contrast (at least 4.5:1), and QR tickets render on a pure white quiet-zone plate for reliable scanning.</li>
+            <li><strong>Responsive &amp; touch friendly:</strong> Tested down to 375px mobile width with zero horizontal overflow, generous touch targets (44px+ on primary controls), and support for <code>prefers-reduced-motion</code>.</li>
+        </ul>
+    </section>
+
+    <section class="cci-card p-4 mb-0">
+        <h2 class="h5 fw-semibold mb-2">Reporting an accessibility barrier</h2>
+        <p class="mb-0">If you encounter a barrier while browsing events, registering, or viewing your attendance pass, please report the page URL and issue to a CCIScovery coordinator or CCIS administrator so we can address it promptly.</p>
+    </section>
+</article>

@@ -19,6 +19,12 @@
         (Text: TempData["ErrorMessage"] as string, Style: "alert-danger", Role: "alert"),
         (Text: TempData["InfoMessage"] as string, Style: "alert-info", Role: "status")
     };
+    var mainClass = isAccountForm
+        ? "cci-auth-main flex-grow-1"
+        : isHome
+            ? "container flex-grow-1 cci-home-main pb-4"
+            : "container flex-grow-1 py-4 py-lg-5";
+    var hasFlash = flashMessages.Any(m => !string.IsNullOrWhiteSpace(m.Text));
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark" data-type="software">
@@ -37,6 +43,8 @@
 </head>
 <body class="d-flex flex-column min-vh-100 @area @(isHome ? "cci-area-home" : null)">
 <a class="cci-skip-link visually-hidden-focusable" href="#main-content">Skip to main content</a>
+@if (!isAccountForm)
+{
 <header class="cci-site-header sticky-top">
     <nav class="navbar navbar-expand-lg cci-navbar" aria-label="Main navigation">
         <div class="container">
@@ -97,20 +105,24 @@
         </div>
     </nav>
 </header>
+}
 
-<main id="main-content" class="container flex-grow-1 @(isHome ? "cci-home-main pb-4" : "py-4 py-lg-5")" tabindex="-1">
-    <div class="cci-flash-stack">
-        @foreach (var flash in flashMessages)
-        {
-            if (!string.IsNullOrWhiteSpace(flash.Text))
+<main id="main-content" class="@mainClass" tabindex="-1">
+    @if (hasFlash)
+    {
+        <div class="cci-flash-stack @(isAccountForm ? "cci-auth-flash" : null)">
+            @foreach (var flash in flashMessages)
             {
-                <div class="alert @flash.Style alert-dismissible fade show" role="@flash.Role">
-                    @flash.Text
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
-                </div>
+                if (!string.IsNullOrWhiteSpace(flash.Text))
+                {
+                    <div class="alert @flash.Style alert-dismissible fade show" role="@flash.Role">
+                        @flash.Text
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
+                    </div>
+                }
             }
-        }
-    </div>
+        </div>
+    }
     @if (inAdmin)
     {
         <div class="cci-admin-shell">
@@ -137,22 +149,47 @@
     }
 </main>
 
+@if (!isAccountForm)
+{
 <footer class="container mt-auto pb-4">
     <div class="cci-footer-card">
-        <div>
-            <a class="cci-footer-brand" href="~/">CCIScovery</a>
-            <p class="cci-footer-campus small text-muted">College of Computer and Information Sciences · PUP Main Campus</p>
+        <div class="cci-footer-grid">
+            <div class="cci-footer-about">
+                <a class="cci-footer-brand" asp-controller="Events" asp-action="Index">CCIScovery</a>
+                <p class="cci-footer-campus small text-muted">College of Computer and Information Sciences &middot; Polytechnic University of the Philippines &ndash; Main Campus</p>
+                <p class="small text-muted mb-0">COMP 019 &middot; BSCS 2-4</p>
+            </div>
+            <nav class="cci-footer-nav" aria-label="Footer navigation">
+                <div class="cci-footer-col">
+                    <p class="cci-footer-heading">Platform &amp; Help</p>
+                    <ul class="cci-footer-links list-unstyled mb-0">
+                        <li><a asp-controller="Events" asp-action="Index" asp-fragment="discovery">Browse events</a></li>
+                        <li><a asp-controller="Info" asp-action="Faq">FAQ &amp; Help</a></li>
+                        <li><a asp-controller="Info" asp-action="Accessibility">Accessibility</a></li>
+                    </ul>
+                </div>
+                <div class="cci-footer-col">
+                    <p class="cci-footer-heading">Trust &amp; Legal</p>
+                    <ul class="cci-footer-links list-unstyled mb-0">
+                        <li><a asp-controller="Info" asp-action="Privacy">Privacy Notice</a></li>
+                        <li><a asp-controller="Info" asp-action="Terms">Terms of Service</a></li>
+                    </ul>
+                </div>
+            </nav>
         </div>
-        <p class="small text-muted mb-0">COMP 019 · BSCS 2-4</p>
+        <div class="cci-footer-bottom">
+            <p class="small text-muted mb-0">&copy; 2026 CCIScovery &middot; PUP Main Campus CCIS</p>
+            @if (isHome)
+            {
+                <p class="small text-muted mb-0">
+                    Campus photo by <a href="https://commons.wikimedia.org/wiki/File:PUP_Main_Entrance,_Santa_Mesa,_Manila,_Jul_2026.jpg">Ralff Nestor Nacor</a>
+                    &middot; <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> &middot; Resized
+                </p>
+            }
+        </div>
     </div>
-    @if (isHome)
-    {
-        <p class="small text-muted">
-            Campus photo by <a href="https://commons.wikimedia.org/wiki/File:PUP_Main_Entrance,_Santa_Mesa,_Manila,_Jul_2026.jpg">Ralff Nestor Nacor</a>
-            · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · Resized
-        </p>
-    }
 </footer>
+}
 
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

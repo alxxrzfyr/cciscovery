@@ -1,0 +1,48 @@
+@{
+    ViewData["Title"] = "Privacy Notice";
+}
+
+<article class="cci-info-doc">
+    <a class="cci-auth-home-link mb-3" asp-controller="Events" asp-action="Index">&larr; Back to events</a>
+
+    <header class="cci-info-head mb-4">
+        <p class="cci-kicker mb-2">Trust &amp; Legal &middot; RA 10173</p>
+        <h1>Privacy Notice</h1>
+        <p class="text-muted mb-0">How CCIScovery collects, uses, and protects your personal information at PUP Main Campus &ndash; CCIS. Last updated December 2026.</p>
+    </header>
+
+    <section class="cci-card p-4 mb-3">
+        <h2 class="h5 fw-semibold mb-2">1. Who operates CCIScovery</h2>
+        <p class="mb-0">CCIScovery is a campus event discovery, registration, and QR attendance web application developed for the College of Computer and Information Sciences (CCIS), Polytechnic University of the Philippines &ndash; Main Campus (COMP 019 &middot; BSCS 2-4).</p>
+    </section>
+
+    <section class="cci-card p-4 mb-3">
+        <h2 class="h5 fw-semibold mb-2">2. Information we collect</h2>
+        <ul class="mb-0">
+            <li><strong>Account details:</strong> Full name, email address, hashed password, assigned campus role, and optional student number.</li>
+            <li><strong>Event activity:</strong> Confirmed or cancelled event registrations, bookmarked events, and timestamps recorded in UTC (displayed in Philippine Time, UTC+8).</li>
+            <li><strong>Attendance verification:</strong> An opaque, randomly generated QR check-in token per confirmed registration and the check-in status/timestamp when scanned by an authorized organizer or administrator.</li>
+        </ul>
+    </section>
+
+    <section class="cci-card p-4 mb-3">
+        <h2 class="h5 fw-semibold mb-2">3. Why we use your data</h2>
+        <p class="mb-0">We process personal data solely to authenticate your account, manage event seat capacity and registrations, build your personal conflict-aware schedule, and verify event attendance on site. We do not sell, rent, or share your information with advertisers.</p>
+    </section>
+
+    <section class="cci-card p-4 mb-3">
+        <h2 class="h5 fw-semibold mb-2">4. Essential cookies only</h2>
+        <p class="mb-0">CCIScovery uses strictly necessary first-party cookies for ASP.NET Core Identity sign-in sessions and cross-site request forgery (antiforgery) protection. We do not use third-party advertising trackers or cross-site analytics cookies.</p>
+    </section>
+
+    <section class="cci-card p-4 mb-3">
+        <h2 class="h5 fw-semibold mb-2">5. Security &amp; access boundaries</h2>
+        <p class="mb-0">Passwords are salted and hashed via ASP.NET Core Identity. QR attendance tickets encode only an opaque random check-in token (never your name, email, or student number). Organization representatives may view participant rosters only for events hosted by their own organization.</p>
+    </section>
+
+    <section class="cci-card p-4 mb-0">
+        <h2 class="h5 fw-semibold mb-2">6. Your rights under RA 10173</h2>
+        <p class="mb-2">Under the Philippine Data Privacy Act of 2012 (Republic Act No. 10173, Section 16), you have the right to be informed, access your personal data, request correction of inaccurate records, object to processing, and request erasure or blocking of your account data.</p>
+        <p class="mb-0 text-muted small">To exercise your data privacy rights or ask questions about this notice, coordinate with a CCIScovery administrator at the PUP CCIS office or via your student organization coordinator.</p>
+    </section>
+</article>

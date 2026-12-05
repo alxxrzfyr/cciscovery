@@ -18,13 +18,76 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    button.setAttribute("aria-pressed", String(input.type === "text"));
+    const showLabel = button.getAttribute("aria-label") || "Show password";
+    const hideLabel = showLabel.replace(/^Show/i, "Hide");
+    const syncButton = (visible) => {
+      button.setAttribute("aria-pressed", String(visible));
+      button.setAttribute("aria-label", visible ? hideLabel : showLabel);
+      button.textContent = visible ? "Hide" : "Show";
+    };
+
+    syncButton(input.type === "text");
     button.addEventListener("click", (event) => {
       event.preventDefault();
       const visible = input.type === "password";
       input.type = visible ? "text" : "password";
-      button.setAttribute("aria-pressed", String(visible));
+      syncButton(visible);
     });
+  });
+
+  document.querySelectorAll("[data-password-rules]").forEach((list) => {
+    const targetId = list.getAttribute("data-password-rules");
+    const input = targetId ? document.getElementById(targetId) : null;
+    if (!(input instanceof HTMLInputElement)) {
+      return;
+    }
+
+    const checks = {
+      length: (v) => v.length >= 8,
+      upper: (v) => /[A-Z]/.test(v),
+      lower: (v) => /[a-z]/.test(v),
+      digit: (v) => /[0-9]/.test(v),
+      symbol: (v) => /[^A-Za-z0-9]/.test(v),
+    };
+
+    const syncRules = () => {
+      const value = input.value;
+      list.querySelectorAll("[data-rule]").forEach((item) => {
+        const key = item.getAttribute("data-rule");
+        const met = Boolean(key && checks[key]?.(value));
+        item.classList.toggle("is-met", met);
+      });
+    };
+
+    input.addEventListener("input", syncRules);
+    syncRules();
+  });
+
+  document.querySelectorAll("[data-password-match]").forEach((status) => {
+    const passwordId = status.getAttribute("data-password-match");
+    const confirmId = status.getAttribute("data-password-confirm");
+    const password = passwordId ? document.getElementById(passwordId) : null;
+    const confirm = confirmId ? document.getElementById(confirmId) : null;
+    if (!(password instanceof HTMLInputElement) || !(confirm instanceof HTMLInputElement)) {
+      return;
+    }
+
+    const syncMatch = () => {
+      if (!confirm.value) {
+        status.textContent = "";
+        status.classList.remove("is-match", "is-mismatch");
+        return;
+      }
+
+      const matches = password.value === confirm.value;
+      status.textContent = matches ? "Passwords match" : "Passwords do not match yet";
+      status.classList.toggle("is-match", matches);
+      status.classList.toggle("is-mismatch", !matches);
+    };
+
+    password.addEventListener("input", syncMatch);
+    confirm.addEventListener("input", syncMatch);
+    syncMatch();
   });
 
   const formatStudentNumber = (input) => {
@@ -143,5 +206,63 @@ document.addEventListener("DOMContentLoaded", () => {
     if (scanInput.value) {
       scanInput.select();
     }
+  }
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finePointer = window.matchMedia("(pointer: fine)").matches;
+  if (!reducedMotion && finePointer) {
+    document.querySelectorAll("[data-parallax-scene]").forEach((scene) => {
+      const items = Array.from(scene.querySelectorAll("[data-parallax-depth]"));
+      if (items.length === 0) {
+        return;
+      }
+
+      let targetX = 0;
+      let targetY = 0;
+      let currentX = 0;
+      let currentY = 0;
+      let rafId = 0;
+
+      const tick = () => {
+        currentX += (targetX - currentX) * 0.09;
+        currentY += (targetY - currentY) * 0.09;
+
+        items.forEach((item) => {
+          const depth = Number.parseFloat(item.getAttribute("data-parallax-depth") || "0.75");
+          item.style.setProperty("--px", `${(currentX * depth).toFixed(2)}px`);
+          item.style.setProperty("--py", `${(currentY * depth).toFixed(2)}px`);
+        });
+
+        if (Math.abs(targetX - currentX) > 0.05 || Math.abs(targetY - currentY) > 0.05) {
+          rafId = window.requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
+      };
+
+      const schedule = () => {
+        if (!rafId) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      };
+
+      scene.addEventListener("pointermove", (event) => {
+        const rect = scene.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) {
+          return;
+        }
+        const normX = (event.clientX - rect.left) / rect.width - 0.5;
+        const normY = (event.clientY - rect.top) / rect.height - 0.5;
+        targetX = normX * 22;
+        targetY = normY * 18;
+        schedule();
+      });
+
+      scene.addEventListener("pointerleave", () => {
+        targetX = 0;
+        targetY = 0;
+        schedule();
+      });
+    });
   }
 });

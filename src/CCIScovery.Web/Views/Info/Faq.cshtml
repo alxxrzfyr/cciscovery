@@ -1,0 +1,57 @@
+@{
+    ViewData["Title"] = "FAQ & Help";
+}
+
+<article class="cci-info-doc">
+    <a class="cci-auth-home-link mb-3" asp-controller="Events" asp-action="Index">&larr; Back to events</a>
+
+    <header class="cci-info-head mb-4">
+        <p class="cci-kicker mb-2">Help &amp; Support</p>
+        <h1>Frequently Asked Questions</h1>
+        <p class="text-muted mb-0">Quick answers for students, CCIS organization officers, and event check-in volunteers.</p>
+    </header>
+
+    <div class="cci-faq-list vstack gap-3">
+        <details class="cci-card cci-faq-item" open>
+            <summary class="cci-faq-summary">How do I register for a CCIS event?</summary>
+            <div class="cci-faq-body">
+                <p class="mb-0">Browse approved events from the home page, open any event with seats remaining before its registration deadline, and sign in with your Student account to click <strong>Register for this event</strong>. Your confirmed seat appears immediately under <strong>My registrations</strong>.</p>
+            </div>
+        </details>
+
+        <details class="cci-card cci-faq-item">
+            <summary class="cci-faq-summary">Can I cancel my registration and re-register later?</summary>
+            <div class="cci-faq-body">
+                <p class="mb-0">Yes. Open the event page or <strong>My registrations</strong> and select <strong>Cancel registration</strong> to release your seat. If seats are still open before the deadline, you can register again and receive a fresh QR check-in token.</p>
+            </div>
+        </details>
+
+        <details class="cci-card cci-faq-item">
+            <summary class="cci-faq-summary">How does personal schedule conflict detection work?</summary>
+            <div class="cci-faq-body">
+                <p class="mb-0">Your <strong>Calendar</strong> (<code>/Schedule</code>) automatically merges your bookmarked events and confirmed registrations in Philippine Time (UTC+8). Whenever two events overlap in time, CCIScovery highlights both items with a conflict notice. Back-to-back events where one ends exactly as the next begins do not trigger a conflict.</p>
+            </div>
+        </details>
+
+        <details class="cci-card cci-faq-item">
+            <summary class="cci-faq-summary">How do I use my QR attendance ticket at the venue?</summary>
+            <div class="cci-faq-body">
+                <p class="mb-0">Open <strong>My registrations</strong> and select <strong>View attendance ticket</strong> for your confirmed event. Show the QR code on your screen to the event officer at check-in, or share the manual entry code displayed beneath it. Your QR code contains only an opaque check-in token and no personal details.</p>
+            </div>
+        </details>
+
+        <details class="cci-card cci-faq-item">
+            <summary class="cci-faq-summary">How do student organizations get Organizer access and publish events?</summary>
+            <div class="cci-faq-body">
+                <p class="mb-0">Create a standard student account first, then ask a CCIS administrator to assign your account to your recognized organization under <strong>Admin &rarr; Users</strong>. Once your organization is verified, you can draft events in the <strong>Organizer workspace</strong> and submit them for administrator approval.</p>
+            </div>
+        </details>
+
+        <details class="cci-card cci-faq-item">
+            <summary class="cci-faq-summary">What happens if an event QR pass is scanned twice?</summary>
+            <div class="cci-faq-body">
+                <p class="mb-0">Check-in is idempotent: a repeat scan informs the organizer that the registration is already checked in and preserves the original check-in timestamp.</p>
+            </div>
+        </details>
+    </div>
+</article>

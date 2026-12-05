@@ -1,4 +1,3 @@
-@using System.Globalization
 @model CCIScovery.Web.Models.ViewModels.EventListViewModel
 @{
     var featured = Model.Events.DistinctBy(item => item.Category).Take(5).ToArray();
@@ -9,15 +8,17 @@
         EventCategory.Hackathon,
         EventCategory.CommunityEvent
     ];
+    string[] depths = ["0.65", "1.05", "0.85", "1.15", "0.55", "0.95"];
+    var frameIndex = 0;
 }
 
-<section class="cci-campus-hero" aria-labelledby="campus-title" data-enter>
+<section class="cci-campus-hero" aria-labelledby="campus-title" data-enter data-parallax-scene>
     <div class="cci-campus-copy">
-        <p class="cci-campus-label"><span aria-hidden="true"></span> PUP CCIS · Sta. Mesa</p>
+        <p class="cci-campus-label"><span aria-hidden="true"></span> PUP CCIS &middot; Sta. Mesa</p>
         <h1 id="campus-title" class="cci-campus-title">Campus has<br /><em>plans.</em></h1>
         <p class="cci-campus-intro">Find a tech talk, build something at a workshop, or meet the people making things happen at CCIS.</p>
         <div class="cci-campus-actions">
-            <a class="btn btn-cci-gold" href="~/Events">Browse events <span aria-hidden="true">↗</span></a>
+            <a class="btn btn-cci-gold" href="~/Events">Browse events <span aria-hidden="true">&#8599;</span></a>
             @if (User.IsInRole(AppRoles.Student))
             {
                 <a class="btn btn-outline-secondary" asp-controller="Bookmarks" asp-action="Schedule">Open calendar</a>
@@ -31,22 +32,24 @@
     <div class="cci-campus-gallery" data-visual>
         @foreach (var item in featured)
         {
-            var local = PhilippineTime.ToLocal(item.StartDateUtc);
-            var date = local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            <a class="cci-campus-frame" asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId">
+            var depth = depths[frameIndex % depths.Length];
+            frameIndex++;
+            <a class="cci-campus-frame" asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId" aria-label="@item.Title" data-parallax-depth="@depth">
                 <partial name="_EventArtwork" model="item.Category" />
-                <div class="cci-campus-frame-label">
-                    <time datetime="@date">@local.ToString("dd MMM", CultureInfo.InvariantCulture)</time>
-                    <span>@item.Title</span>
-                </div>
             </a>
         }
-        <div class="cci-campus-frame cci-campus-location">
+        @{
+            var photoDepth = depths[frameIndex % depths.Length];
+            frameIndex++;
+        }
+        <div class="cci-campus-frame cci-campus-location" aria-hidden="true" data-parallax-depth="@photoDepth">
             <partial name="_CampusPhoto" />
         </div>
         @foreach (var category in categories.Except(featured.Select(item => item.Category)).Take(5 - featured.Length))
         {
-            <div class="cci-campus-frame cci-campus-decoration" aria-hidden="true">
+            var depth = depths[frameIndex % depths.Length];
+            frameIndex++;
+            <div class="cci-campus-frame cci-campus-decoration" aria-hidden="true" data-parallax-depth="@depth">
                 <partial name="_EventArtwork" model="category" />
             </div>
         }
@@ -59,7 +62,7 @@
             <p class="cci-board-caption">The CCIS noticeboard</p>
             <h2 id="board-title" class="cci-display mb-0">Find your scene</h2>
         </div>
-        <a class="cci-board-link" href="~/Events">See all events <span aria-hidden="true">↗</span></a>
+        <a class="cci-board-link" href="~/Events">See all events <span aria-hidden="true">&#8599;</span></a>
     </header>
     <div class="row row-cols-2 row-cols-lg-4 g-3">
         @foreach (var category in categories)
@@ -69,7 +72,7 @@
                     <partial name="_EventArtwork" model="category" />
                     <div class="card-body cci-poster-content">
                         <h3>@category.Label()</h3>
-                        <span class="cci-poster-arrow" aria-hidden="true">↗</span>
+                        <span class="cci-poster-arrow" aria-hidden="true">&#8599;</span>
                     </div>
                 </a>
             </div>
