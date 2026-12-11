@@ -38,7 +38,7 @@ In the [Azure Portal](https://portal.azure.com/) under your **Azure for Students
 2. Create an **Azure SQL Database**:
    - **Database name:** `CCIScoveryDb`
    - **Server:** Create new server (for example `sql-cciscovery-<unique>`), choose **Use SQL authentication**, and save your **Server admin login** and **Password** in a safe password manager (never commit them to Git).
-   - **Compute + storage:** Select the **Free SQL Database offer** (if eligible) or **Basic** tier.
+   - **Compute + storage:** Select the **Free SQL Database offer** (General Purpose Serverless with auto-pause enabled, configured to **Auto-pause / stop** when the free monthly vCore-seconds or storage limit is reached so your `$100` Azure for Students credits are never charged).
 3. Open your new **SQL server** → **Security → Networking**:
    - Under **Public network access**, choose **Selected networks**.
    - Check **Allow Azure services and resources to access this server** (required so Azure App Service can connect).
@@ -56,7 +56,7 @@ In the [Azure Portal](https://portal.azure.com/) under your **Azure for Students
    - **Publish:** `Code`
    - **Runtime stack:** `.NET 10 (LTS)`
    - **Operating System:** `Linux` (recommended for Azure for Students) or `Windows`
-   - **Pricing plan:** `B1` Basic (recommended for demos so the app stays responsive) or `F1` Free.
+   - **Pricing plan:** **`F1` Free** (60 CPU-minutes/day, 1 GB RAM, `$0`/month — recommended to preserve your `$100` Azure for Students credits). Because `F1` has no Always-On and Azure SQL Free auto-pauses when idle, open the live URL 1–2 minutes before a demo to warm it up.
 2. Open the **Web App → Settings → Environment variables**.
 3. Under **Connection strings**, add:
    - **Name:** `DefaultConnection`
@@ -86,16 +86,15 @@ In the [Azure Portal](https://portal.azure.com/) under your **Azure for Students
 
 ## Part 3: Deploy CCIScovery to Azure App Service
 
-### Option A: GitHub Actions (`deploy-azure.yml`, OIDC federated credentials)
+### Option A: GitHub Actions (`deploy-azure.yml`, OIDC-first with Publish Profile fallback)
 
-The repository includes [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml), configured for manual **Run workflow** dispatch with the `production` environment and a post-deploy `/health` smoke check:
+The repository includes [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml), configured for manual **Run workflow** dispatch with the `production` environment. Before deploying, it runs static verification (`dotnet csharpier check`, Release build `/warnaserror`, NuGet vulnerability scan, `verify-docs.mjs`) and all unit/integration tests (`dotnet test`), then runs post-deploy dynamic smoke checks (`/health`, `/`, `/Events`, `/Admin` auth redirect, and security headers):
 
-1. Create a Microsoft Entra App Registration / Managed Identity with a federated credential for your GitHub repository (`environment:production`) and grant it **Website Contributor** on the App Service.
-2. In GitHub → **Repository Settings → Secrets and variables → Actions**:
-   - Under **Variables**, add `AZURE_WEBAPP_NAME` = your App Service name (for example `cciscovery-pup`).
-   - Under **Secrets**, add `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`.
-3. In GitHub → **Actions → `deploy-azure` → Run workflow**, choose the target branch (`prod` or `dev`) and run.
-4. *(Optional later)* Uncomment the `push: branches: [prod]` lines in [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml) when you want every merge into `prod` to deploy automatically.
+1. **Required variable:** In GitHub → **Repository Settings → Secrets and variables → Actions → Variables**, add `AZURE_WEBAPP_NAME` = your App Service name (for example `cciscovery`). Optionally add `AZURE_WEBAPP_URL` if your App Service uses a regional or custom hostname.
+2. **Preferred auth (OIDC federated credentials):** Create a Microsoft Entra App Registration / Managed Identity with a federated credential for your GitHub repository (`environment:production`), grant it **Website Contributor** on the App Service, and add `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` under **Actions → Secrets**.
+3. **Fallback auth (Publish Profile):** If OIDC secrets are not configured yet, add `AZURE_WEBAPP_PUBLISH_PROFILE` under **Actions → Secrets**; the workflow uses OIDC automatically whenever all three OIDC secrets are present and falls back to `AZURE_WEBAPP_PUBLISH_PROFILE` otherwise.
+4. In GitHub → **Actions → `deploy-azure` → Run workflow**, choose the target branch (`prod` or `dev`) and run.
+5. *(Optional later)* Uncomment the `push: branches: [prod]` lines in [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml) when you want every merge into `prod` to deploy automatically.
 
 ### Option B: Visual Studio Publish
 

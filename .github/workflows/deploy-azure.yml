@@ -1,8 +1,10 @@
 name: deploy-azure
 
-# Ready-to-trigger Azure App Service deployment workflow (OIDC federated credentials).
-# Configure AZURE_WEBAPP_NAME (Repository Variable) and AZURE_CLIENT_ID / AZURE_TENANT_ID /
-# AZURE_SUBSCRIPTION_ID (Repository or Environment Secrets) in GitHub Settings.
+# Azure App Service deployment workflow with OIDC-first authentication and Publish Profile fallback.
+# Required: AZURE_WEBAPP_NAME (Repository or Environment Variable).
+# Auth (preferred): AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (OIDC secrets).
+# Auth (fallback): AZURE_WEBAPP_PUBLISH_PROFILE (Secret).
+# Optional: AZURE_WEBAPP_URL (Variable, overrides the post-deploy smoke test base URL).
 # You may optionally uncomment the push trigger below to auto-deploy when prod updates:
 #
 # on:
@@ -37,11 +39,29 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Restore local .NET tools
+        run: dotnet tool restore
+
+      - name: Static check - Verify C# formatting with CSharpier
+        run: dotnet csharpier check .
+
       - name: Restore NuGet packages
         run: dotnet restore CCIScovery.sln
 
-      - name: Build with warnings as errors
+      - name: Static check - Build with Roslyn analyzers and warnings as errors
         run: dotnet build CCIScovery.sln --no-restore --configuration Release /warnaserror
+
+      - name: Static check - Scan NuGet packages for known vulnerabilities
+        run: |
+          output=$(dotnet list CCIScovery.sln package --vulnerable --include-transitive)
+          echo "$output"
+          if echo "$output" | grep -qiE '>\s+(Critical|High|Moderate|Low)\s+'; then
+            echo "::error::Vulnerable NuGet packages detected."
+            exit 1
+          fi
+
+      - name: Static check - Verify documentation and repository hygiene
+        run: node scripts/verify-docs.mjs
 
       - name: Run unit and integration tests
         run: dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
@@ -49,33 +69,85 @@ jobs:
       - name: Publish CCIScovery.Web
         run: dotnet publish src/CCIScovery.Web/CCIScovery.Web.csproj --configuration Release --output ./publish
 
-      - name: Verify Azure OIDC deployment configuration
+      - name: Determine Azure deployment authentication mode
+        id: auth_mode
         env:
           AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
-          HAS_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID != '' }}
-          HAS_TENANT_ID: ${{ secrets.AZURE_TENANT_ID != '' }}
-          HAS_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID != '' }}
+          HAS_OIDC: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SUBSCRIPTION_ID != '' }}
+          HAS_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE != '' }}
         run: |
-          if [ -z "$AZURE_WEBAPP_NAME" ] || [ "$HAS_CLIENT_ID" != "true" ] || [ "$HAS_TENANT_ID" != "true" ] || [ "$HAS_SUBSCRIPTION_ID" != "true" ]; then
-            echo "::error::Configure AZURE_WEBAPP_NAME and OIDC secrets (AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID) before running deploy-azure."
+          if [ -z "$AZURE_WEBAPP_NAME" ]; then
+            echo "::error::Configure AZURE_WEBAPP_NAME before running deploy-azure."
+            exit 1
+          fi
+
+          if [ "$HAS_OIDC" = "true" ]; then
+            echo "mode=oidc" >> "$GITHUB_OUTPUT"
+            echo "Using Azure OIDC federated credentials."
+          elif [ "$HAS_PUBLISH_PROFILE" = "true" ]; then
+            echo "mode=publish-profile" >> "$GITHUB_OUTPUT"
+            echo "Using AZURE_WEBAPP_PUBLISH_PROFILE fallback."
+          else
+            echo "::error::Configure OIDC secrets (AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID) or AZURE_WEBAPP_PUBLISH_PROFILE before running deploy-azure."
             exit 1
           fi
 
       - name: Log in to Azure via OIDC
+        if: steps.auth_mode.outputs.mode == 'oidc'
         uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Deploy to Azure App Service
+      - name: Deploy to Azure App Service (OIDC)
+        id: deploy_oidc
+        if: steps.auth_mode.outputs.mode == 'oidc'
         uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
           app-name: ${{ vars.AZURE_WEBAPP_NAME }}
           package: ./publish
 
-      - name: Verify post-deployment health endpoint
+      - name: Deploy to Azure App Service (Publish Profile)
+        id: deploy_profile
+        if: steps.auth_mode.outputs.mode == 'publish-profile'
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ./publish
+
+      - name: Dynamic verification - Post-deployment smoke checks
         env:
           AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          AZURE_WEBAPP_URL: ${{ vars.AZURE_WEBAPP_URL }}
+          DEPLOYED_URL_OIDC: ${{ steps.deploy_oidc.outputs.webapp-url }}
+          DEPLOYED_URL_PROFILE: ${{ steps.deploy_profile.outputs.webapp-url }}
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 10 "https://${AZURE_WEBAPP_NAME}.azurewebsites.net/health"
+          BASE_URL="${AZURE_WEBAPP_URL:-}"
+          if [ -z "$BASE_URL" ]; then
+            BASE_URL="${DEPLOYED_URL_OIDC:-$DEPLOYED_URL_PROFILE}"
+          fi
+          if [ -z "$BASE_URL" ]; then
+            BASE_URL="https://${AZURE_WEBAPP_NAME}.azurewebsites.net"
+          fi
+          BASE_URL="${BASE_URL%/}"
+          echo "Verifying deployed app at $BASE_URL"
+
+          health_body=$(curl --fail --silent --show-error --retry 8 --retry-delay 10 --retry-all-errors --max-time 25 "${BASE_URL}/health")
+          echo "$health_body"
+          echo "$health_body" | grep -q '"status":"Healthy"'
+          echo "$health_body" | grep -q '"database":"Healthy"'
+
+          home_headers=$(curl --fail --silent --show-error --dump-header - --output /dev/null "${BASE_URL}/")
+          echo "$home_headers" | grep -qi '^x-content-type-options:[[:space:]]*nosniff'
+
+          events_status=$(curl --silent --output /dev/null --write-out '%{http_code}' "${BASE_URL}/Events")
+          echo "GET /Events -> HTTP $events_status"
+          [ "$events_status" = "200" ]
+
+          admin_headers=$(curl --silent --show-error --dump-header - --output /dev/null "${BASE_URL}/Admin")
+          admin_status=$(echo "$admin_headers" | awk 'NR==1 {print $2}')
+          echo "GET /Admin -> HTTP $admin_status"
+          [ "$admin_status" = "302" ]
+          echo "$admin_headers" | grep -qi '^location:.*\/Auth\/Login'
