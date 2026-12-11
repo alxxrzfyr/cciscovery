@@ -35,11 +35,11 @@ public sealed class OrganizationEventInputModel
     public DateTime? RegistrationDeadlineLocal { get; set; }
 
     [Required]
-    [StringLength(300)]
+    [StringLength(250)]
     public string Venue { get; set; } = string.Empty;
 
     [Display(Name = "Venue map URL (https)")]
-    [StringLength(2048)]
+    [StringLength(500)]
     public string? VenueMapUrl { get; set; }
 
     [Range(1, 10000)]
@@ -61,7 +61,9 @@ public sealed record EventParticipantsViewModel(
     int Capacity,
     int ConfirmedCount,
     int RemainingSeats,
-    IReadOnlyList<EventParticipantRowViewModel> Participants
+    IReadOnlyList<EventParticipantRowViewModel> Participants,
+    int Page = 1,
+    int TotalPages = 1
 );
 
 public sealed class OrganizationProfileInputModel

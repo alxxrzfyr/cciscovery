@@ -95,15 +95,30 @@ public sealed class EventLifecycleIntegrationTests
         Assert.Equal(EventStatus.Approved, await EventStatusAsync(factory, eventId));
 
         // 7. The approved event becomes publicly discoverable.
-        Assert.Contains(LifecycleEventTitle, await anonymous.GetStringAsync("/"));
+        var landingHtml = await anonymous.GetStringAsync("/");
+        Assert.Contains(LifecycleEventTitle, landingHtml);
+        Assert.Contains("campus-title", landingHtml);
+        Assert.Contains("href=\"/Events\"", landingHtml);
+        var detailsUrl = $"/Events/Details/{eventId}";
+        var eventListingHtml = await anonymous.GetStringAsync("/Events");
+        Assert.Contains($"href=\"{detailsUrl}\"", eventListingHtml);
+        Assert.DoesNotContain("campus-title", eventListingHtml);
         Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync($"/Events/Details/{eventId}")).StatusCode);
+        var detailsHtml = await anonymous.GetStringAsync(detailsUrl);
+        var returnQuery = $"?returnUrl={Uri.EscapeDataString(detailsUrl)}";
+        Assert.Contains($"/Auth/Login{returnQuery}", detailsHtml);
+        Assert.Contains($"/Auth/Register{returnQuery}", detailsHtml);
+        Assert.Contains($"/Auth/Register{returnQuery}", await anonymous.GetStringAsync($"/Auth/Login{returnQuery}"));
+        Assert.Contains($"/Auth/Login{returnQuery}", await anonymous.GetStringAsync($"/Auth/Register{returnQuery}"));
 
         // 8. Student registers from the event details page.
         var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
-        Assert.Contains("My registrations", await student.GetStringAsync("/"));
+        var studentHomeRedirect = await student.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Redirect, studentHomeRedirect.StatusCode);
+        Assert.Equal("/Events", studentHomeRedirect.Headers.Location!.OriginalString);
+        Assert.Contains("My registrations", await student.GetStringAsync("/Events"));
 
-        var detailsUrl = $"/Events/Details/{eventId}";
         var beforeHtml = await student.GetStringAsync(detailsUrl);
         Assert.Contains("Register for this event", beforeHtml);
         Assert.Contains("5 of 5 seats left", beforeHtml);
@@ -225,7 +240,11 @@ public sealed class EventLifecycleIntegrationTests
         var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
 
-        var homeHtml = await student.GetStringAsync("/");
+        var homeRedirect = await student.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Redirect, homeRedirect.StatusCode);
+        Assert.Equal("/Events", homeRedirect.Headers.Location!.OriginalString);
+
+        var homeHtml = await student.GetStringAsync("/Events");
         Assert.Contains("/Schedule", homeHtml);
         Assert.Contains("/Bookmarks/Mine", homeHtml);
         Assert.Contains("/Registrations/Mine", homeHtml);

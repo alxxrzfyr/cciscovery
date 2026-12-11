@@ -83,21 +83,13 @@ public sealed class AttendanceTests(CCIScoveryWebApplicationFactory factory)
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Organizer_or_admin_can_check_in_once_without_overwriting_the_original_timestamp(
-        bool administrator
-    )
+    [Fact]
+    public async Task Organizer_can_check_in_once_without_overwriting_the_original_timestamp()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
-        var eventTitle = administrator ? DemoDataSeeder.FullEventTitle : AwsEvent;
-        var registration = await RegistrationAsync(eventTitle, isolated);
+        var registration = await RegistrationAsync(AwsEvent, isolated);
         using var client = isolated.CreateNoRedirectClient();
-        await client.LoginAsync(
-            administrator ? DemoDataSeeder.AdminEmail : DemoDataSeeder.OrganizerEmail,
-            administrator ? DemoDataSeeder.AdminPassword : DemoDataSeeder.OrganizerPassword
-        );
+        await client.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
         var scanUrl = $"/Attendance/Scan/{registration.EventId}";
         var before = await client.GetStringAsync(scanUrl);
         Assert.Contains("Checked in: 0 of 1 confirmed registrations", before);
@@ -107,7 +99,7 @@ public sealed class AttendanceTests(CCIScoveryWebApplicationFactory factory)
         using var first = await client.PostFormAsync("/Attendance/CheckIn", CheckInFields(registration), scanUrl);
         Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
         Assert.Equal(scanUrl, first.Headers.Location!.OriginalString);
-        var checkedIn = await RegistrationAsync(eventTitle, isolated);
+        var checkedIn = await RegistrationAsync(AwsEvent, isolated);
         Assert.Equal(AttendanceStatus.Present, checkedIn.AttendanceStatus);
         Assert.InRange(checkedIn.CheckedInAtUtc.GetValueOrDefault(), earliest, DateTime.UtcNow);
 
@@ -117,7 +109,7 @@ public sealed class AttendanceTests(CCIScoveryWebApplicationFactory factory)
         using var repeat = await client.PostFormAsync("/Attendance/CheckIn", CheckInFields(registration), scanUrl);
         Assert.Equal(HttpStatusCode.Redirect, repeat.StatusCode);
         Assert.Contains("already checked in", await client.GetStringAsync(scanUrl));
-        Assert.Equal(checkedIn.CheckedInAtUtc, (await RegistrationAsync(eventTitle, isolated)).CheckedInAtUtc);
+        Assert.Equal(checkedIn.CheckedInAtUtc, (await RegistrationAsync(AwsEvent, isolated)).CheckedInAtUtc);
     }
 
     [Fact]
@@ -148,10 +140,22 @@ public sealed class AttendanceTests(CCIScoveryWebApplicationFactory factory)
         using var wrongRoleCheckIn = await student.PostFormAsync(
             "/Attendance/CheckIn",
             CheckInFields(ownEvent),
-            "/Auth/Login"
+            "/Events"
         );
         Assert.Contains("/Auth/AccessDenied", wrongRoleScan.Headers.Location!.OriginalString);
         Assert.Contains("/Auth/AccessDenied", wrongRoleCheckIn.Headers.Location!.OriginalString);
+
+        using var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        using var adminScan = await admin.GetAsync(ownUrl);
+        using var adminCheckIn = await admin.PostFormAsync(
+            "/Attendance/CheckIn",
+            CheckInFields(ownEvent),
+            "/Admin/Users"
+        );
+        Assert.Contains("/Auth/AccessDenied", adminScan.Headers.Location!.OriginalString);
+        Assert.Contains("/Auth/AccessDenied", adminCheckIn.Headers.Location!.OriginalString);
+
         Assert.Equal(AttendanceStatus.Pending, (await RegistrationAsync(AwsEvent)).AttendanceStatus);
     }
 

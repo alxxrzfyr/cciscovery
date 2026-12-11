@@ -1,0 +1,67 @@
+@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.AdminApprovedEventsViewModel
+@{
+    ViewData["Title"] = "Approved events";
+    var filters = new (string Scope, string Label, int Count)[]
+    {
+        (ApprovedEventScopes.All, "All", Model.AllCount),
+        (ApprovedEventScopes.Upcoming, "Upcoming", Model.UpcomingCount),
+        (ApprovedEventScopes.Past, "Past", Model.PastCount),
+    };
+}
+
+<header class="cci-operations-head">
+    <h1>Approved events</h1>
+    <p>Every event you have approved, upcoming and past. Events that are still pending, returned or in draft never appear here. All times are Philippine time (UTC+8).</p>
+</header>
+
+<nav class="cci-operations-filters" aria-label="Filter approved events">
+    @foreach (var filter in filters)
+    {
+        <a asp-action="ApprovedEvents" asp-route-scope="@filter.Scope" aria-current="@(Model.Scope == filter.Scope ? "page" : null)">
+            @filter.Label <span class="cci-figure">@filter.Count</span>
+        </a>
+    }
+</nav>
+
+@if (Model.Events.Count == 0)
+{
+    <section class="cci-operations-empty">
+        <h2>@(Model.Scope switch { ApprovedEventScopes.Upcoming => "No upcoming approved events", ApprovedEventScopes.Past => "No past approved events", _ => "No approved events yet" })</h2>
+        <p>Approved events will appear here once they have been approved from the pending queue.</p>
+    </section>
+}
+else
+{
+    <ul class="cci-operations-list">
+        @foreach (var item in Model.Events)
+        {
+            var starts = PhilippineTime.ToLocal(item.StartDateUtc);
+            var ends = PhilippineTime.ToLocal(item.EndDateUtc);
+            <li class="cci-operations-row cci-approved-row">
+                <div>
+                    <div class="cci-operations-tags">
+                        <span class="cci-operations-tag">@item.OrganizationShortCode</span>
+                        <span class="cci-operations-tag">@item.Category.Label()</span>
+                        <span class="cci-operations-tag @(item.IsPast ? "" : "is-positive")">@(item.IsPast ? "Past" : "Upcoming")</span>
+                    </div>
+                    <h2><a asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId">@item.Title</a></h2>
+                    <p>@item.OrganizationName</p>
+                    <dl class="cci-review-facts">
+                        <div>
+                            <dt>Starts</dt>
+                            <dd><time datetime="@starts.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@starts.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></dd>
+                        </div>
+                        <div>
+                            <dt>Ends</dt>
+                            <dd><time datetime="@ends.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@ends.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></dd>
+                        </div>
+                        <div><dt>Venue</dt><dd>@item.Venue</dd></div>
+                        <div><dt>Registered</dt><dd class="cci-figure">@item.ConfirmedRegistrations / @item.Capacity</dd></div>
+                    </dl>
+                </div>
+            </li>
+        }
+    </ul>
+    <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Approved event pages", "ApprovedEvents", "Admin", new Dictionary<string, string?> { ["scope"] = Model.Scope })' />
+}

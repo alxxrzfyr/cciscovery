@@ -4,46 +4,54 @@
     ViewData["Title"] = "Organizations";
 }
 
-<header class="cci-workspace-head">
-    <div>
-        <p class="cci-kicker mb-2">Administration</p>
-        <h1 class="h2 fw-semibold mb-2">Organizations</h1>
-        <p class="text-muted mb-0">Verify a pending organization before it can submit events.</p>
-    </div>
-    <a class="btn btn-outline-secondary py-2" asp-action="Index">Admin dashboard</a>
+<header class="cci-operations-head">
+    <h1>Organizations</h1>
+    <p>Verification allows an organization to submit events for approval.</p>
 </header>
 
 @if (Model.Organizations.Count == 0)
 {
-    <section class="cci-card p-4">
-        <p class="mb-0">No organizations found.</p>
+    <section class="cci-operations-empty">
+        <h2>No organizations found</h2>
+        <p>Organizations will appear here when they are added.</p>
     </section>
 }
 else
 {
-    <ul class="list-unstyled vstack gap-3">
+    <ul class="cci-operations-list">
         @foreach (var item in Model.Organizations)
         {
             var created = PhilippineTime.ToLocal(item.CreatedAtUtc);
-            <li class="cci-card p-3">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                    <div class="min-w-0">
-                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                            <h2 class="h5 mb-0 text-break">@item.Name</h2>
-                            <span class="badge badge-org">@item.ShortCode</span>
-                            <span class="badge @(item.Status == OrganizationStatus.Verified ? "seat-badge-open" : item.Status == OrganizationStatus.Pending ? "seat-badge-low" : "seat-badge-full")">@item.Status.Label()</span>
-                        </div>
-                        <p class="small text-muted text-break mb-1">@item.ContactEmail</p>
-                        <p class="small text-body-tertiary mb-0 cci-figure">@item.EventCount events · created @created.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</p>
+            var status = item.Status switch
+            {
+                OrganizationStatus.Verified => "is-positive",
+                OrganizationStatus.Pending => "is-pending",
+                _ => "is-attention"
+            };
+            <li class="cci-operations-row">
+                <div>
+                    <div class="cci-operations-tags cci-operations-tags-inline">
+                        <h2>@item.Name</h2>
+                        @if (!string.Equals(item.ShortCode, item.Name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            <span class="cci-operations-tag">@item.ShortCode</span>
+                        }
+                        <span class="cci-operations-tag @status">@item.Status.Label()</span>
                     </div>
-                    @if (item.Status == OrganizationStatus.Pending)
+                    @if (!string.IsNullOrWhiteSpace(item.ContactEmail))
                     {
-                        <form asp-action="Verify" asp-route-id="@item.OrganizationId" method="post" class="m-0">
-                            <button type="submit" class="btn btn-cci-gold py-2">Verify</button>
-                        </form>
+                        <p>@item.ContactEmail</p>
                     }
+                    <p>@item.EventCount @(item.EventCount == 1 ? "event" : "events") · Added <time datetime="@created.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@created.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</time></p>
                 </div>
+                @if (item.Status == OrganizationStatus.Pending)
+                {
+                    <form asp-action="Verify" asp-route-id="@item.OrganizationId" method="post">
+                        <button type="submit" class="btn btn-cci-gold">Verify organization</button>
+                    </form>
+                }
             </li>
         }
     </ul>
+    <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Organization pages", "Organizations", "Admin")' />
 }

@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /Auth/
+Disallow: /Admin/
+Disallow: /Organizations/
+Disallow: /Registrations/
+Disallow: /Bookmarks/
+Disallow: /Attendance/
+Disallow: /Error/

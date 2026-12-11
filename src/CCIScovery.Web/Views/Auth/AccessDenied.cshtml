@@ -1,10 +1,32 @@
 @{
     ViewData["Title"] = "Access denied";
+    var isAdmin = User.IsInRole(AppRoles.Administrator);
+    var isOrg = User.IsInRole(AppRoles.Organization);
+    var isStudent = User.IsInRole(AppRoles.Student);
 }
 
-<div class="cci-glass-card cci-error-card text-center mx-auto">
-    <span class="badge badge-org mb-3">403</span>
-    <h1>You do not have access to this page</h1>
-    <p class="text-muted">Your account role does not allow this action. If this was unexpected, contact a CCIS administrator.</p>
-    <a class="btn btn-cci-gold mt-2" asp-controller="Events" asp-action="Index">Back to events</a>
-</div>
+<section class="cci-card cci-error-card mx-auto" aria-labelledby="access-denied-title">
+    <p class="cci-error-code">403</p>
+    <h1 id="access-denied-title">Access denied</h1>
+    <p class="text-muted">Your account does not have permission to open this page. Contact a CCIS administrator if you need access.</p>
+    <div class="d-flex flex-wrap gap-2 mt-4">
+        @if (isAdmin)
+        {
+            <a class="btn btn-cci-gold" asp-controller="Admin" asp-action="Index">Admin dashboard</a>
+        }
+        else if (isOrg)
+        {
+            <a class="btn btn-cci-gold" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a>
+        }
+        else if (isStudent)
+        {
+            <a class="btn btn-cci-gold" href="~/Events">Browse events</a>
+            <a class="btn btn-outline-secondary" asp-controller="Bookmarks" asp-action="Schedule">Open calendar</a>
+        }
+        else
+        {
+            <a class="btn btn-cci-gold" asp-controller="Auth" asp-action="Login">Log in</a>
+            <a class="btn btn-outline-secondary" href="~/">Back to home</a>
+        }
+    </div>
+</section>

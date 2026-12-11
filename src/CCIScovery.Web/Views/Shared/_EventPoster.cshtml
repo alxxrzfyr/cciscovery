@@ -1,0 +1,14 @@
+@model System.ValueTuple<int, string>
+@{
+    var (eventId, title) = Model;
+    var seed = (uint)eventId;
+    var palette = seed % 8;
+    var composition = (seed / 8 + seed) % 5;
+    var titleSize = title.Length > 85 ? "cci-poster-title-small" : title.Length > 48 ? "cci-poster-title-medium" : null;
+}
+
+<div class="cci-event-poster cci-poster-palette-@palette cci-poster-composition-@composition" aria-hidden="true">
+    <span class="cci-poster-graphic"></span>
+    <span class="cci-poster-wordmark">CCIScovery</span>
+    <span class="cci-poster-title @titleSize">@title</span>
+</div>

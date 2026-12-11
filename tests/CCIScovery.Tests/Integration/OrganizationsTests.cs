@@ -12,7 +12,7 @@ namespace CCIScovery.Tests.Integration;
 public sealed class OrganizationsTests
 {
     [Fact]
-    public async Task Manage_requires_organizer_or_admin()
+    public async Task Manage_requires_organization_role()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
         var anonymous = factory.CreateNoRedirectClient();
@@ -22,6 +22,11 @@ public sealed class OrganizationsTests
         var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         redirect = await student.GetAsync("/Organizations/Manage");
+        Assert.Contains("/Auth/AccessDenied", redirect.Headers.Location!.OriginalString);
+
+        var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        redirect = await admin.GetAsync("/Organizations/Manage");
         Assert.Contains("/Auth/AccessDenied", redirect.Headers.Location!.OriginalString);
     }
 
@@ -366,33 +371,36 @@ public sealed class OrganizationsTests
     }
 
     [Fact]
-    public async Task Administrator_can_view_any_organization_profile_and_participants()
+    public async Task Administrator_is_denied_organization_workspace_profile_and_participants()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
         var client = factory.CreateNoRedirectClient();
         await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
 
-        int organizationId;
         int eventId;
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            organizationId = await db
-                .Organizations.Where(o => o.ShortCode == "GDG")
-                .Select(o => o.OrganizationId)
-                .SingleAsync();
             eventId = await db
                 .Events.Where(e => e.Title == DemoDataSeeder.PendingEventTitle)
                 .Select(e => e.EventId)
                 .SingleAsync();
         }
 
-        var profile = await client.GetAsync($"/Organizations/Profile?organizationId={organizationId}");
-        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
-        Assert.Contains("Google Developer Group", await profile.Content.ReadAsStringAsync());
-
-        var participants = await client.GetAsync($"/Organizations/Events/Participants/{eventId}");
-        Assert.Equal(HttpStatusCode.OK, participants.StatusCode);
+        foreach (
+            var path in new[]
+            {
+                "/Organizations/Manage",
+                "/Organizations/Profile",
+                "/Organizations/Events/Create",
+                $"/Organizations/Events/Participants/{eventId}",
+            }
+        )
+        {
+            var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Contains("/Auth/AccessDenied", response.Headers.Location!.OriginalString);
+        }
     }
 
     private static async Task<int> AddDraftEventAsync(

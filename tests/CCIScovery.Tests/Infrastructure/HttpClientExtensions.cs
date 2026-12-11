@@ -42,7 +42,10 @@ public static partial class HttpClientExtensions
     public static bool IssuedAuthCookie(this HttpResponseMessage response) =>
         response.Headers.TryGetValues("Set-Cookie", out var cookies)
         && cookies.Any(c =>
-            c.StartsWith(".AspNetCore.Identity.Application=", StringComparison.Ordinal)
-            && !c.Contains("expires=Thu, 01 Jan 1970", StringComparison.Ordinal)
+            (
+                c.StartsWith(".CCIScovery.Auth=", StringComparison.Ordinal)
+                || c.StartsWith("__Host-CCIScovery.Auth=", StringComparison.Ordinal)
+                || c.StartsWith(".AspNetCore.Identity.Application=", StringComparison.Ordinal)
+            ) && !c.Contains("expires=Thu, 01 Jan 1970", StringComparison.Ordinal)
         );
 }

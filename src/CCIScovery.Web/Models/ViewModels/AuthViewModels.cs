@@ -37,4 +37,6 @@ public sealed class RegisterViewModel
         Compare(nameof(Password), ErrorMessage = "The passwords do not match.")
     ]
     public string ConfirmPassword { get; set; } = string.Empty;
+
+    public string? ReturnUrl { get; set; }
 }

@@ -9,13 +9,19 @@ using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
 
 [Authorize(Policy = AppPolicies.RequireStudent)]
-public sealed class RegistrationsController(AppDbContext db, UserManager<ApplicationUser> users, TimeProvider clock)
-    : Controller
+public sealed class RegistrationsController(
+    AppDbContext db,
+    UserManager<ApplicationUser> users,
+    TimeProvider clock,
+    IOutputCacheStore outputCache
+) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Mine(int page, CancellationToken cancellationToken)
@@ -56,6 +62,7 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("registration-write")]
     public async Task<IActionResult> Create(int eventId, string? returnUrl, CancellationToken cancellationToken)
     {
         if (!int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId))
@@ -69,10 +76,19 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
                 .Database.CreateExecutionStrategy()
                 .ExecuteAsync(async () =>
                 {
+                    var isSqlServer = db.Database.IsSqlServer();
                     await using var transaction = await db.Database.BeginTransactionAsync(
-                        IsolationLevel.Serializable,
+                        isSqlServer ? IsolationLevel.ReadCommitted : IsolationLevel.Serializable,
                         cancellationToken
                     );
+                    if (isSqlServer)
+                    {
+                        // Lock only the target Event row instead of range-locking the Registrations table.
+                        await db.Database.ExecuteSqlInterpolatedAsync(
+                            $"SELECT 1 FROM Events WITH (UPDLOCK, HOLDLOCK) WHERE EventId = {eventId}",
+                            cancellationToken
+                        );
+                    }
                     var evt = await db
                         .Events.AsNoTracking()
                         .Where(e => e.EventId == eventId && e.Status == EventStatus.Approved)
@@ -128,6 +144,7 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
                     registration.CheckInToken = RandomNumberGenerator.GetHexString(32);
                     await db.SaveChangesAsync(cancellationToken);
                     await transaction.CommitAsync(cancellationToken);
+                    await outputCache.EvictByTagAsync("public-events", cancellationToken);
                     TempData["SuccessMessage"] = "Registration confirmed.";
                     return CreateRedirect(eventId, returnUrl);
                 });
@@ -178,10 +195,9 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
             return Challenge();
         }
 
-        var registration = await db.Registrations.SingleOrDefaultAsync(
-            r => r.RegistrationId == id && r.UserId == userId,
-            cancellationToken
-        );
+        var registration = await db
+            .Registrations.Include(r => r.Event)
+            .SingleOrDefaultAsync(r => r.RegistrationId == id && r.UserId == userId, cancellationToken);
         if (registration is null)
         {
             return NotFound();
@@ -191,10 +207,19 @@ public sealed class RegistrationsController(AppDbContext db, UserManager<Applica
         {
             TempData["ErrorMessage"] = "This registration is already cancelled.";
         }
+        else if (registration.AttendanceStatus == AttendanceStatus.Present)
+        {
+            TempData["ErrorMessage"] = "Checked-in registrations cannot be cancelled.";
+        }
+        else if (registration.Event.EndDateUtc <= clock.GetUtcNow().UtcDateTime)
+        {
+            TempData["ErrorMessage"] = "Registrations cannot be cancelled after the event has ended.";
+        }
         else
         {
             registration.Status = RegistrationStatus.Cancelled;
             await db.SaveChangesAsync(cancellationToken);
+            await outputCache.EvictByTagAsync("public-events", cancellationToken);
             TempData["SuccessMessage"] = "Registration cancelled.";
         }
 

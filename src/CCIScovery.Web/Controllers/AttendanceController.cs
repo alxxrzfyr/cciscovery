@@ -7,6 +7,7 @@ using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
@@ -64,7 +65,7 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
     }
 
     [HttpGet("Attendance/Scan/{eventId:int}")]
-    [Authorize(Policy = AppPolicies.RequireOrganizerOrAdmin)]
+    [Authorize(Policy = AppPolicies.RequireOrganization)]
     public async Task<IActionResult> Scan(int eventId, CancellationToken cancellationToken)
     {
         if (!TryGetUserId(out var userId))
@@ -89,8 +90,9 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
     }
 
     [HttpPost("Attendance/CheckIn")]
-    [Authorize(Policy = AppPolicies.RequireOrganizerOrAdmin)]
+    [Authorize(Policy = AppPolicies.RequireOrganization)]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("checkin")]
     public async Task<IActionResult> CheckIn(
         [FromForm] int eventId,
         [FromForm] string? token,
@@ -157,11 +159,7 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
         int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out userId);
 
     private IQueryable<Event> AccessibleEvents(int userId) =>
-        User.IsInRole(AppRoles.Administrator)
-            ? db.Events.AsNoTracking()
-            : db
-                .Events.AsNoTracking()
-                .Where(e => db.Users.Any(u => u.Id == userId && u.OrganizationId == e.OrganizationId));
+        db.Events.AsNoTracking().Where(e => db.Users.Any(u => u.Id == userId && u.OrganizationId == e.OrganizationId));
 
     // The fixed Version 4-L symbol fits all issued ASCII tokens, including the longer seeded tokens.
     private static class TicketQr

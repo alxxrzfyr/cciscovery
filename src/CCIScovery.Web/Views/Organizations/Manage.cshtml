@@ -4,64 +4,87 @@
     ViewData["Title"] = "Organizer workspace";
 }
 
-<header class="cci-workspace-head">
-    <div>
-        <p class="cci-kicker mb-2">Organization</p>
-        <h1 class="h2 fw-semibold mb-2">Organizer workspace</h1>
-        <p class="text-muted mb-0">Signed in as @Model.FullName@(Model.OrganizationName is null ? "" : $" for {Model.OrganizationName}").</p>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-cci-gold py-2" asp-action="CreateEvent">Create draft event</a>
-        <a class="btn btn-outline-secondary py-2" asp-action="Profile">Organization profile</a>
-    </div>
-</header>
+<div class="cci-operations-panel">
+    <header class="cci-operations-head cci-operations-head-split">
+        <div>
+            <h1>Organizer workspace</h1>
+            @if (Model.OrganizationName is not null && Model.OrganizationStatus is { } status)
+            {
+                var statusClass = status switch
+                {
+                    OrganizationStatus.Verified => "is-positive",
+                    OrganizationStatus.Pending => "is-pending",
+                    _ => "is-attention"
+                };
+                <p class="cci-operations-tags">@Model.OrganizationName <span class="cci-operations-tag @statusClass">@status.Label()</span></p>
+            }
+        </div>
+        <div class="cci-operations-actions">
+            <a class="btn btn-outline-secondary" asp-action="Profile">Organization profile</a>
+            <a class="btn btn-cci-gold" asp-action="CreateEvent">Create draft event</a>
+        </div>
+    </header>
 
-@if (Model.OrganizationStatus is not null)
-{
-    <p class="mb-4">Organization status: <span class="badge bg-body-tertiary text-body-tertiary border">@Model.OrganizationStatus.Value.Label()</span></p>
-}
+    @if (Model.OrganizationStatus is OrganizationStatus.Pending or OrganizationStatus.Suspended)
+    {
+        <p class="cci-operations-note">Your organization must be verified before you can submit events for approval.</p>
+    }
 
-@if (Model.Events.Count == 0)
-{
-    <section class="cci-card p-4">
-        <h2 class="h5 mb-2">No drafts yet</h2>
-        <p class="mb-0">No events yet.</p>
-    </section>
-}
-else
-{
-    <ul class="list-unstyled vstack gap-3 mb-0">
-        @foreach (var item in Model.Events)
+    <section class="cci-operations-section" aria-labelledby="organizer-events">
+        <h2 id="organizer-events">Events</h2>
+        @if (Model.Events.Count == 0)
         {
-            var starts = PhilippineTime.ToLocal(item.StartDateUtc);
-            <li class="cci-card p-3 p-md-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                    <div class="min-w-0">
-                        <div class="d-flex flex-wrap gap-2 mb-2">
-                            <span class="badge bg-body-tertiary text-body-tertiary border">@item.Status.Label()</span>
-                            <span class="badge seat-badge-open">@item.ConfirmedRegistrations of @item.Capacity confirmed</span>
-                        </div>
-                        <h2 class="h5 mb-1 text-break">@item.Title</h2>
-                        <p class="small text-muted mb-0">
-                            <time datetime="@starts.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@starts.ToString("ddd, dd MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time>
-                        </p>
-                    </div>
-                    <div class="d-flex flex-wrap align-items-center gap-2">
-                        @if (item.Status is EventStatus.Draft or EventStatus.Rejected)
-                        {
-                            <a class="btn btn-outline-secondary py-2" asp-action="EditEvent" asp-route-id="@item.EventId">Edit</a>
-                            <form asp-action="SubmitEvent" asp-route-id="@item.EventId" method="post" class="m-0">
-                                <button type="submit" class="btn btn-cci-gold py-2">Submit for approval</button>
-                            </form>
-                        }
-                        @if (item.Status == EventStatus.Approved)
-                        {
-                            <a class="btn btn-cci-gold py-2" asp-controller="Attendance" asp-action="Scan" asp-route-eventId="@item.EventId">Check-in</a>
-                        }
-                        <a class="btn btn-outline-secondary py-2" asp-action="Participants" asp-route-id="@item.EventId">Participants</a>
-                    </div>
-                </div>
-            </li>
+            <div class="cci-operations-empty">
+                <h3>No events yet</h3>
+                <p>Create a draft to add your first event.</p>
+            </div>
         }
-    </ul>
-}
+        else
+        {
+            <ul class="cci-operations-list">
+                @foreach (var item in Model.Events)
+                {
+                    var starts = PhilippineTime.ToLocal(item.StartDateUtc);
+                    var (statusClass, statusLabel, nextStep) = item.Status switch
+                    {
+                        EventStatus.Approved => ("is-positive", item.Status.Label(), "Published to students"),
+                        EventStatus.PendingApproval => ("is-pending", "Pending approval", "Awaiting administrator review"),
+                        EventStatus.Rejected => ("is-attention", "Returned", "Edit the event before resubmitting"),
+                        _ => ("", item.Status.Label(), "")
+                    };
+                    <li class="cci-operations-row cci-organizer-event">
+                        <div>
+                            <div class="cci-operations-tags">
+                                <span class="cci-operations-tag @statusClass">@statusLabel</span>
+                                @if (nextStep.Length > 0)
+                                {
+                                    <span class="cci-operations-caption">@nextStep</span>
+                                }
+                            </div>
+                            <h3>@item.Title</h3>
+                            <p><time datetime="@starts.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@starts.ToString("ddd, d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time> · @item.ConfirmedRegistrations of @item.Capacity confirmed</p>
+                        </div>
+                        <div class="cci-operations-actions">
+                            @if (item.Status is EventStatus.Draft or EventStatus.Rejected)
+                            {
+                                <a class="btn btn-outline-secondary" asp-action="EditEvent" asp-route-id="@item.EventId">Edit event</a>
+                            }
+                            <a class="btn btn-outline-secondary" asp-action="Participants" asp-route-id="@item.EventId">Participants</a>
+                            @if (item.Status is EventStatus.Draft or EventStatus.Rejected && Model.OrganizationStatus == OrganizationStatus.Verified)
+                            {
+                                <form asp-action="SubmitEvent" asp-route-id="@item.EventId" method="post">
+                                    <button type="submit" class="btn btn-cci-gold">@(item.Status == EventStatus.Rejected ? "Resubmit for approval" : "Submit for approval")</button>
+                                </form>
+                            }
+                            @if (item.Status == EventStatus.Approved)
+                            {
+                                <a class="btn btn-cci-gold" asp-controller="Attendance" asp-action="Scan" asp-route-eventId="@item.EventId">Check in attendees</a>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+            <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Organizer event pages", "Manage", "Organizations")' />
+        }
+    </section>
+</div>

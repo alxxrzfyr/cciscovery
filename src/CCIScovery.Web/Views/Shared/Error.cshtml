@@ -2,11 +2,14 @@
 @{
     var isNotFound = Model.StatusCode == 404;
     ViewData["Title"] = isNotFound ? "Page not found" : "Something went wrong";
+    var isAdmin = User.IsInRole(AppRoles.Administrator);
+    var isOrg = User.IsInRole(AppRoles.Organization);
+    var isStudent = User.IsInRole(AppRoles.Student);
 }
 
-<div class="cci-glass-card cci-error-card text-center mx-auto">
-    <span class="badge badge-org mb-3">@(isNotFound ? "404" : "Error")</span>
-    <h1>@ViewData["Title"]</h1>
+<section class="cci-card cci-error-card mx-auto" aria-labelledby="error-title">
+    <p class="cci-error-code">@Model.StatusCode</p>
+    <h1 id="error-title">@ViewData["Title"]</h1>
     <p class="text-muted">
         @(isNotFound
             ? "This page may have moved, or the event may be unavailable."
@@ -16,5 +19,24 @@
     {
         <p class="small text-muted">Request ID <code>@Model.RequestId</code></p>
     }
-    <a class="btn btn-cci-gold mt-2" asp-controller="Events" asp-action="Index">Back to events</a>
-</div>
+    <div class="d-flex flex-wrap gap-2 mt-4">
+        @if (isAdmin)
+        {
+            <a class="btn btn-cci-gold" asp-controller="Admin" asp-action="Index">Admin dashboard</a>
+        }
+        else if (isOrg)
+        {
+            <a class="btn btn-cci-gold" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a>
+        }
+        else if (isStudent)
+        {
+            <a class="btn btn-cci-gold" href="~/Events">Browse events</a>
+            <a class="btn btn-outline-secondary" asp-controller="Bookmarks" asp-action="Schedule">Open calendar</a>
+        }
+        else
+        {
+            <a class="btn btn-cci-gold" href="~/">Back to home</a>
+            <a class="btn btn-outline-secondary" asp-controller="Auth" asp-action="Login">Log in</a>
+        }
+    </div>
+</section>

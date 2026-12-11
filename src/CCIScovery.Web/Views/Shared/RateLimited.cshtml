@@ -1,0 +1,52 @@
+@model CCIScovery.Web.Models.ViewModels.ErrorViewModel
+@{
+    ViewData["Title"] = "Please wait";
+    var waitSeconds = Model.RetryAfterSeconds ?? 60;
+}
+
+<article class="cci-pass cci-rate-limit-pass mx-auto" aria-labelledby="rate-limit-title">
+    <div class="cci-pass-main">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <span class="badge badge-org">429</span>
+            <span class="badge seat-badge-low">Queue pause</span>
+        </div>
+
+        <p class="cci-kicker mb-2">Now serving · Campus traffic control</p>
+        <h1 id="rate-limit-title" class="cci-pass-title h2 mb-3">Please wait a moment</h1>
+        <p class="text-body-tertiary mb-4">
+            Too many requests arrived from your connection in a short window. Hold your place for
+            <strong>@waitSeconds seconds</strong> before trying again.
+        </p>
+
+        <div class="cci-pass-actions d-flex flex-wrap gap-2">
+            @if (User.IsInRole(AppRoles.Administrator))
+            {
+                <a class="btn btn-cci-gold py-2" asp-controller="Admin" asp-action="Index">Admin dashboard</a>
+            }
+            else if (User.IsInRole(AppRoles.Organization))
+            {
+                <a class="btn btn-cci-gold py-2" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a>
+            }
+            else if (User.IsInRole(AppRoles.Student))
+            {
+                <a class="btn btn-cci-gold py-2" href="~/Events">Browse events</a>
+            }
+            else
+            {
+                <a class="btn btn-cci-gold py-2" href="~/">Back to home</a>
+            }
+        </div>
+        @if (Model.ShowRequestId)
+        {
+            <p class="small text-muted mt-3 mb-0">Request ID <code>@Model.RequestId</code></p>
+        }
+    </div>
+
+    <div class="cci-pass-divider" aria-hidden="true"></div>
+
+    <div class="cci-pass-stub text-center">
+        <p class="cci-ticket-code-label mb-2">Wait timer</p>
+        <p class="cci-rate-limit-count cci-figure mb-2" data-retry-countdown="@waitSeconds" aria-live="polite">@waitSeconds s</p>
+        <p class="small text-muted mb-0">Retry-After: @waitSeconds seconds</p>
+    </div>
+</article>

@@ -3,47 +3,41 @@
     ViewData["Title"] = "Admin dashboard";
 }
 
-<header class="cci-workspace-head">
-    <div>
-        <p class="cci-kicker mb-2">Administration</p>
-        <h1 class="h2 fw-semibold mb-2">Admin dashboard</h1>
-        <p class="text-muted mb-0">Organization verification, event moderation, and user role management.</p>
-    </div>
+<header class="cci-operations-head">
+    <h1>Admin dashboard</h1>
+    <p>Review event submissions, verify organizations, and manage user roles.</p>
 </header>
 
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3">
-        <a class="cci-card cci-stat p-3" asp-action="Organizations">
-            <p class="small text-muted mb-2">Organizations</p>
-            <p class="h3 mb-1 cci-figure">@Model.Organizations</p>
-            <p class="small mb-0">@Model.PendingOrganizations pending</p>
-        </a>
-    </div>
-    <div class="col-6 col-lg-3">
-        <a class="cci-card cci-stat p-3" asp-action="PendingEvents">
-            <p class="small text-muted mb-2">Pending events</p>
-            <p class="h3 mb-1 cci-figure cci-figure-accent">@Model.PendingEvents</p>
-            <p class="small mb-0">Awaiting approval</p>
-        </a>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="cci-card cci-stat p-3">
-            <p class="small text-muted mb-2">Approved events</p>
-            <p class="h3 mb-1 cci-figure">@Model.ApprovedEvents</p>
-            <p class="small text-muted mb-0">Visible in discovery</p>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <a class="cci-card cci-stat p-3" asp-action="Users">
-            <p class="small text-muted mb-2">Accounts</p>
-            <p class="h3 mb-1 cci-figure">@Model.Users</p>
-            <p class="small mb-0">Manage user roles</p>
-        </a>
-    </div>
-</div>
+<dl class="cci-operations-metrics cci-admin-metrics" aria-label="Program totals">
+    <div><dt>Pending events</dt><dd>@Model.PendingEvents</dd></div>
+    <div><dt><a class="cci-metric-link" asp-action="ApprovedEvents">Approved events</a></dt><dd>@Model.ApprovedEvents</dd></div>
+    <div><dt>Organizations</dt><dd>@Model.Organizations</dd></div>
+    <div><dt>Accounts</dt><dd>@Model.Users</dd></div>
+</dl>
 
-<nav class="d-flex flex-wrap gap-2" aria-label="Admin sections">
-    <a class="btn btn-cci-gold py-2" asp-action="PendingEvents">Review pending events</a>
-    <a class="btn btn-outline-secondary py-2" asp-action="Organizations">Verify organizations</a>
-    <a class="btn btn-outline-secondary py-2" asp-action="Users">Manage users</a>
-</nav>
+<section class="cci-operations-section" aria-labelledby="moderation-actions">
+    <h2 id="moderation-actions">Moderation queues</h2>
+    <ul class="cci-operations-list">
+        <li class="cci-operations-row">
+            <div>
+                <h3>Event submissions</h3>
+                <p>@Model.PendingEvents awaiting review</p>
+            </div>
+            <a class="btn btn-cci-gold" asp-action="PendingEvents">Review pending events</a>
+        </li>
+        <li class="cci-operations-row">
+            <div>
+                <h3>Approved events</h3>
+                <p>@Model.ApprovedEvents approved, upcoming and past</p>
+            </div>
+            <a class="btn btn-outline-secondary" asp-action="ApprovedEvents">View approved events</a>
+        </li>
+        <li class="cci-operations-row">
+            <div>
+                <h3>Organization verification</h3>
+                <p>@Model.PendingOrganizations pending verification</p>
+            </div>
+            <a class="btn btn-outline-secondary" asp-action="Organizations">View organizations</a>
+        </li>
+    </ul>
+</section>

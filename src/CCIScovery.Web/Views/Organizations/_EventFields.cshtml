@@ -6,59 +6,75 @@
     <div asp-validation-summary="ModelOnly" class="alert alert-danger small text-break" role="alert"></div>
 }
 
-<div class="mb-3">
-    <label asp-for="Title" class="form-label fw-semibold"></label>
-    <input asp-for="Title" class="form-control py-2" />
-    <span asp-validation-for="Title" class="text-danger small"></span>
-</div>
-<div class="mb-3">
-    <label asp-for="Description" class="form-label fw-semibold"></label>
-    <textarea asp-for="Description" class="form-control" rows="5"></textarea>
-    <span asp-validation-for="Description" class="text-danger small"></span>
-</div>
-<div class="row g-3">
-    <div class="col-md-6">
-        <label asp-for="Category" class="form-label fw-semibold"></label>
-        <select asp-for="Category" class="form-select py-2" asp-items="Html.GetEnumSelectList<EventCategory>()">
-            <option value="">Select category</option>
-        </select>
-        <span asp-validation-for="Category" class="text-danger small"></span>
+<fieldset class="cci-operations-fields">
+    <legend>Event details</legend>
+    <div class="cci-operations-field-grid">
+        <div class="cci-operations-field-wide">
+            <label asp-for="Title" class="form-label"></label>
+            <input asp-for="Title" class="form-control" />
+            <span asp-validation-for="Title" class="text-danger small"></span>
+        </div>
+        <div class="cci-operations-field-wide">
+            <label asp-for="Description" class="form-label"></label>
+            <textarea asp-for="Description" class="form-control" rows="4"></textarea>
+            <span asp-validation-for="Description" class="text-danger small"></span>
+        </div>
+        <div>
+            <label asp-for="Category" class="form-label"></label>
+            <select asp-for="Category" class="form-select" asp-items="Html.GetEnumSelectList<EventCategory>()">
+                <option value="">Select category</option>
+            </select>
+            <span asp-validation-for="Category" class="text-danger small"></span>
+        </div>
+        <div>
+            <label asp-for="EventType" class="form-label"></label>
+            <select asp-for="EventType" class="form-select" asp-items="Html.GetEnumSelectList<EventType>()">
+                <option value="">Select event type</option>
+            </select>
+            <span asp-validation-for="EventType" class="text-danger small"></span>
+        </div>
     </div>
-    <div class="col-md-6">
-        <label asp-for="EventType" class="form-label fw-semibold"></label>
-        <select asp-for="EventType" class="form-select py-2" asp-items="Html.GetEnumSelectList<EventType>()">
-            <option value="">Select event type</option>
-        </select>
-        <span asp-validation-for="EventType" class="text-danger small"></span>
+</fieldset>
+
+<fieldset class="cci-operations-fields" aria-describedby="organizer-event-timezone">
+    <legend>Schedule and registration</legend>
+    <p id="organizer-event-timezone" class="cci-operations-caption mb-3">Enter all dates and times in Philippine time (UTC+8).</p>
+    <div class="cci-operations-field-grid">
+        <div>
+            <label asp-for="StartDateLocal" class="form-label">Start date and time</label>
+            <input asp-for="StartDateLocal" class="form-control" type="datetime-local" />
+            <span asp-validation-for="StartDateLocal" class="text-danger small"></span>
+        </div>
+        <div>
+            <label asp-for="EndDateLocal" class="form-label">End date and time</label>
+            <input asp-for="EndDateLocal" class="form-control" type="datetime-local" />
+            <span asp-validation-for="EndDateLocal" class="text-danger small"></span>
+        </div>
+        <div>
+            <label asp-for="RegistrationDeadlineLocal" class="form-label">Registration deadline</label>
+            <input asp-for="RegistrationDeadlineLocal" class="form-control" type="datetime-local" />
+            <span asp-validation-for="RegistrationDeadlineLocal" class="text-danger small"></span>
+        </div>
+        <div>
+            <label asp-for="Capacity" class="form-label"></label>
+            <input asp-for="Capacity" class="form-control" type="number" min="1" />
+            <span asp-validation-for="Capacity" class="text-danger small"></span>
+        </div>
     </div>
-    <div class="col-md-6">
-        <label asp-for="StartDateLocal" class="form-label fw-semibold"></label>
-        <input asp-for="StartDateLocal" class="form-control py-2" type="datetime-local" />
-        <span asp-validation-for="StartDateLocal" class="text-danger small"></span>
+</fieldset>
+
+<fieldset class="cci-operations-fields">
+    <legend>Location</legend>
+    <div class="cci-operations-field-grid">
+        <div>
+            <label asp-for="Venue" class="form-label"></label>
+            <input asp-for="Venue" class="form-control" />
+            <span asp-validation-for="Venue" class="text-danger small"></span>
+        </div>
+        <div>
+            <label asp-for="VenueMapUrl" class="form-label">Map URL <span class="cci-operations-caption">(optional)</span></label>
+            <input asp-for="VenueMapUrl" class="form-control" inputmode="url" placeholder="https://" />
+            <span asp-validation-for="VenueMapUrl" class="text-danger small"></span>
+        </div>
     </div>
-    <div class="col-md-6">
-        <label asp-for="EndDateLocal" class="form-label fw-semibold"></label>
-        <input asp-for="EndDateLocal" class="form-control py-2" type="datetime-local" />
-        <span asp-validation-for="EndDateLocal" class="text-danger small"></span>
-    </div>
-    <div class="col-md-6">
-        <label asp-for="RegistrationDeadlineLocal" class="form-label fw-semibold"></label>
-        <input asp-for="RegistrationDeadlineLocal" class="form-control py-2" type="datetime-local" />
-        <span asp-validation-for="RegistrationDeadlineLocal" class="text-danger small"></span>
-    </div>
-    <div class="col-md-6">
-        <label asp-for="Capacity" class="form-label fw-semibold"></label>
-        <input asp-for="Capacity" class="form-control py-2" type="number" min="1" />
-        <span asp-validation-for="Capacity" class="text-danger small"></span>
-    </div>
-    <div class="col-md-6">
-        <label asp-for="Venue" class="form-label fw-semibold"></label>
-        <input asp-for="Venue" class="form-control py-2" />
-        <span asp-validation-for="Venue" class="text-danger small"></span>
-    </div>
-    <div class="col-md-6">
-        <label asp-for="VenueMapUrl" class="form-label fw-semibold"></label>
-        <input asp-for="VenueMapUrl" class="form-control py-2" inputmode="url" placeholder="https://" />
-        <span asp-validation-for="VenueMapUrl" class="text-danger small"></span>
-    </div>
-</div>
+</fieldset>

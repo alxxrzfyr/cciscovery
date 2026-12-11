@@ -64,21 +64,47 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
         }
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var schedule = await db
-            .Events.AsNoTracking()
-            .Where(e => e.Status == EventStatus.Approved && e.StartDateUtc >= nowUtc)
-            .Select(e => new
+        // Seek from the student's own Registrations & Bookmarks via (UserId, EventId) indexes rather than scanning all events.
+        var registeredRows = await db
+            .Registrations.AsNoTracking()
+            .Where(r =>
+                r.UserId == userId
+                && r.Status == RegistrationStatus.Confirmed
+                && r.Event.Status == EventStatus.Approved
+                && r.Event.StartDateUtc >= nowUtc
+            )
+            .Select(r => new
             {
-                e.EventId,
-                e.Title,
-                OrganizationShortCode = e.Organization.ShortCode,
-                e.StartDateUtc,
-                e.EndDateUtc,
-                e.Venue,
-                IsRegistered = e.Registrations.Any(r => r.UserId == userId && r.Status == RegistrationStatus.Confirmed),
-                IsBookmarked = db.Bookmarks.Any(b => b.EventId == e.EventId && b.UserId == userId),
+                r.EventId,
+                r.Event.Title,
+                OrganizationShortCode = r.Event.Organization.ShortCode,
+                r.Event.StartDateUtc,
+                r.Event.EndDateUtc,
+                r.Event.Venue,
             })
-            .Where(e => e.IsRegistered || e.IsBookmarked)
+            .ToListAsync(cancellationToken);
+
+        var bookmarkedRows = await db
+            .Bookmarks.AsNoTracking()
+            .Where(b => b.UserId == userId && b.Event.Status == EventStatus.Approved && b.Event.StartDateUtc >= nowUtc)
+            .Select(b => new
+            {
+                b.EventId,
+                b.Event.Title,
+                OrganizationShortCode = b.Event.Organization.ShortCode,
+                b.Event.StartDateUtc,
+                b.Event.EndDateUtc,
+                b.Event.Venue,
+            })
+            .ToListAsync(cancellationToken);
+
+        var registeredIds = registeredRows.Select(r => r.EventId).ToHashSet();
+        var bookmarkedIds = bookmarkedRows.Select(b => b.EventId).ToHashSet();
+
+        var schedule = registeredRows
+            .Concat(bookmarkedRows)
+            .GroupBy(x => x.EventId)
+            .Select(g => g.First())
             .OrderBy(e => e.StartDateUtc)
             .ThenBy(e => e.EventId)
             .Select(e => new ScheduleItemViewModel(
@@ -88,12 +114,12 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
                 e.StartDateUtc,
                 e.EndDateUtc,
                 e.Venue,
-                e.IsRegistered,
-                e.IsBookmarked,
+                registeredIds.Contains(e.EventId),
+                bookmarkedIds.Contains(e.EventId),
                 false,
                 Array.Empty<string>()
             ))
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         var totalPages = Math.Max(1, (int)Math.Ceiling(schedule.Count / (double)PageSize));
         page = Math.Clamp(page, 1, totalPages);
