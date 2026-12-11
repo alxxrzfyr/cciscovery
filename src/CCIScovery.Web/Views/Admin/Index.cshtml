@@ -1,0 +1,43 @@
+@model CCIScovery.Web.Models.ViewModels.AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Admin dashboard";
+}
+
+<header class="cci-operations-head">
+    <h1>Admin dashboard</h1>
+    <p>Review event submissions, verify organizations, and manage user roles.</p>
+</header>
+
+<dl class="cci-operations-metrics cci-admin-metrics" aria-label="Program totals">
+    <div><dt>Pending events</dt><dd>@Model.PendingEvents</dd></div>
+    <div><dt><a class="cci-metric-link" asp-action="ApprovedEvents">Approved events</a></dt><dd>@Model.ApprovedEvents</dd></div>
+    <div><dt>Organizations</dt><dd>@Model.Organizations</dd></div>
+    <div><dt>Accounts</dt><dd>@Model.Users</dd></div>
+</dl>
+
+<section class="cci-operations-section" aria-labelledby="moderation-actions">
+    <h2 id="moderation-actions">Moderation queues</h2>
+    <ul class="cci-operations-list">
+        <li class="cci-operations-row">
+            <div>
+                <h3>Event submissions</h3>
+                <p>@Model.PendingEvents awaiting review</p>
+            </div>
+            <a class="btn btn-cci-gold" asp-action="PendingEvents">Review pending events</a>
+        </li>
+        <li class="cci-operations-row">
+            <div>
+                <h3>Approved events</h3>
+                <p>@Model.ApprovedEvents approved, upcoming and past</p>
+            </div>
+            <a class="btn btn-outline-secondary" asp-action="ApprovedEvents">View approved events</a>
+        </li>
+        <li class="cci-operations-row">
+            <div>
+                <h3>Organization verification</h3>
+                <p>@Model.PendingOrganizations pending verification</p>
+            </div>
+            <a class="btn btn-outline-secondary" asp-action="Organizations">View organizations</a>
+        </li>
+    </ul>
+</section>

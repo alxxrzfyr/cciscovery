@@ -1,0 +1,85 @@
+@model CCIScovery.Web.Models.ViewModels.RegisterViewModel
+@{
+    ViewData["Title"] = "Create account";
+    var requestedUrl = Model.ReturnUrl ?? Context.Request.Query["returnUrl"].ToString();
+    var returnUrl = Url.IsLocalUrl(requestedUrl) ? requestedUrl : null;
+}
+
+<section class="cci-auth-card cci-auth-card-register" aria-labelledby="register-title">
+    <header class="mb-4">
+        <h1 id="register-title" class="cci-auth-heading mb-2">Create a student account</h1>
+        <p class="text-muted mb-0">Enter your name and PUP email to get started.</p>
+    </header>
+
+    <form asp-action="Register" asp-route-returnUrl="@returnUrl" method="post" novalidate>
+        <input type="hidden" asp-for="ReturnUrl" value="@returnUrl" />
+        @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+        {
+            <div asp-validation-summary="ModelOnly" class="cci-auth-notice small text-break" role="alert"></div>
+        }
+
+        <div class="row g-3 mb-3">
+            <div class="col-12 col-sm-6">
+                <label asp-for="FullName" class="form-label small fw-medium"></label>
+                <input asp-for="FullName" class="form-control cci-auth-input" autocomplete="name" aria-describedby="register-name-error" />
+                <span asp-validation-for="FullName" id="register-name-error" class="text-danger small" aria-live="polite"></span>
+            </div>
+            <div class="col-12 col-sm-6">
+                <label asp-for="StudentNumber" class="form-label small fw-medium"></label>
+                <input asp-for="StudentNumber" class="form-control cci-auth-input" data-format-student-number maxlength="15"
+                       placeholder="2024-00124-MN-0" aria-describedby="register-student-number-error" />
+                <span asp-validation-for="StudentNumber" id="register-student-number-error" class="text-danger small" aria-live="polite"></span>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Email" class="form-label small fw-medium"></label>
+            <input asp-for="Email" class="form-control cci-auth-input" inputmode="email" spellcheck="false" autocomplete="email" placeholder="name@iskolarngbayan.pup.edu.ph" aria-describedby="register-email-error" />
+            <span asp-validation-for="Email" id="register-email-error" class="text-danger small" aria-live="polite"></span>
+        </div>
+
+        <div class="mb-2">
+            <label asp-for="Password" class="form-label small fw-medium"></label>
+            <div class="cci-password-field">
+                <input asp-for="Password" class="form-control cci-auth-input" autocomplete="new-password" aria-describedby="password-policy register-password-error" />
+                <button type="button" class="cci-password-toggle" data-toggle-password aria-controls="Password" aria-label="Show password">Show</button>
+            </div>
+            <ul id="password-policy" class="cci-password-rules list-unstyled mt-2 mb-0" data-password-rules="Password" aria-label="Password requirements">
+                <li class="cci-password-rule" data-rule="length">8+ characters</li>
+                <li class="cci-password-rule" data-rule="upper">Uppercase</li>
+                <li class="cci-password-rule" data-rule="lower">Lowercase</li>
+                <li class="cci-password-rule" data-rule="digit">Number</li>
+                <li class="cci-password-rule" data-rule="symbol">Symbol</li>
+            </ul>
+            <span asp-validation-for="Password" id="register-password-error" class="text-danger small" aria-live="polite"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="ConfirmPassword" class="form-label small fw-medium"></label>
+            <div class="cci-password-field">
+                <input asp-for="ConfirmPassword" class="form-control cci-auth-input" autocomplete="new-password" aria-describedby="register-confirm-match register-confirm-password-error" />
+                <button type="button" class="cci-password-toggle" data-toggle-password aria-controls="ConfirmPassword" aria-label="Show confirmation password">Show</button>
+            </div>
+            <div id="register-confirm-match" class="cci-password-match small mt-1" data-password-match="Password" data-password-confirm="ConfirmPassword" aria-live="polite"></div>
+            <span asp-validation-for="ConfirmPassword" id="register-confirm-password-error" class="text-danger small" aria-live="polite"></span>
+        </div>
+
+        <button type="submit" class="btn btn-cci-gold w-100 cci-auth-submit">Create account</button>
+
+        <p class="small text-muted text-center mt-3 mb-0">
+            By creating an account, you agree to the <a asp-controller="Info" asp-action="Terms">Terms of Service</a> and <a asp-controller="Info" asp-action="Privacy">Privacy Notice</a>.
+        </p>
+    </form>
+
+    <p class="small text-muted text-center mt-3 mb-0">
+        Already have an account? <a asp-action="Login" asp-route-returnUrl="@returnUrl">Log in</a>
+    </p>
+    @if (returnUrl is not null)
+    {
+        <p class="text-center mt-2 mb-0">
+            <a class="small" href="@returnUrl">Back to the previous page</a>
+        </p>
+    }
+</section>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

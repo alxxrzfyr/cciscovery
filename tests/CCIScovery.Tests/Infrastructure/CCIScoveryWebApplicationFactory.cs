@@ -1,4 +1,4 @@
-using CCIScovery.Web.Infrastructure.Data;
+using CCIScovery.Web.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -15,14 +15,23 @@ namespace CCIScovery.Tests.Infrastructure;
 public sealed class CCIScoveryWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly bool _seedDemoData;
+    private readonly IReadOnlyDictionary<string, string?>? _configOverrides;
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
     public CCIScoveryWebApplicationFactory()
-        : this(seedDemoData: true) { }
+        : this(seedDemoData: true, configOverrides: null) { }
 
-    private CCIScoveryWebApplicationFactory(bool seedDemoData) => _seedDemoData = seedDemoData;
+    private CCIScoveryWebApplicationFactory(bool seedDemoData, IReadOnlyDictionary<string, string?>? configOverrides)
+    {
+        _seedDemoData = seedDemoData;
+        _configOverrides = configOverrides;
+    }
 
-    public static CCIScoveryWebApplicationFactory CreateUnseeded() => new(seedDemoData: false);
+    public static CCIScoveryWebApplicationFactory CreateUnseeded() => new(seedDemoData: false, configOverrides: null);
+
+    public static CCIScoveryWebApplicationFactory CreateWithConfiguration(
+        IReadOnlyDictionary<string, string?> overrides
+    ) => new(seedDemoData: false, configOverrides: overrides);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -36,14 +45,24 @@ public sealed class CCIScoveryWebApplicationFactory : WebApplicationFactory<Prog
         builder.UseEnvironment("Testing");
         builder.ConfigureAppConfiguration(
             (_, configuration) =>
-                configuration.AddInMemoryCollection(
-                    new Dictionary<string, string?>
+            {
+                var settings = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["Logging:DisableFileSink"] = "true",
+                    ["Database:AutoMigrate"] = "true",
+                    ["Database:SeedDemoData"] = _seedDemoData.ToString(),
+                };
+
+                if (_configOverrides is not null)
+                {
+                    foreach (var pair in _configOverrides)
                     {
-                        ["Logging:DisableFileSink"] = "true",
-                        ["Database:AutoMigrate"] = "true",
-                        ["Database:SeedDemoData"] = _seedDemoData.ToString(),
+                        settings[pair.Key] = pair.Value;
                     }
-                )
+                }
+
+                configuration.AddInMemoryCollection(settings);
+            }
         );
         builder.ConfigureServices(services =>
             services.AddDbContext<AppDbContext>(options => options.UseSqlite(_connection))

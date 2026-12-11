@@ -8,12 +8,12 @@ This test plan tracks the **Criteria for Finals** from the CCIScovery project br
 | --- | --- | --- | --- |
 | **Event discovery** | Students locate approved events using search, organization, category, type, and date filters; unapproved events never appear | `EventDiscoveryTests` (10 integration tests) | Automated & passing |
 | **Seat availability** | Event cards and details show live remaining seats (`Capacity - Confirmed`) and close registration when full or past deadline | `EventCapacityCalculatorTests`, `EventDiscoveryTests` | Automated & passing |
-| **Duplicate prevention** | A student cannot register for or bookmark the same event twice; check-in tokens are globally unique | `DatabaseConstraintsTests` (real SQL `UNIQUE` constraints) | Constraint passing; registration UI pending `Registrations` slice |
+| **Duplicate prevention** | A student cannot register for or bookmark the same event twice; check-in tokens are globally unique | `DatabaseConstraintsTests` (real SQL `UNIQUE` constraints) | Constraint passing; registration UI pending `Registrations` feature |
 | **Access control (RBAC)** | Anonymous users redirect to `/Auth/Login`; `Student` receives `403` on `/Admin` and `/Organizations/Manage`; `Organization` cannot access `/Admin`; public registration cannot escalate roles | `AuthAndRbacTests` (13 integration tests) | Automated & passing |
 | **Security baseline** | Antiforgery enforced on POST forms, open redirects blocked on login, `https://` validated on venue map links, security headers present | `AuthAndRbacTests`, `HealthEndpointTests` | Automated & passing |
-| **Registration lifecycle** | Registering decrements seats left; cancelling frees a seat; students cannot cancel others' registrations | Planned in `RegistrationsTests` | Pending `Registrations` slice |
-| **QR attendance** | Valid check-in token records `Present` and timestamp; duplicate scans report already checked in; wrong-event or cancelled tokens fail | Planned in `AttendanceTests` | Pending `Attendance` slice |
-| **Approval workflow** | Organizer creates `Draft`, submits `PendingApproval`, Admin approves to `Approved`, event becomes publicly visible | Planned in `AdminApprovalTests` | Pending `Organizations` & `Admin` slices |
+| **Registration lifecycle** | Registering decrements seats left; cancelling frees a seat; students cannot cancel others' registrations | Planned in `RegistrationsTests` | Pending `Registrations` feature |
+| **QR attendance** | Valid check-in token records `Present` and timestamp; duplicate scans report already checked in; wrong-event or cancelled tokens fail | Planned in `AttendanceTests` | Pending `Attendance` feature |
+| **Approval workflow** | Organizer creates `Draft`, submits `PendingApproval`, Admin approves to `Approved`, event becomes publicly visible | Planned in `AdminApprovalTests` | Pending `Organizations` & `Admin` features |
 | **Usability** | Test participants complete the end-to-end student journey without facilitator help | Manual script below | Scheduled for Dec 9 – 12 |
 
 ## Student usability test protocol

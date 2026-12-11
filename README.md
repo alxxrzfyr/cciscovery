@@ -106,19 +106,19 @@ flowchart LR
 
 ## Features
 
-CCIScovery is built in layers around the full campus event lifecycle, starting with a verified vertical-slice foundation ready for parallel team development:
+CCIScovery is built in layers around the full campus event lifecycle, starting with a verified MVC foundation ready for parallel team development:
 
 - ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Event discovery and smart filtering:** Browse upcoming approved events on `/` and `/Events`, filter by organization (`AWSCC`, `GDG`, `ASCII`, `IBITS`, `TPG`, `MCC`, `JBECP`), category, delivery type (`OnSite`, `Online`, `Hybrid`), date range, or keyword search, and inspect event details with live remaining seats.
 - ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Authentication and role-based access control:** Register a student account on `/Auth/Register`, sign in on `/Auth/Login` with lockout and antiforgery protection, and enforce strict role policies on `/Admin` (`Administrator` only) and `/Organizations/Manage` (`Organization` or `Administrator`).
 - ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Database-enforced integrity:** EF Core Code-First baseline schema on Microsoft SQL Server enforces unique `(UserId, EventId)` registrations and bookmarks, unique QR `CheckInToken` values, unique organization short codes, and safe SQL Server delete rules.
 - ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Operational diagnostics and security headers:** `GET /health` probes SQL Server connectivity, `SecurityHeadersMiddleware` emits baseline browser security headers, and Serilog writes 14-day rolling logs into `logs/`.
-- ![Next slices](https://img.shields.io/badge/Next_slices-6366F1?style=flat-square) **Ready-to-build vertical slices:** Contract-documented slice folders under `src/CCIScovery.Web/Features/` let teammates independently build `Registrations`, `Bookmarks`, `Attendance` (QR check-in), `Organizations` (event publishing), and `Admin` (event approval and organization verification).
+- ![Next](https://img.shields.io/badge/Next_features-6366F1?style=flat-square) **Ready-to-build feature contracts:** Documented contracts in [`docs/feature-contracts.md`](docs/feature-contracts.md) let teammates build `Registrations`, `Bookmarks`, `Attendance` (QR check-in), `Organizations` (event publishing), and `Admin` (event approval and organization verification).
 
 <br>
 
 ## How it works
 
-Instead of scattering each feature across distant `Controllers/`, `Services/`, and `Views/` folders, CCIScovery uses **Vertical Slice Architecture** inside ASP.NET Core MVC. A custom `FeatureViewLocationExpander` instructs Razor to search `src/CCIScovery.Web/Features/<Feature>/` first, so every slice co-locates its controller, query or command handler, view models, and `.cshtml` views while sharing one `AppDbContext` and domain model.
+CCIScovery uses the standard **ASP.NET Core MVC** structure inside `src/CCIScovery.Web/`: `Models/` holds entities, enums, and view models; `Data/` holds `AppDbContext`, migrations, and seeding; `Helpers/` holds domain calculators and cross-cutting utilities; `Controllers/` handles HTTP actions; and `Views/` holds Razor `.cshtml` templates.
 
 Read [`docs/architecture.md`](docs/architecture.md) for boundary rules, state lifecycles, and accepted ADRs.
 
@@ -128,9 +128,10 @@ Read [`docs/architecture.md`](docs/architecture.md) for boundary rules, state li
 
 | Layer | Technology | Role |
 | --- | --- | --- |
-| Web framework | ASP.NET Core MVC (.NET 10.0 LTS, C# 14) | Server-rendered Razor views, routing, antiforgery, and vertical-slice controllers |
+| Web framework | ASP.NET Core MVC (.NET 10.0 LTS, C# 14) | Server-rendered Razor views, routing, antiforgery, and MVC controllers |
 | Data access | Entity Framework Core 10 (Code-First) | Strongly-typed migrations, entity configurations, and SQL projections |
-| Database | Microsoft SQL Server (LocalDB / SQL Server) | Primary relational store; in-memory SQLite enforces relational rules during CI tests |
+| Database | Microsoft SQL Server (Azure SQL / LocalDB) | Primary cloud relational store on Azure SQL Database; LocalDB for local dev and offline fallback |
+| Hosting | Azure App Service (.NET 10) | Managed cloud web host with built-in HTTPS and GitHub Actions deployment |
 | Auth & RBAC | ASP.NET Core Identity | Password hashing, lockout, `HttpOnly` cookies, and `Student`/`Organization`/`Administrator` policies |
 | Frontend UI | Bootstrap 5 + Razor | Responsive academic UI with zero Node.js build step in Visual Studio |
 | Logging | Serilog (`Serilog.AspNetCore`) | Console output, request logging, and 14-day rolling files in `logs/` |
@@ -147,9 +148,11 @@ cciscovery/
 ├── logs/                     # Daily Serilog application logs (tracked folder, ignored *.log)
 ├── scripts/                  # Documentation and repository hygiene checker (verify-docs.mjs)
 ├── src/CCIScovery.Web/       # ASP.NET Core MVC application
-│   ├── Domain/               # Shared entities and enums (one public type per file)
-│   ├── Infrastructure/       # AppDbContext, EF configurations, migrations, MVC & security plumbing
-│   ├── Features/             # Vertical slices: Events, Auth, Admin, Organizations, Registrations, Bookmarks, Attendance
+│   ├── Controllers/          # MVC controllers (Events, Auth, Admin, Organizations, Error)
+│   ├── Data/                 # AppDbContext, migrations, DatabaseInitializer, DemoDataSeeder
+│   ├── Helpers/              # Calculators, time/enum helpers, options, health & security middleware
+│   ├── Models/               # Domain entities, Enums/, and ViewModels/
+│   ├── Views/                # Razor views (Events, Auth, Admin, Organizations, Shared)
 │   └── wwwroot/              # Static assets and bundled Bootstrap 5 library
 ├── tests/CCIScovery.Tests/   # xUnit unit and in-process integration test suite
 ├── Directory.Build.props     # Shared .NET 10, C# 14, analyzer, and TreatWarningsAsErrors settings
@@ -167,14 +170,15 @@ cciscovery/
 
 | Type | Pattern | Target base | Example |
 | --- | --- | --- | --- |
-| ![Feature](https://img.shields.io/badge/feat-2563EB?style=flat-square) | `feat/<slice>-<short-name>` | `dev` | `feat/organizations-event-submission`, `feat/admin-event-approval` |
-| ![Fix](https://img.shields.io/badge/fix-D97706?style=flat-square) | `fix/<issue>-<short-name>` | `dev` | `fix/18-seat-count-after-cancel` |
-| ![Docs](https://img.shields.io/badge/docs-6366F1?style=flat-square) | `docs/<topic>` | `dev` | `docs/comp019-solid-mapping` |
+| ![Feature](https://img.shields.io/badge/feat-2563EB?style=flat-square) | `feat/<task-id>-<short-name>` | `dev` | `feat/be-l1-registrations-create-cancel`, `feat/fe-a1-design-shell` |
+| ![Fix](https://img.shields.io/badge/fix-D97706?style=flat-square) | `fix/<short-name>` | `dev` | `fix/seat-count-after-cancel` |
+| ![Docs](https://img.shields.io/badge/docs-6366F1?style=flat-square) | `docs/<task-id>-<short-name>` | `dev` | `docs/doc-x1-comp019-alignment` |
 | ![Release](https://img.shields.io/badge/prod-DC2626?style=flat-square) | `dev` → `prod` | `prod` | Milestone release PR after full QA and CI pass |
 
 ### Pre-PR verification checklist
 
-- [ ] Branch created from up-to-date `dev` and focused on one vertical slice or fix
+- [ ] Branch created from up-to-date `dev` (`<type>/<task-id>-<short-name>`) and focused on one Task ID
+- [ ] PR titled `[<TASK-ID>] <Short imperative title>` (for example: `[BE-L1] Add student registration create and cancel`)
 - [ ] Formatted cleanly with `dotnet csharpier format .` and verified with `dotnet csharpier check .`
 - [ ] Passed `dotnet build CCIScovery.sln --configuration Release /warnaserror` (0 warnings, 0 errors)
 - [ ] Passed `dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal`
@@ -190,7 +194,7 @@ From the repository root (`cciscovery/`):
 # Create a feature branch from dev (default branch)
 git checkout dev
 git pull origin dev
-git checkout -b feat/registrations-create-cancel
+git checkout -b feat/be-l1-registrations-create-cancel
 
 # Format and run all standing checks before pushing
 dotnet csharpier format .
@@ -199,8 +203,8 @@ dotnet build CCIScovery.sln --configuration Release /warnaserror
 dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
 node scripts/verify-docs.mjs
 
-# Push and open a PR targeting dev
-git push -u origin feat/registrations-create-cancel
+# Push and open a PR targeting dev titled: [BE-L1] Add student registration create and cancel
+git push -u origin feat/be-l1-registrations-create-cancel
 ```
 
 </details>
@@ -212,17 +216,19 @@ git push -u origin feat/registrations-create-cancel
 | Guide | Purpose |
 | --- | --- |
 | [Documentation hub](docs/README.md) | Overview and reading order for teammates |
-| [Architecture](docs/architecture.md) | Vertical Slice Architecture, boundaries, state lifecycles, and vocabulary |
+| [Architecture](docs/architecture.md) | Standard ASP.NET Core MVC layout, boundaries, state lifecycles, and vocabulary |
 | [Runbook](docs/runbook.md) | Setup, LocalDB migrations, verification commands, troubleshooting, and recovery |
+| [Azure deployment & fallback](docs/azure-deployment.md) | Azure App Service + Azure SQL setup, SSMS/Query Editor, and LocalDB fallback |
 | [Database schema](docs/database-schema.md) | Baseline ERD, constraints, delete rules, and seed data (owned by Charles) |
-| [Vertical slicing guide](docs/vertical-slicing-guide.md) | Step-by-step recipe for building the remaining feature slices |
+| [MVC development guide](docs/mvc-development-guide.md) | Step-by-step recipe for building new MVC features |
+| [Feature contracts](docs/feature-contracts.md) | Live status and acceptance contracts for upcoming features |
+| [Development roadmap](docs/roadmap.md) | Per-person Task IDs, file allowlists, and strict guardrails for parallel development |
 | [Branching & PR guide](docs/git-and-pr-guide.md) | Branch-per-feature workflow, commit discipline, and PR template guide |
-| [Frontend & UI guide](docs/frontend-ui-guide.md) | Razor view conventions, Bootstrap 5 layout, accessibility, and placeholder styling notes |
+| [Frontend & UI guide](docs/frontend-ui-guide.md) | Razor view conventions, Bootstrap 5 layout, UI concept implementation (Alex Berin), and backend handoff contract |
 | [Team workflow](docs/team-workflow.md) | Role assignments, Git branching strategy, PR standards, and timeline |
 | [QA test plan](docs/qa-test-plan.md) | Criteria for Finals verification matrix and student usability script |
 | [COMP 019 mapping](docs/comp019-mapping.md) | SDLC, MVC, SOLID, Git, and QA mapping for the course documentation report |
 | [Architecture decisions](docs/decisions/README.md) | Accepted ADRs documenting major technical choices |
-| [Features index](src/CCIScovery.Web/Features/README.md) | Live versus planned slices and their contracts |
 | [Test suite guide](tests/CCIScovery.Tests/README.md) | How to run and extend the unit and integration tests |
 | [Pull request template](.github/PULL_REQUEST_TEMPLATE.md) | Standard PR structure (`Summary`, `Changes`, `Testing & Verification`, `Additional Notes`) |
 | [Contributing](CONTRIBUTING.md) | Quick contributor overview and schema migration checklist |
@@ -236,11 +242,11 @@ Built by the PUP CCIS AppDev Group for **COMP 019 (Applications Development and 
 
 | Member | Primary role | Assignment |
 | --- | --- | --- |
-| **Levy Delos Reyes** | Lead / Frontend Developer | Razor views and Bootstrap 5 frontend |
-| **Alex Berin** | Project Coordinator / Backend Developer | `AppDbContext`, EF configurations, GitHub repository, and CI |
-| **Charles Galano** | Business Analyst / Backend Developer | Database schema evolution and backend feature slices |
-| **Xander Rodriguez** | Documentation & UI/UX Contributor | Requirements, documentation, and UI/UX |
-| **Almieda (Charlotte)** | QA Tester / UI/UX Designer | Test cases, usability testing, and QA verification |
+| **Alex Berin** (`@alxxrzfyr`) | Project Coordinator & Frontend Lead (All Frontend) | All Razor UI & assets (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`), implementing UI concepts across every workspace, plus GitHub repo, CI/CD, `.github/`, PR reviews, and `AppDbContext` coordination |
+| **Levy Delos Reyes** | Backend Developer (Track A: Student Journey & Attendance) | `Registrations`, `Bookmarks` & Personal Schedule, and `Attendance` backend (`Controllers/`, `Models/ViewModels/`, pure `Helpers/`, minimal unstyled placeholder views, and xUnit tests) |
+| **Charles Galano** | Backend Developer (Track B: Organization, Admin & Schema Evolution) | `Organizations` and `Admin` backend (`Controllers/`, `Models/ViewModels/`, minimal unstyled placeholder views, and xUnit tests) plus database schema evolution (`Models/` entities & `Data/Migrations/`, coordinated with Alex Berin) |
+| **Xander Rodriguez** | Business Analyst & Documentation | `docs/` narrative alignment, user stories, requirements, and COMP 019 final report |
+| **Charlotte Almieda** | QA Tester & Usability | `docs/qa-test-plan.md`, Criteria for Finals manual verification, 5+ student usability tests, and bug reports |
 
 <br>
 

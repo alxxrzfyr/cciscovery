@@ -1,0 +1,75 @@
+@model CCIScovery.Web.Models.ViewModels.AttendanceScanViewModel
+@{
+    ViewData["Title"] = "Attendance check-in";
+    var percent = Model.ConfirmedCount > 0
+        ? Math.Clamp((int)Math.Round(Model.PresentCount * 100.0 / Model.ConfirmedCount), 0, 100)
+        : 0;
+    var remaining = Math.Max(0, Model.ConfirmedCount - Model.PresentCount);
+    var progressMax = Math.Max(1, Model.ConfirmedCount);
+}
+
+<header class="cci-workspace-head cci-scan-head">
+    <div class="min-w-0">
+        <h1 class="h2 fw-semibold mb-2">Attendance check-in</h1>
+        <p class="text-muted mb-0 text-break">@Model.EventTitle</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary py-2" asp-controller="Organizations" asp-action="Participants" asp-route-id="@Model.EventId">Event participants</a>
+        <a class="btn btn-outline-secondary py-2" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a>
+    </div>
+</header>
+
+<div class="row g-4 align-items-start">
+    <section class="col-12 col-lg-7" aria-labelledby="scan-form-heading">
+        <div class="cci-card p-3 p-md-4">
+            <h2 id="scan-form-heading" class="h5 fw-semibold mb-2">Record attendance</h2>
+            <p id="scan-help" class="small text-muted mb-4">Scan the student's QR ticket with a handheld reader or enter the code printed below it.</p>
+
+            <form asp-action="CheckIn" method="post" class="cci-scan-form">
+                <input type="hidden" name="eventId" value="@Model.EventId" />
+                <div class="mb-3">
+                    <label for="token" class="form-label fw-semibold">Check-in code</label>
+                    <div class="cci-scan-input-row">
+                        <input id="token"
+                               name="token"
+                               value="@Model.Token"
+                               maxlength="64"
+                               autocomplete="off"
+                               autocapitalize="characters"
+                               spellcheck="false"
+                               aria-describedby="scan-help"
+                               required
+                               class="form-control form-control-lg cci-token-input"
+                               placeholder="Scan or enter code"
+                               data-autofocus-scan />
+                        <button type="submit" class="btn btn-cci-gold btn-lg cci-scan-submit">Check in</button>
+                    </div>
+                </div>
+                <p class="small text-muted mb-0">Press Enter after scanning. Repeat scans keep the original check-in timestamp.</p>
+            </form>
+        </div>
+    </section>
+
+    <aside class="col-12 col-lg-5" aria-label="Attendance progress">
+        <div class="cci-card p-3 p-md-4">
+            <h2 class="h5 fw-semibold mb-2">Check-in progress</h2>
+            <p class="small text-muted mb-3">Checked in: @Model.PresentCount of @Model.ConfirmedCount confirmed registrations</p>
+
+            <progress class="cci-progress mb-4"
+                      value="@Model.PresentCount"
+                      max="@progressMax"
+                      aria-label="Attendance check-in progress">@percent%</progress>
+
+            <dl class="cci-scan-stats mb-0">
+                <div class="cci-scan-stat">
+                    <dt class="small text-muted">Present</dt>
+                    <dd class="h4 mb-0 cci-figure cci-figure-present">@Model.PresentCount</dd>
+                </div>
+                <div class="cci-scan-stat">
+                    <dt class="small text-muted">Remaining</dt>
+                    <dd class="h4 mb-0 cci-figure">@remaining</dd>
+                </div>
+            </dl>
+        </div>
+    </aside>
+</div>

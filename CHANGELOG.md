@@ -4,6 +4,10 @@ All notable changes to CCIScovery are documented in this file. Format follows [K
 
 ## [Unreleased]
 
+### Changed
+
+- Simplified `src/CCIScovery.Web/` to standard ASP.NET Core MVC folders (`Controllers/`, `Models/`, `Views/`, `Data/`, `Helpers/`), consolidated EF Core entity configurations into `AppDbContext`, regenerated `InitialCreate` under `Data/Migrations/`, and updated `tests/CCIScovery.Tests/` and documentation (`ADR 0004`, `docs/mvc-development-guide.md`, `docs/feature-contracts.md`).
+
 ### Added
 
 - ASP.NET Core MVC (.NET 10.0 LTS, C# 14) Vertical Slice Architecture solution (`CCIScovery.sln`, `src/CCIScovery.Web`, `tests/CCIScovery.Tests`) with `Directory.Build.props` (`TreatWarningsAsErrors`, `AnalysisLevel=latest-recommended`) and Central Package Management (`Directory.Packages.props`).

@@ -1,0 +1,64 @@
+@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.AdminPendingEventsViewModel
+@{
+    ViewData["Title"] = "Pending events";
+}
+
+<header class="cci-operations-head">
+    <h1>Pending events</h1>
+    <p>Approve submissions to publish them, or return them with a reason. All times are Philippine time (UTC+8).</p>
+</header>
+
+@if (Model.Events.Count == 0)
+{
+    <section class="cci-operations-empty">
+        <h2>Queue is clear</h2>
+        <p>No events are awaiting approval.</p>
+    </section>
+}
+else
+{
+    <ul class="cci-operations-list">
+        @foreach (var item in Model.Events)
+        {
+            var starts = PhilippineTime.ToLocal(item.StartDateUtc);
+            var ends = PhilippineTime.ToLocal(item.EndDateUtc);
+            <li class="cci-operations-row cci-review-row">
+                <div>
+                    <div class="cci-operations-tags">
+                        <span class="cci-operations-tag">@item.OrganizationShortCode</span>
+                        <span class="cci-operations-tag">@item.Category.Label()</span>
+                    </div>
+                    <h2>@item.Title</h2>
+                    <p>@item.OrganizationName</p>
+                    <dl class="cci-review-facts">
+                        <div>
+                            <dt>Starts</dt>
+                            <dd><time datetime="@starts.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@starts.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></dd>
+                        </div>
+                        <div>
+                            <dt>Ends</dt>
+                            <dd><time datetime="@ends.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@ends.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></dd>
+                        </div>
+                        <div><dt>Venue</dt><dd>@item.Venue</dd></div>
+                        <div><dt>Capacity</dt><dd>@item.Capacity</dd></div>
+                    </dl>
+                </div>
+                <div class="cci-review-actions">
+                    <form asp-action="Approve" asp-route-id="@item.EventId" method="post">
+                        <button type="submit" class="btn btn-cci-gold w-100">Approve event</button>
+                    </form>
+                    <details class="cci-return-details">
+                        <summary>Return for revision</summary>
+                        <form asp-action="Return" asp-route-id="@item.EventId" method="post">
+                            <label class="form-label" for="reason-@item.EventId">Return reason</label>
+                            <textarea class="form-control mb-2" id="reason-@item.EventId" name="reason" rows="2" required maxlength="1000"></textarea>
+                            <button type="submit" class="btn btn-outline-danger w-100">Return event</button>
+                        </form>
+                    </details>
+                </div>
+            </li>
+        }
+    </ul>
+    <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Pending event pages", "PendingEvents", "Admin")' />
+}

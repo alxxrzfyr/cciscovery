@@ -1,8 +1,8 @@
 using System.Net;
 using CCIScovery.Tests.Infrastructure;
-using CCIScovery.Web.Domain.Entities;
-using CCIScovery.Web.Domain.Enums;
-using CCIScovery.Web.Infrastructure.Data.Seed;
+using CCIScovery.Web.Data;
+using CCIScovery.Web.Models;
+using CCIScovery.Web.Models.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -51,7 +51,10 @@ public sealed class AuthAndRbacTests(CCIScoveryWebApplicationFactory factory)
         );
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("already taken", await response.Content.ReadAsStringAsync());
+        Assert.Contains(
+            "We could not create an account with those details",
+            await response.Content.ReadAsStringAsync()
+        );
         Assert.False(response.IssuedAuthCookie());
     }
 

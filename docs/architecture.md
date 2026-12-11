@@ -2,18 +2,19 @@
 
 ## Overview
 
-CCIScovery is a single-deployable **ASP.NET Core MVC (.NET 10.0 LTS)** web application backed by **Microsoft SQL Server** through **Entity Framework Core (Code-First)**. Rather than grouping code into wide horizontal `Controllers/`, `Services/`, and `Views/` folders, the application uses **Vertical Slice Architecture**: every user-facing feature owns its controller, query or command handler, view models, and Razor views inside `src/CCIScovery.Web/Features/<FeatureName>/`.
+CCIScovery is a single-deployable **ASP.NET Core MVC (.NET 10.0 LTS)** web application backed by **Microsoft SQL Server** (**Azure SQL Database** in cloud production, with **SQL Server LocalDB** for local development and offline fallback) through **Entity Framework Core (Code-First)**. The application follows standard ASP.NET Core MVC conventions with `Controllers/`, `Models/`, `Views/`, `Data/`, and `Helpers/` inside `src/CCIScovery.Web/`.
 
 Three roles share one application (`Student`, `Organization`, and `Administrator`), and their navigation, actions, and access rights are enforced centrally through ASP.NET Core Identity and named authorization policies.
 
 ```mermaid
 flowchart LR
-    Browser["Browser (Bootstrap 5 + Razor)"] --> MVC["ASP.NET Core MVC Pipeline"]
-    MVC --> Sec["SecurityHeaders + Antiforgery + Identity Auth"]
-    Sec --> Slice["Features/<Slice> (Controller + Query/Command + View)"]
-    Slice --> Db["AppDbContext (EF Core Code-First)"]
-    Db --> Sql["Microsoft SQL Server (LocalDB / SQL Server)"]
-    MVC --> Logs["Serilog Daily Rolling Logs (logs/)"]
+    Browser["Browser (Bootstrap 5 + Razor)"] --> Host["Azure App Service / Local Kestrel"]
+    Host --> MVC["ASP.NET Core MVC Pipeline"]
+    MVC --> Sec["ForwardedHeaders + SecurityHeaders + Antiforgery + Identity Auth"]
+    Sec --> Ctrl["Controllers + Views (Events, Auth, Admin, Organizations)"]
+    Ctrl --> Db["AppDbContext (EF Core Code-First + SQL Retry)"]
+    Db --> Sql["Azure SQL Database (Cloud) / LocalDB (Fallback)"]
+    MVC --> Logs["Serilog Console / Rolling Logs (logs/)"]
     MVC --> Health["GET /health (DB readiness probe)"]
 ```
 
@@ -21,10 +22,10 @@ flowchart LR
 
 ### Ownership and dependency direction
 
-- **`Domain/`** holds shared domain entities (`ApplicationUser`, `Organization`, `Event`, `Registration`, `Bookmark`) and enums (`AppRoles`, `AppPolicies`, `OrganizationStatus`, `EventStatus`, `EventCategory`, `EventType`, `RegistrationStatus`, `AttendanceStatus`). It has no dependency on `Features/` or HTTP concerns.
-- **`Infrastructure/`** owns persistence (`AppDbContext`, per-entity `IEntityTypeConfiguration<T>` classes, SQL Server migrations, `DemoDataSeeder`, `DatabaseInitializer`), Razor feature view discovery (`FeatureViewLocationExpander`), strongly-typed configuration options (`DatabaseOptions`, `FileLoggingOptions`), security headers (`SecurityHeadersMiddleware`), structured health JSON output (`HealthResponseWriter`), and log directory resolution (`LogDirectoryResolver`).
-- **`Features/`** holds self-contained vertical slices. Slices depend on `Domain/` and `Infrastructure/Data/AppDbContext`, never directly on another slice's controller or view models.
-- **`Features/Shared/`** provides only the site layout (`_Layout.cshtml`), validation partials, and error handling (`ErrorController`, `Error.cshtml`).
+- **`Models/`** holds shared domain entities (`ApplicationUser`, `Organization`, `Event`, `Registration`, `Bookmark`), `Models/Enums/` (`AppRoles`, `AppPolicies`, statuses, categories), and `Models/ViewModels/`. Entities have no dependency on `Controllers/` or HTTP concerns.
+- **`Data/`** owns persistence (`AppDbContext` with consolidated `OnModelCreating` configurations, SQL Server migrations, `DemoDataSeeder`, `DatabaseInitializer`).
+- **`Helpers/`** provides shared utilities and cross-cutting plumbing (`EventCapacityCalculator`, `PhilippineTime`, `EnumExtensions`, `DatabaseOptions`, `FileLoggingOptions`, `SecurityHeadersMiddleware`, `HealthResponseWriter`, `LogDirectoryResolver`).
+- **`Controllers/` and `Views/`** handle HTTP routing, authorization, queries/mutations, and Razor rendering, using `Views/Shared/` (`_Layout.cshtml`, `_ValidationScriptsPartial.cshtml`, `Error.cshtml`) for the shared shell.
 
 ### State lifecycles
 
@@ -35,7 +36,7 @@ flowchart LR
 ### Public contracts and security boundaries
 
 - **Authentication**: Cookie-based ASP.NET Core Identity (`HttpOnly`, `SameSite=Lax`, `SecurePolicy=SameAsRequest`, 8-hour sliding expiration, lockout after 5 failed attempts). Public registration (`POST /Auth/Register`) unconditionally assigns `AppRoles.Student` and ignores any supplied role fields.
-- **Authorization**: Named policies in `AppPolicies` (`RequireStudent`, `RequireOrganization`, `RequireAdministrator`, `RequireOrganizerOrAdmin`). Anonymous access to protected pages redirects to `/Auth/Login`; authenticated users without the required role receive `403 Forbidden` via `/Auth/AccessDenied`.
+- **Authorization**: Named policies in `AppPolicies` (`RequireStudent`, `RequireOrganization`, `RequireAdministrator`). Public `/Events` discovery and details are restricted to guests and students (organizers and administrators are separated into their own workspaces). Anonymous access to protected pages redirects to `/Auth/Login`; authenticated users without the required role receive `403 Forbidden` via `/Auth/AccessDenied`.
 - **Input and transport safety**: All state-changing POST forms enforce `[ValidateAntiForgeryToken]`, login redirects are guarded with `Url.IsLocalUrl`, external map links are rendered only when starting with `https://`, and `SecurityHeadersMiddleware` emits `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy`.
 - **Health endpoint**: `GET /health` returns JSON `{ status, timestampUtc, checks }` with an EF Core database connectivity check (HTTP `200` when healthy, `503` when unhealthy).
 
@@ -49,8 +50,8 @@ flowchart LR
 
 ## Vocabulary
 
-- **Vertical slice**: A cohesive feature directory under `src/CCIScovery.Web/Features/<Feature>/` containing the controller, query/command handlers, view models, and Razor views for one user capability.
-- **Tracer bullet**: The first live end-to-end vertical slice (`Features/Events`) that proves database migrations, seeding, routing, Razor view discovery, authentication cookies, and integration tests from clean state before the team fans out.
+- **MVC feature**: A user-facing capability implemented across `Controllers/`, `Models/ViewModels/`, and `Views/<Controller>/` inside `src/CCIScovery.Web/`.
+- **Tracer bullet**: The first live end-to-end feature (`EventsController` + `Views/Events/`) that proves database migrations, seeding, routing, Razor view rendering, authentication cookies, and integration tests from clean state before the team fans out.
 - **CCIS organization**: A recognized student technology organization under PUP CCIS (for example AWSCC, GDG, ASCII, IBITS, TPG, MCC, JBECP, CNCP) represented by an `Organization` record.
 - **Check-in token**: A unique, opaque random hex string stored on `Registration.CheckInToken` and encoded in a student's event attendance QR code without exposing personal data.
 
@@ -58,6 +59,7 @@ flowchart LR
 
 Accepted ADRs live in [`decisions/`](decisions/README.md):
 
-- [ADR 0001: Vertical Slice Architecture inside ASP.NET Core MVC](decisions/0001-vertical-slice-architecture.md) (Accepted)
+- [ADR 0001: Vertical Slice Architecture inside ASP.NET Core MVC](decisions/0001-vertical-slice-architecture.md) (Superseded by ADR 0004)
 - [ADR 0002: ASP.NET Core Identity with EF Core Code-First on SQL Server](decisions/0002-aspnet-core-identity-with-ef-core-sql-server.md) (Accepted)
 - [ADR 0003: .NET 10 LTS, Bootstrap 5, Serilog File Logging, and CSharpier](decisions/0003-net10-lts-bootstrap5-and-serilog-file-logging.md) (Accepted)
+- [ADR 0004: Standard ASP.NET Core MVC Folder Structure](decisions/0004-standard-mvc-folder-structure.md) (Accepted)

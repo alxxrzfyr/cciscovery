@@ -13,18 +13,16 @@ const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 const requiredFiles = [
   'README.md', 'LICENSE', 'CONTRIBUTING.md', 'CHANGELOG.md', 'AGENTS.md', '.gitignore', '.editorconfig', '.gitattributes', 'global.json',
   'Directory.Build.props', 'Directory.Packages.props', 'dotnet-tools.json', '.csharpierrc.json', '.csharpierignore',
-  '.github/PULL_REQUEST_TEMPLATE.md', '.github/CODEOWNERS', '.github/workflows/ci.yml',
-  '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/feature_slice.yml', '.github/ISSUE_TEMPLATE/bug_report.yml',
+  '.github/PULL_REQUEST_TEMPLATE.md', '.github/CODEOWNERS', '.github/workflows/ci.yml', '.github/workflows/deploy-azure.yml',
+  '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/feature_request.yml', '.github/ISSUE_TEMPLATE/bug_report.yml',
   'logs/.gitkeep', 'logs/README.md',
-  'docs/README.md', 'docs/architecture.md', 'docs/runbook.md', 'docs/database-schema.md', 'docs/vertical-slicing-guide.md',
+  'docs/README.md', 'docs/architecture.md', 'docs/runbook.md', 'docs/azure-deployment.md', 'docs/database-schema.md', 'docs/mvc-development-guide.md', 'docs/feature-contracts.md', 'docs/roadmap.md',
   'docs/git-and-pr-guide.md', 'docs/frontend-ui-guide.md', 'docs/team-workflow.md', 'docs/qa-test-plan.md', 'docs/comp019-mapping.md', 'docs/decisions/README.md',
   'docs/decisions/0001-vertical-slice-architecture.md',
   'docs/decisions/0002-aspnet-core-identity-with-ef-core-sql-server.md',
   'docs/decisions/0003-net10-lts-bootstrap5-and-serilog-file-logging.md',
-  'src/CCIScovery.Web/Features/README.md', 'tests/CCIScovery.Tests/README.md',
-  'src/CCIScovery.Web/Features/Registrations/README.md', 'src/CCIScovery.Web/Features/Bookmarks/README.md',
-  'src/CCIScovery.Web/Features/Attendance/README.md', 'src/CCIScovery.Web/Features/Organizations/README.md',
-  'src/CCIScovery.Web/Features/Admin/README.md',
+  'docs/decisions/0004-standard-mvc-folder-structure.md',
+  'tests/CCIScovery.Tests/README.md',
 ];
 for (const file of requiredFiles) if (!exists(file)) fail(`Missing required file: ${file}`);
 
@@ -97,13 +95,14 @@ if (exists('README.md')) {
   if (/img\.shields\.io\/(github\/actions|github\/workflow|codecov|travis)/i.test(read('README.md'))) fail('README.md: CI, test and coverage badges are not allowed');
 }
 
-// CI must pin actions by commit SHA and keep permissions minimal.
-if (exists('.github/workflows/ci.yml')) {
-  const ci = read('.github/workflows/ci.yml');
-  for (const m of ci.matchAll(/uses:\s*([^\s@]+)@([^\s#]+)/g)) {
-    if (!/^[0-9a-f]{40}$/.test(m[2])) fail(`ci.yml: ${m[1]} must be pinned to a 40-character commit SHA`);
+// CI and deployment workflows must pin actions by commit SHA and keep permissions minimal.
+for (const workflowFile of ['.github/workflows/ci.yml', '.github/workflows/deploy-azure.yml']) {
+  if (!exists(workflowFile)) continue;
+  const wf = read(workflowFile);
+  for (const m of wf.matchAll(/uses:\s*([^\s@]+)@([^\s#]+)/g)) {
+    if (!/^[0-9a-f]{40}$/.test(m[2])) fail(`${workflowFile}: ${m[1]} must be pinned to a 40-character commit SHA`);
   }
-  if (!/permissions:\s*\n\s+contents:\s*read/.test(ci)) fail('ci.yml: top-level permissions must be contents: read');
+  if (!/permissions:\s*\n\s+contents:\s*read/.test(wf)) fail(`${workflowFile}: top-level permissions must be contents: read`);
 }
 
 if (problems.length) {

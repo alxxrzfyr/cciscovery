@@ -1,8 +1,7 @@
 using System.Net;
 using CCIScovery.Tests.Infrastructure;
-using CCIScovery.Web.Domain.Enums;
-using CCIScovery.Web.Infrastructure.Data;
-using CCIScovery.Web.Infrastructure.Data.Seed;
+using CCIScovery.Web.Data;
+using CCIScovery.Web.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 

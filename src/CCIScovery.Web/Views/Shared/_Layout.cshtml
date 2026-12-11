@@ -1,0 +1,344 @@
+@inject TimeProvider Clock
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    var isAdmin = User.IsInRole(AppRoles.Administrator);
+    var isOrg = User.IsInRole(AppRoles.Organization);
+    var isStudent = User.IsInRole(AppRoles.Student);
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
+    var canBrowseEvents = !isAdmin && !isOrg;
+    var brandHref = isAdmin
+        ? Url.Action("Index", "Admin")
+        : isOrg
+            ? Url.Action("Manage", "Organizations")
+            : isStudent
+                ? Url.Content("~/Events")
+                : Url.Content("~/");
+    var inEvents = currentController == "Events";
+    var isAccountForm = currentController == "Auth" && currentAction is "Login" or "Register";
+    var isRegister = isAccountForm && currentAction == "Register";
+    var useAppShell = isSignedIn && !isAccountForm;
+    var area = currentController switch
+    {
+        "Admin" => "cci-area-admin",
+        "Organizations" => "cci-area-organizer",
+        "Bookmarks" or "Registrations" => "cci-area-student",
+        "Attendance" => "cci-area-attendance",
+        "Auth" => "cci-area-auth",
+        _ => "cci-area-public",
+    };
+    var isHome = currentController == "Events" && currentAction == "Index" && Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
+    var flashMessages = new[]
+    {
+        (Text: TempData["SuccessMessage"] as string, Style: "alert-success", Role: "status"),
+        (Text: TempData["ErrorMessage"] as string, Style: "alert-danger", Role: "alert"),
+        (Text: TempData["InfoMessage"] as string, Style: "alert-info", Role: "status")
+    };
+    var hasFlash = flashMessages.Any(m => !string.IsNullOrWhiteSpace(m.Text));
+    var mainClass = isHome
+        ? "flex-grow-1 cci-home-main pb-4"
+        : "container flex-grow-1 py-4 py-lg-5";
+    var isPublicIndexable = currentController is "Events" or "Info";
+    var pageDescription = ViewData["Description"] as string ?? "Discover workshops, talks and campus events hosted by PUP CCIS organizations.";
+    var canonicalUrl = $"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path}";
+    var ogImageUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/img/pup-campus.webp";
+    var shellClass = useAppShell ? "cci-shell-app" : isAccountForm ? "cci-shell-auth" : "cci-shell-public";
+    var workspaceLabel = isAdmin ? "Admin console" : isOrg ? "Organizer" : isStudent ? "Student" : "Account";
+    var accountName = User.Identity?.Name ?? string.Empty;
+    var accountInitial = string.IsNullOrEmpty(accountName) ? "?" : accountName[..1].ToUpperInvariant();
+    var accountRole = isAdmin ? "Administrator" : isOrg ? "Organization" : isStudent ? "Student" : "Signed in";
+    var todayLabel = PhilippineTime.ToLocal(Clock.GetUtcNow().UtcDateTime).ToString("ddd, d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    var inHelp = currentController == "Info";
+    var needsEventsCss = currentController is "Events" or "Bookmarks" or "Registrations";
+    var needsOperationsCss = currentController is "Admin" or "Organizations" or "Attendance";
+}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark" data-type="software">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <meta name="description" content="@pageDescription" />
+    <meta property="og:title" content="@(ViewData["Title"] ?? "CCIScovery") | CCIScovery" />
+    <meta property="og:description" content="@pageDescription" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="@canonicalUrl" />
+    <meta property="og:image" content="@ogImageUrl" />
+    @if (isPublicIndexable)
+    {
+        <link rel="canonical" href="@canonicalUrl" />
+    }
+    else
+    {
+        <meta name="robots" content="noindex, nofollow" />
+    }
+    <meta name="theme-color" content="#121212" />
+    <title>@(ViewData["Title"] ?? "CCIScovery") | CCIScovery</title>
+    <link rel="preload" as="font" type="font/woff2" href="~/fonts/satoshi-variable.woff2" crossorigin />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @if (needsEventsCss)
+    {
+        <link rel="stylesheet" href="~/css/events.css" asp-append-version="true" />
+    }
+    @if (needsOperationsCss)
+    {
+        <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+    }
+    <link rel="stylesheet" href="~/css/app-shell.css" asp-append-version="true" />
+</head>
+<body class="d-flex flex-column min-vh-100 @area @shellClass @(isHome ? "cci-area-home" : null)">
+<a class="cci-skip-link visually-hidden-focusable" href="#main-content">Skip to main content</a>
+
+@if (useAppShell)
+{
+    <div class="cci-app">
+        <aside id="appSidebar" class="cci-app-sidebar" aria-label="Workspace navigation" data-app-sidebar>
+            <div class="cci-app-brand">
+                <a class="navbar-brand" href="@brandHref">
+                    <partial name="_BrandMark" />
+                </a>
+                <button type="button" class="cci-app-close" data-app-nav-close aria-label="Close navigation">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M5 5l10 10M15 5L5 15" /></svg>
+                </button>
+            </div>
+
+            <partial name="_AppNavigation" />
+
+            <div class="cci-app-sidebar-foot">
+                <div class="cci-app-account">
+                    <span class="cci-app-avatar" aria-hidden="true">@accountInitial</span>
+                    <span class="cci-app-account-text">
+                        <span class="cci-app-account-name" title="@accountName">@accountName</span>
+                        <span class="cci-app-account-role">@accountRole</span>
+                    </span>
+                    <form asp-controller="Auth" asp-action="Logout" method="post">
+                        <button type="submit" class="cci-app-logout">
+                            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8M12.5 13.5 16 10l-3.5-3.5M16 10H8" /></svg>
+                            <span>Log out</span>
+                        </button>
+                    </form>
+                </div>
+                <nav class="cci-app-legal" aria-label="Legal">
+                    <a asp-controller="Info" asp-action="Privacy" aria-current="@(inHelp && currentAction == "Privacy" ? "page" : null)">Privacy</a>
+                    <a asp-controller="Info" asp-action="Terms" aria-current="@(inHelp && currentAction == "Terms" ? "page" : null)">Terms</a>
+                    <a asp-controller="Info" asp-action="Accessibility" aria-current="@(inHelp && currentAction == "Accessibility" ? "page" : null)">Accessibility</a>
+                </nav>
+            </div>
+        </aside>
+        <div class="cci-app-backdrop" data-app-nav-close hidden></div>
+
+        <div class="cci-app-main">
+            <header class="cci-app-topbar">
+                <button type="button" class="cci-app-menu" aria-controls="appSidebar" aria-expanded="false" aria-label="Open navigation" data-app-nav-toggle>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" /></svg>
+                </button>
+                <a class="cci-app-topbar-brand" href="@brandHref" aria-label="CCIScovery home">
+                    <img class="cci-brand-mark" src="~/img/cciscovery-mark.svg" asp-append-version="true" width="28" height="28" alt="" />
+                </a>
+                <p class="cci-app-crumb">
+                    <span class="cci-app-crumb-root">@workspaceLabel</span>
+                    <span class="cci-app-crumb-sep" aria-hidden="true">/</span>
+                    <span class="cci-app-crumb-page">@(ViewData["Title"] ?? "CCIScovery")</span>
+                </p>
+                <span class="cci-app-topbar-meta">
+                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2.5v3M13 2.5v3" /></svg>
+                    <span>@todayLabel</span>
+                    <span class="cci-app-topbar-zone">PHT</span>
+                </span>
+            </header>
+
+            <main id="main-content" class="cci-app-content" tabindex="-1">
+                @if (hasFlash)
+                {
+                    <div class="cci-flash-stack">
+                        @foreach (var flash in flashMessages)
+                        {
+                            if (!string.IsNullOrWhiteSpace(flash.Text))
+                            {
+                                <div class="alert @flash.Style alert-dismissible fade show" role="@flash.Role">
+                                    @flash.Text
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+                @if (currentController == "Admin")
+                {
+                    <div class="cci-admin-content">
+                        @RenderBody()
+                    </div>
+                }
+                else
+                {
+                    @RenderBody()
+                }
+            </main>
+        </div>
+    </div>
+}
+else if (isAccountForm)
+{
+    <div class="cci-auth-shell">
+        <div class="cci-auth-visual @(isRegister ? "cci-auth-visual-register" : "cci-auth-visual-login")" aria-hidden="true">
+            @if (isRegister)
+            {
+                <partial name="_AuthRegisterShowcase" />
+            }
+            else
+            {
+                <partial name="_AuthLoginShowcase" />
+            }
+        </div>
+        <div class="cci-auth-content">
+            <header class="cci-auth-topline">
+                <a class="cci-auth-back" href="@brandHref">
+                    <partial name="_BrandMark" />
+                </a>
+                <a class="cci-auth-topline-link" href="~/Events">Explore events</a>
+            </header>
+            <main id="main-content" class="cci-auth-main" tabindex="-1">
+                @if (hasFlash)
+                {
+                    <div class="cci-flash-stack cci-auth-flash">
+                        @foreach (var flash in flashMessages)
+                        {
+                            if (!string.IsNullOrWhiteSpace(flash.Text))
+                            {
+                                <div class="alert @flash.Style alert-dismissible fade show" role="@flash.Role">
+                                    @flash.Text
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+                @RenderBody()
+            </main>
+            <nav class="cci-auth-legal" aria-label="Help and legal">
+                <a asp-controller="Info" asp-action="Faq">Help</a>
+                <a asp-controller="Info" asp-action="Privacy">Privacy</a>
+                <a asp-controller="Info" asp-action="Terms">Terms</a>
+            </nav>
+        </div>
+    </div>
+}
+else
+{
+    <header class="cci-site-header sticky-top">
+        <nav class="navbar navbar-expand-lg cci-navbar" aria-label="Main navigation">
+            <div class="container">
+                <a class="navbar-brand" href="@brandHref">
+                    <partial name="_BrandMark" />
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                        aria-controls="mainNav" aria-expanded="false" aria-label="Toggle main navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNav">
+                    <ul class="navbar-nav me-lg-auto">
+                        @if (canBrowseEvents)
+                        {
+                            <li class="nav-item"><a class="nav-link @(inEvents && !isHome ? "active" : null)" aria-current="@(inEvents && !isHome && currentAction == "Index" ? "page" : null)" href="~/Events">Events</a></li>
+                        }
+                        <li class="nav-item"><a class="nav-link @(currentController == "Info" ? "active" : null)" aria-current="@(currentController == "Info" && currentAction == "Faq" ? "page" : null)" asp-controller="Info" asp-action="Faq">Help</a></li>
+                    </ul>
+                    <ul class="navbar-nav cci-navbar-auth align-items-lg-center">
+                        <li class="nav-item"><a class="nav-link" asp-controller="Auth" asp-action="Login">Log in</a></li>
+                        <li class="nav-item"><a class="btn btn-cci-gold" asp-controller="Auth" asp-action="Register">Register</a></li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main id="main-content" class="@mainClass" tabindex="-1">
+        @if (hasFlash)
+        {
+            <div class="cci-flash-stack">
+                @foreach (var flash in flashMessages)
+                {
+                    if (!string.IsNullOrWhiteSpace(flash.Text))
+                    {
+                        <div class="alert @flash.Style alert-dismissible fade show" role="@flash.Role">
+                            @flash.Text
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
+                        </div>
+                    }
+                }
+            </div>
+        }
+        @RenderBody()
+    </main>
+
+    @if (isHome)
+    {
+        <footer class="cci-site-footer mt-auto">
+            <div class="container">
+                <div class="cci-site-footer-grid">
+                    <div class="cci-site-footer-about">
+                        <a class="cci-footer-brand" href="@brandHref">CCIScovery</a>
+                        <p>Official event discovery and attendance hub for PUP CCIS &middot; Sta. Mesa.</p>
+                    </div>
+                    <nav class="cci-site-footer-nav" aria-label="Footer navigation">
+                        <section aria-labelledby="footer-discover">
+                            <h2 id="footer-discover">Discover</h2>
+                            <ul>
+                                <li><a href="~/Events">Upcoming events</a></li>
+                                <li><a asp-controller="Events" asp-action="Index" asp-route-Category="@EventCategory.Workshop">Workshops</a></li>
+                                <li><a asp-controller="Events" asp-action="Index" asp-route-Category="@EventCategory.TechTalk">Tech talks</a></li>
+                                <li><a asp-controller="Events" asp-action="Index" asp-route-Category="@EventCategory.Hackathon">Hackathons</a></li>
+                            </ul>
+                        </section>
+                        <section aria-labelledby="footer-account">
+                            <h2 id="footer-account">Account</h2>
+                            <ul>
+                                @if (isAdmin)
+                                {
+                                    <li><a asp-controller="Admin" asp-action="Index">Admin dashboard</a></li>
+                                }
+                                else if (isOrg)
+                                {
+                                    <li><a asp-controller="Organizations" asp-action="Manage">Organizer workspace</a></li>
+                                }
+                                else if (isStudent)
+                                {
+                                    <li><a asp-controller="Registrations" asp-action="Mine">My registrations</a></li>
+                                    <li><a asp-controller="Bookmarks" asp-action="Mine">Saved events</a></li>
+                                    <li><a asp-controller="Bookmarks" asp-action="Schedule">Calendar</a></li>
+                                }
+                                else
+                                {
+                                    <li><a asp-controller="Auth" asp-action="Login">Log in</a></li>
+                                    <li><a asp-controller="Auth" asp-action="Register">Create an account</a></li>
+                                }
+                            </ul>
+                        </section>
+                        <section aria-labelledby="footer-support">
+                            <h2 id="footer-support">Support &amp; legal</h2>
+                            <ul>
+                                <li><a asp-controller="Info" asp-action="Faq">Help</a></li>
+                                <li><a asp-controller="Info" asp-action="Accessibility">Accessibility</a></li>
+                                <li><a asp-controller="Info" asp-action="Privacy">Privacy</a></li>
+                                <li><a asp-controller="Info" asp-action="Terms">Terms</a></li>
+                            </ul>
+                        </section>
+                    </nav>
+                </div>
+                <div class="cci-site-footer-legal">
+                    <p>
+                        &copy; 2026 Polytechnic University of the Philippines &mdash; CCIS
+                    </p>
+                    <p>Sta. Mesa, Manila &middot; Philippine Time (PHT)</p>
+                </div>
+            </div>
+        </footer>
+    }
+}
+
+<script src="~/js/site.js" asp-append-version="true" defer></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

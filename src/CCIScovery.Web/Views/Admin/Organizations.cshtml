@@ -1,0 +1,57 @@
+@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.AdminOrganizationsViewModel
+@{
+    ViewData["Title"] = "Organizations";
+}
+
+<header class="cci-operations-head">
+    <h1>Organizations</h1>
+    <p>Verification allows an organization to submit events for approval.</p>
+</header>
+
+@if (Model.Organizations.Count == 0)
+{
+    <section class="cci-operations-empty">
+        <h2>No organizations found</h2>
+        <p>Organizations will appear here when they are added.</p>
+    </section>
+}
+else
+{
+    <ul class="cci-operations-list">
+        @foreach (var item in Model.Organizations)
+        {
+            var created = PhilippineTime.ToLocal(item.CreatedAtUtc);
+            var status = item.Status switch
+            {
+                OrganizationStatus.Verified => "is-positive",
+                OrganizationStatus.Pending => "is-pending",
+                _ => "is-attention"
+            };
+            <li class="cci-operations-row">
+                <div>
+                    <div class="cci-operations-tags cci-operations-tags-inline">
+                        <h2>@item.Name</h2>
+                        @if (!string.Equals(item.ShortCode, item.Name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            <span class="cci-operations-tag">@item.ShortCode</span>
+                        }
+                        <span class="cci-operations-tag @status">@item.Status.Label()</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(item.ContactEmail))
+                    {
+                        <p>@item.ContactEmail</p>
+                    }
+                    <p>@item.EventCount @(item.EventCount == 1 ? "event" : "events") · Added <time datetime="@created.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@created.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</time></p>
+                </div>
+                @if (item.Status == OrganizationStatus.Pending)
+                {
+                    <form asp-action="Verify" asp-route-id="@item.OrganizationId" method="post">
+                        <button type="submit" class="btn btn-cci-gold">Verify organization</button>
+                    </form>
+                }
+            </li>
+        }
+    </ul>
+    <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Organization pages", "Organizations", "Admin")' />
+}

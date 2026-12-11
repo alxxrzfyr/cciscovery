@@ -22,9 +22,9 @@ dotnet test tests/CCIScovery.Tests/CCIScovery.Tests.csproj --configuration Relea
 - File logging is disabled (`Logging:DisableFileSink=true`) during tests so running `dotnet test` never writes into `logs/`.
 - `CCIScoveryWebApplicationFactory.CreateUnseeded()` spins up a host with `Database:SeedDemoData=false` so tests can prove Production-like role initialization works without demo data.
 
-## Writing tests for a new slice
+## Writing tests for a new feature
 
 1. Put pure business calculations in `Unit/` without touching `AppDbContext`.
 2. Put controller, authorization, antiforgery, and SQL constraint behavior in `Integration/` using `IClassFixture<CCIScoveryWebApplicationFactory>` and `HttpClientExtensions` (`LoginAsync`, `PostFormAsync`, `GetAntiforgeryTokenAsync`).
-3. Always cover four paths per slice: happy path, unauthenticated/wrong-role denial, missing/invalid input, and duplicate or boundary conditions.
+3. Always cover four paths per feature: happy path, unauthenticated/wrong-role denial, missing/invalid input, and duplicate or boundary conditions.
 4. Always dispose `IServiceScope` with `using var scope = factory.Services.CreateScope();` when inspecting `AppDbContext` directly.

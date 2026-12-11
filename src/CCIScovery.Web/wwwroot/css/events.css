@@ -1,0 +1,1336 @@
+/* Landing hero: a dark poster wall around the headline. Tiles bleed past the edges and never repeat artwork. */
+.cci-campus-hero {
+  --hero-navy: #000370;
+  --hero-chalk: #eaf1ff;
+  --tile-u: clamp(4rem, 16vw, 6.25rem);
+  --hero-radius: 0 0 1.75rem 1.75rem;
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  isolation: isolate;
+  overflow: clip;
+  min-height: clamp(40rem, calc(100svh - var(--cci-header-height) - 2rem), 56rem);
+  margin-block-end: clamp(1.5rem, 3vw, 2.5rem);
+  padding: clamp(8.5rem, 34vw, 11rem) 1.25rem clamp(8rem, 32vw, 10.5rem);
+  border-radius: var(--hero-radius);
+  /* Overhead studio light: a specular top edge, a cobalt-indigo peak inside a deep navy bloom,
+     then a long multi-stop fall-off that lands exactly on the page canvas so there is no seam. */
+  background:
+    linear-gradient(180deg, rgb(234 241 255 / 12%) 0, transparent 1px),
+    radial-gradient(ellipse 34rem 24rem at 50% -4%, rgb(96 118 255 / 30%) 0%, rgb(60 78 220 / 12%) 45%, transparent 72%),
+    radial-gradient(ellipse 72rem 44rem at 50% -16%, #000370 0%, rgb(0 3 112 / 62%) 38%, rgb(0 3 112 / 20%) 62%, transparent 82%),
+    linear-gradient(180deg, #05061c 0%, #080b1f 24%, #0a0c1a 44%, #0d0e14 70%, var(--cci-canvas) 100%);
+  box-shadow: none;
+  color: var(--hero-chalk);
+}
+
+/* Full-bleed landing hero: no rounded bottom cut-off. The lower poster tiles dissolve into the
+   #121212 page canvas through a soft gradient, above the gallery (z-index 1) and below the copy (z-index 3). */
+.cci-shell-public .cci-campus-hero {
+  --hero-radius: 0;
+}
+
+.cci-shell-public .cci-campus-hero::after {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  block-size: clamp(12rem, 32%, 18.5rem);
+  background: linear-gradient(
+    180deg,
+    rgb(18 18 18 / 0%) 0%,
+    rgb(18 18 18 / 12%) 34%,
+    rgb(18 18 18 / 46%) 64%,
+    rgb(18 18 18 / 84%) 86%,
+    #121212 100%
+  );
+  pointer-events: none;
+  content: "";
+}
+
+.cci-shell-app .cci-campus-hero {
+  --hero-radius: 1.5rem;
+  margin-block-end: clamp(3rem, 7vw, 5rem);
+}
+
+/* Architectural hairline grid and fine film grain, both faded out behind the copy. */
+.cci-campus-field {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cci-campus-field::before,
+.cci-campus-field::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+/* Razor-thin rectilinear hairline grid (straight lines only, no dots, no rings).
+   Strongest toward the top where the studio light falls, and masked out behind the
+   headline and toward the outer edges so the poster wall and copy stay clean. */
+.cci-campus-field::before {
+  background-image:
+    linear-gradient(to right, rgb(234 241 255 / 5%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(234 241 255 / 5%) 1px, transparent 1px),
+    linear-gradient(180deg, rgb(120 138 255 / 10%) 0%, transparent 38%);
+  background-size: 68px 68px, 68px 68px, 100% 100%;
+  background-position: center top;
+  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% -4%, #000 0%, rgb(0 0 0 / 70%) 45%, transparent 88%),
+    radial-gradient(ellipse 30rem 20rem at 50% 50%, transparent 0%, transparent 55%, #000 100%);
+  mask-image: radial-gradient(ellipse 78% 72% at 50% -4%, #000 0%, rgb(0 0 0 / 70%) 45%, transparent 88%),
+    radial-gradient(ellipse 30rem 20rem at 50% 50%, transparent 0%, transparent 55%, #000 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+.cci-campus-field::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+  opacity: 0.16;
+}
+
+/* Copy */
+.cci-campus-copy {
+  position: relative;
+  z-index: 3;
+  width: min(100%, 40rem);
+  text-align: center;
+}
+
+.cci-campus-label {
+  display: inline-block;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: rgb(234 241 255 / 68%);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.cci-campus-label span {
+  display: none;
+}
+
+.cci-campus-hero .cci-campus-title {
+  margin: 0 0 1.375rem;
+  color: var(--cci-text-strong);
+  font-family: var(--cci-display-font);
+  font-size: clamp(2.875rem, 9.6vw, 6rem);
+  font-weight: 760;
+  font-stretch: 105%;
+  font-variation-settings: "wdth" 105, "wght" 760;
+  letter-spacing: -0.045em;
+  /* Satoshi has deep descenders (p) and tall ascenders (l); keep the two hero lines apart. */
+  line-height: 1.12;
+  padding-block-end: 0.06em;
+  text-wrap: balance;
+  /* Cool silver finish on the first line. */
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 38%, #b4bfd6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.cci-campus-title em {
+  display: inline-block;
+  color: var(--cci-accent);
+  font-style: normal;
+  -webkit-text-fill-color: var(--cci-accent);
+  filter: drop-shadow(0 0 48px rgb(255 204 0 / 14%));
+}
+
+.cci-campus-hero .cci-campus-intro {
+  max-width: 44ch;
+  margin: 0 auto 2rem;
+  color: rgb(234 241 255 / 72%);
+  font-size: clamp(1rem, 1.5vw, 1.1875rem);
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.cci-campus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.cci-campus-hero .cci-campus-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding-inline: 1.5rem;
+}
+
+.cci-campus-hero .cci-campus-actions .btn {
+  border-radius: 0.75rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+
+/* Primary: solid brand yellow with a lit top edge and a soft, warm lift. */
+.cci-campus-hero .btn-cci-gold {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 35%),
+    0 12px 28px -10px rgb(255 204 0 / 32%);
+}
+
+/* Secondary: dark frosted glass. */
+.cci-campus-hero .cci-campus-account {
+  color: var(--hero-chalk);
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: rgb(255 255 255 / 6%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.cci-campus-hero .cci-campus-account:hover {
+  color: var(--cci-text-strong);
+  border-color: rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 10%);
+}
+
+/* Poster wall */
+.cci-campus-gallery {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cci-tile {
+  --bezel: 0.3125rem;
+  --tile-radius: 1.125rem;
+  --k: 1.5;
+  --r: 0deg;
+  position: absolute;
+  display: block;
+  inline-size: calc(var(--k) * var(--tile-u));
+  margin: 0;
+  padding: var(--bezel);
+  border-radius: var(--tile-radius);
+  background: linear-gradient(160deg, #202b46, #0e1524);
+  /* Hairline rim, lit top edge, then a contact shadow and a long ambient shadow. */
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 10%),
+    inset 0 1px 0 rgb(255 255 255 / 18%),
+    0 24px 48px -16px rgb(0 0 0 / 75%),
+    0 8px 18px -8px rgb(0 0 0 / 50%);
+  color: var(--hero-chalk);
+  text-decoration: none;
+  rotate: var(--r);
+  pointer-events: auto;
+}
+
+.cci-tile:hover,
+.cci-tile:focus-visible {
+  z-index: 4;
+  color: var(--hero-chalk);
+}
+
+.cci-tile:focus-visible {
+  outline: 2px solid var(--cci-accent);
+  outline-offset: 4px;
+}
+
+.cci-tile-face {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: calc(var(--tile-radius) - var(--bezel));
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
+  transition: transform 360ms var(--cci-ease), filter 360ms var(--cci-ease);
+}
+
+.cci-tile-face .cci-event-poster {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1;
+  min-block-size: 0;
+  padding: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+.cci-tile-print .cci-tile-face {
+  filter: saturate(0.9) brightness(0.88);
+}
+
+.cci-tile-tag {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(100% + 0.625rem);
+  inset-inline-start: 0.125rem;
+  display: grid;
+  gap: 0.125rem;
+  inline-size: max-content;
+  max-inline-size: 15rem;
+  padding: 0.5rem 0.75rem 0.5625rem;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 0.75rem;
+  background: rgb(18 18 18 / 92%);
+  box-shadow: 0 0.75rem 1.5rem rgb(3 6 14 / 45%);
+  color: var(--hero-chalk);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  text-align: start;
+  opacity: 0;
+  transition: opacity 180ms var(--cci-ease);
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/* Tiles near the bottom edge show their caption above instead. */
+.cci-slot-1 .cci-tile-tag,
+.cci-slot-5 .cci-tile-tag,
+.cci-slot-10 .cci-tile-tag {
+  inset-block: auto calc(100% + 0.625rem);
+}
+
+.cci-slot-1 .cci-tile-tag,
+.cci-slot-3 .cci-tile-tag {
+  inset-inline-start: 3rem;
+}
+
+.cci-tile-tag strong {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cci-tile-tag small {
+  color: var(--cci-text-secondary);
+  font-size: 0.75rem;
+}
+
+.cci-tile:focus-visible .cci-tile-tag {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .cci-tile:hover .cci-tile-tag {
+    opacity: 1;
+  }
+
+  .cci-tile-print:hover .cci-tile-face {
+    filter: none;
+  }
+}
+
+.cci-tile-print:focus-visible .cci-tile-face {
+  filter: none;
+}
+
+/* Depth: the smaller outer tiles sit back, slightly softer, so the headline holds the focus. */
+.cci-slot-3 .cci-tile-face,
+.cci-slot-5 .cci-tile-face,
+.cci-slot-8 .cci-tile-face,
+.cci-slot-10 .cci-tile-face {
+  filter: saturate(0.82) brightness(0.86);
+}
+
+/* Sizes: foreground, mid and recessed. */
+.cci-slot-1,
+.cci-slot-4,
+.cci-slot-7 {
+  --k: 1.95;
+  --bezel: 0.375rem;
+  --tile-radius: 1.375rem;
+}
+
+.cci-slot-2,
+.cci-slot-6,
+.cci-slot-9 {
+  --k: 1.5;
+}
+
+.cci-slot-3,
+.cci-slot-5,
+.cci-slot-8,
+.cci-slot-10 {
+  --k: 1.1;
+  --bezel: 0.25rem;
+  --tile-radius: 0.9375rem;
+}
+
+/* Phone and tablet: poster strips above and below the copy, bleeding past the edges. */
+.cci-slot-1 { --r: -5deg; inset: -1rem auto auto -7%; }
+.cci-slot-4 { --r: 3deg; inset: 0.75rem auto auto calc(50% - var(--k) * var(--tile-u) / 2); }
+.cci-slot-6 { --r: 6deg; inset: -0.25rem -5% auto auto; }
+.cci-slot-3 { --r: -4deg; inset: auto auto -0.25rem 3%; }
+.cci-slot-7 { --r: -3deg; inset: auto auto -2.5rem calc(50% - var(--k) * var(--tile-u) / 2); }
+.cci-slot-9 { --r: 5deg; inset: auto -4% 0.5rem auto; }
+.cci-slot-2,
+.cci-slot-5,
+.cci-slot-8,
+.cci-slot-10 {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .cci-campus-hero {
+    --tile-u: clamp(5.5rem, 12vw, 7.25rem);
+  }
+}
+
+/* Desktop: ten tiles orbit the copy and bleed past all four edges. */
+@media (min-width: 1200px) {
+  .cci-campus-hero {
+    --tile-u: clamp(5rem, 7.1vw, 8.4rem);
+    padding-block: clamp(6rem, 14vh, 8rem);
+  }
+
+  .cci-slot-2,
+  .cci-slot-5,
+  .cci-slot-8,
+  .cci-slot-10 {
+    display: block;
+  }
+
+  .cci-slot-1 { --r: -5deg; inset: auto auto -5% -2.5%; }
+  .cci-slot-2 { --r: 4deg; inset: 44% auto auto 12%; }
+  .cci-slot-3 { --r: -3deg; inset: 14% auto auto 1.5%; }
+  .cci-slot-4 { --r: -4deg; inset: -7% auto auto 19%; }
+  .cci-slot-5 { --r: 5deg; inset: auto auto 5% 23%; }
+  .cci-slot-6 { --r: 5deg; inset: -3% 12% auto auto; }
+  .cci-slot-7 { --r: 4deg; inset: 29% -2.5% auto auto; }
+  .cci-slot-8 { --r: -5deg; inset: 4% 25% auto auto; }
+  .cci-slot-9 { --r: -4deg; inset: auto 15% 8% auto; }
+  .cci-slot-10 { --r: 3deg; inset: auto 29% 2% auto; }
+}
+
+@media (min-width: 1200px) and (max-width: 1359.98px) {
+  .cci-slot-10 {
+    display: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .cci-campus-hero .cci-campus-actions {
+    display: grid;
+    inline-size: min(100%, 20rem);
+    margin-inline: auto;
+  }
+}
+
+/* Tiles stay grounded: no idle drift and no pointer parallax, only the one-time entrance. */
+.cci-tile {
+  --px: 0px !important;
+  --py: 0px !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cci-campus-hero[data-enter] .cci-campus-copy {
+    animation: cci-campus-enter 520ms var(--cci-ease) both;
+  }
+
+  .cci-campus-hero[data-enter] .cci-tile-face {
+    animation: cci-tile-enter 720ms var(--cci-ease) both;
+    animation-delay: calc(120ms + var(--i, 0) * 70ms);
+  }
+
+  @keyframes cci-campus-enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  @keyframes cci-tile-enter {
+    from {
+      opacity: 0;
+      transform: translateY(1.25rem) scale(0.94);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cci-tile-face,
+  .cci-tile-tag {
+    transition: none;
+  }
+}
+
+/* Keep the landing feed centered on its own gutter now that the hero runs edge to edge. */
+.cci-home-main > :not(.cci-campus-hero) {
+  inline-size: min(100% - 1.5rem, 57rem);
+  margin-inline: auto;
+}
+
+/* The same artwork is rendered anywhere its event ID and title are available. */
+.cci-event-poster {
+  --poster-paper: #ffd467;
+  --poster-ink: #281c16;
+  --poster-accent: #ad3f3d;
+  --poster-highlight: #fff0af;
+  position: relative;
+  display: block;
+  isolation: isolate;
+  container-type: inline-size;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 0.7rem;
+  background: var(--poster-paper);
+  color: var(--poster-ink);
+}
+
+.cci-poster-palette-1 {
+  --poster-paper: #332970;
+  --poster-ink: #fff4db;
+  --poster-accent: #ad87ea;
+  --poster-highlight: #6e5bb8;
+}
+
+.cci-poster-palette-2 {
+  --poster-paper: #d3e999;
+  --poster-ink: #193923;
+  --poster-accent: #548741;
+  --poster-highlight: #f1f8b7;
+}
+
+.cci-poster-palette-3 {
+  --poster-paper: #942c42;
+  --poster-ink: #ffeed8;
+  --poster-accent: #ff9c6f;
+  --poster-highlight: #c95c69;
+}
+
+.cci-poster-palette-4 {
+  --poster-paper: #b8def3;
+  --poster-ink: #172d49;
+  --poster-accent: #476ec1;
+  --poster-highlight: #e7f3ff;
+}
+
+.cci-poster-palette-5 {
+  --poster-paper: #203c40;
+  --poster-ink: #f5f7d4;
+  --poster-accent: #94c3a5;
+  --poster-highlight: #517779;
+}
+
+.cci-poster-palette-6 {
+  --poster-paper: #f3b4ad;
+  --poster-ink: #3e2437;
+  --poster-accent: #aa4276;
+  --poster-highlight: #ffd9c6;
+}
+
+.cci-poster-palette-7 {
+  --poster-paper: #224765;
+  --poster-ink: #f0f7ff;
+  --poster-accent: #83d0d8;
+  --poster-highlight: #396f85;
+}
+
+.cci-poster-graphic {
+  position: absolute;
+  z-index: -1;
+  inset: -15% -13% 23% 26%;
+  opacity: 0.87;
+  pointer-events: none;
+}
+
+.cci-poster-composition-0 .cci-poster-graphic {
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, var(--poster-accent) 0 5%, var(--poster-highlight) 5% 9%, transparent 9% 13%);
+}
+
+.cci-poster-composition-1 .cci-poster-graphic {
+  inset: -8% -9% 28% 17%;
+  background: repeating-linear-gradient(135deg, var(--poster-accent) 0 0.78em, var(--poster-highlight) 0.78em 1.56em, transparent 1.56em 2.34em);
+  background: repeating-linear-gradient(135deg, var(--poster-accent) 0 4.5cqi, var(--poster-highlight) 4.5cqi 9cqi, transparent 9cqi 13.5cqi);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 65% 100%, 65% 74%, 42% 74%, 42% 48%, 21% 48%, 21% 24%, 0 24%);
+}
+
+.cci-poster-composition-2 .cci-poster-graphic {
+  inset: 2% -10% 31% 30%;
+  background-color: var(--poster-highlight);
+  background-image: repeating-conic-gradient(var(--poster-accent) 0% 25%, transparent 0% 50%);
+  background-size: 24% 27%;
+  border-radius: 30% 0 38% 50%;
+  transform: skewY(-13deg) rotate(8deg);
+}
+
+.cci-poster-composition-3 .cci-poster-graphic {
+  inset: -6% -5% 15% 22%;
+  background: var(--poster-accent);
+  clip-path: polygon(50% 0, 58% 34%, 80% 7%, 73% 40%, 98% 25%, 82% 49%, 100% 57%, 78% 62%, 92% 86%, 67% 74%, 66% 100%, 55% 79%, 41% 100%, 39% 76%, 12% 90%, 27% 65%, 0 59%, 26% 51%, 8% 22%, 37% 41%, 30% 11%, 46% 34%);
+  transform: rotate(12deg);
+}
+
+.cci-poster-composition-4 .cci-poster-graphic {
+  inset: -13% -30% 28% 29%;
+  border-radius: 50% 50% 0 0;
+  background: repeating-linear-gradient(90deg, var(--poster-accent) 0 10%, var(--poster-highlight) 10% 14%, var(--poster-paper) 14% 18%);
+  transform: rotate(-32deg);
+}
+
+.cci-poster-wordmark,
+.cci-poster-title {
+  position: absolute;
+  left: 0.75rem;
+  left: 6cqi;
+  max-inline-size: 88%;
+  color: var(--poster-ink);
+}
+
+.cci-poster-wordmark {
+  inset-block-start: 6%;
+  padding: 0.11em 0.28em;
+  border: 1px solid currentColor;
+  border-radius: 0.25em;
+  background: var(--poster-paper);
+  font-size: clamp(0.4375rem, 5.25cqi, 1rem);
+  font-weight: 780;
+  letter-spacing: 0.025em;
+  line-height: 1.05;
+}
+
+.cci-poster-title {
+  display: -webkit-box;
+  inset-block-end: 7%;
+  overflow: hidden;
+  padding: 0.12em 0.2em 0.18em;
+  border-radius: 0.1em;
+  background: var(--poster-paper);
+  overflow-wrap: anywhere;
+  font: 810 clamp(0.5625rem, 10.6cqi, 3.125rem)/1.1 var(--cci-display-font);
+  letter-spacing: -0.055em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.cci-poster-title-medium {
+  font-size: clamp(0.5rem, 8.9cqi, 2.6rem);
+}
+
+.cci-poster-title-small {
+  font-size: clamp(0.4375rem, 7.1cqi, 2.1rem);
+}
+
+/* Discovery */
+.cci-event-feed,
+.cci-event-page {
+  max-inline-size: 57rem;
+  margin-inline: auto;
+}
+
+.cci-event-feed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-block-end: 1.25rem;
+}
+
+.cci-event-feed-head h1,
+.cci-event-feed-head h2,
+.cci-event-profile-head h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cci-event-student-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.9rem;
+  font-size: 0.875rem;
+}
+
+.cci-event-student-links a,
+.cci-event-feed-meta a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--cci-text-secondary);
+  text-underline-offset: 0.15em;
+}
+
+.cci-event-filter {
+  margin-block-end: 0.75rem;
+}
+
+.cci-event-search {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cci-event-search input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  background-color: var(--cci-input-bg);
+  color: var(--cci-text);
+}
+
+.cci-event-search .btn,
+.cci-event-filter-fields .btn {
+  min-block-size: 2.75rem;
+  padding-inline: clamp(0.7rem, 2vw, 1.25rem);
+}
+
+.cci-event-filter-details {
+  margin-block-start: 0.4rem;
+}
+
+.cci-event-filter-details summary {
+  inline-size: fit-content;
+  min-block-size: 2.75rem;
+  padding: 0.65rem 0.25rem;
+  color: var(--cci-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.cci-event-filter-details summary:hover {
+  color: var(--cci-text);
+}
+
+.cci-event-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  padding: 0.875rem;
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-control-radius);
+  background: var(--cci-surface);
+  font-size: 0.875rem;
+}
+
+.cci-event-filter-fields > div,
+.cci-event-filter-fields .form-select,
+.cci-event-filter-fields .form-control {
+  min-inline-size: 0;
+}
+
+.cci-event-filter-fields :is(.form-select, .form-control) {
+  min-block-size: 2.75rem;
+}
+
+.cci-event-filter-fields .btn {
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.cci-interest-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cci-interest-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--cci-border);
+  border-radius: 999px;
+  background: var(--cci-surface);
+  color: var(--cci-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cci-interest-link:hover {
+  border-color: var(--cci-text-muted);
+  color: var(--cci-text);
+}
+
+.cci-interest-link[aria-current="true"] {
+  border-color: var(--cci-surface-active);
+  background: var(--cci-surface-active);
+  color: var(--cci-text-strong);
+}
+
+.cci-event-feed-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 1rem;
+  min-block-size: 2.75rem;
+  margin-block: 0.55rem 0.875rem;
+  color: var(--cci-text-muted);
+  font-size: 0.8125rem;
+}
+
+.cci-event-feed-meta p,
+.cci-feed-event-copy p {
+  margin: 0;
+}
+
+.cci-event-empty {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius);
+  background: var(--cci-surface);
+}
+
+.cci-event-day,
+.cci-event-day-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cci-event-day + .cci-event-day {
+  margin-block-start: 1.35rem;
+}
+
+.cci-event-day-label {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.cci-event-day-label time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.6rem;
+}
+
+.cci-event-day-label span:first-child {
+  font-size: 1.15rem;
+  font-weight: 760;
+}
+
+.cci-event-day-label span:last-child {
+  color: var(--cci-text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.cci-feed-event {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: start;
+  gap: 0.45rem clamp(0.65rem, 2vw, 1.25rem);
+  padding: clamp(0.75rem, 2vw, 1rem);
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius);
+  background: var(--cci-surface);
+}
+
+.cci-feed-event:hover,
+.cci-feed-event:focus-within {
+  border-color: var(--cci-text-muted);
+}
+
+.cci-feed-event-copy {
+  display: grid;
+  gap: 0.22rem;
+  color: var(--cci-text-secondary);
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+.cci-feed-event-copy h3 {
+  margin: 0;
+  font-size: clamp(1.05rem, 2.5vw, 1.35rem);
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.cci-feed-event-copy h3 a {
+  color: var(--cci-text);
+  text-decoration: none;
+}
+
+.cci-feed-event-copy h3 a:hover,
+.cci-feed-event-copy h3 a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+}
+
+.cci-feed-event-copy h3 a::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--cci-radius);
+  content: "";
+}
+
+.cci-feed-event-copy .cci-feed-event-time {
+  color: var(--cci-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.cci-feed-event-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.22rem 0.6rem;
+  margin-block-start: 0.22rem;
+  color: var(--cci-text-muted);
+  font-size: 0.75rem;
+}
+
+.cci-feed-event-status span + span::before {
+  margin-inline-end: 0.6rem;
+  content: "·";
+}
+
+.cci-feed-registered,
+.cci-event-confirmation {
+  color: var(--cci-success-text);
+  font-weight: 600;
+}
+
+.cci-feed-event-thumb {
+  inline-size: clamp(4.45rem, 13vw, 7.5rem);
+}
+
+.cci-feed-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0.35rem;
+  margin-block-start: 0.2rem;
+}
+
+.cci-feed-event-actions .btn {
+  position: relative;
+  min-block-size: 2.25rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8125rem;
+}
+
+.cci-bookmarked,
+.cci-bookmarked:hover {
+  --bs-btn-color: var(--cci-accent);
+  --bs-btn-hover-color: var(--cci-accent);
+  --bs-btn-bg: rgb(255 204 0 / 10%);
+  --bs-btn-hover-bg: rgb(255 204 0 / 16%);
+  --bs-btn-border-color: var(--cci-control-border);
+  --bs-btn-hover-border-color: var(--cci-text-muted);
+}
+
+.cci-event-pagination {
+  margin-block-start: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .cci-event-day {
+    --event-day-width: 7.875rem;
+    position: relative;
+    grid-template-columns: var(--event-day-width) minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .cci-event-day::before,
+  .cci-event-day::after {
+    position: absolute;
+    inset-inline-start: var(--event-day-width);
+    content: "";
+  }
+
+  .cci-event-day::before {
+    inset-block: 1rem -1.35rem;
+    border-inline-start: 1px solid var(--cci-border);
+  }
+
+  .cci-event-day:last-of-type::before {
+    inset-block-end: 1rem;
+  }
+
+  .cci-event-day::after {
+    inset-block-start: 1rem;
+    transform: translate(-50%, -50%);
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border: 1px solid var(--cci-text-muted);
+    border-radius: 50%;
+    background: var(--cci-surface);
+  }
+
+  .cci-event-day-label time {
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .cci-event-day-label {
+    padding-block-start: 0.25rem;
+  }
+
+  .cci-feed-event:has(.cci-feed-event-actions) .cci-feed-event-thumb {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .cci-feed-event-actions {
+    grid-column: 1;
+  }
+}
+
+/* Event profile */
+.cci-event-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 2.75rem;
+  margin-block-end: 0.65rem;
+  color: var(--cci-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cci-event-back:hover {
+  text-decoration: underline;
+}
+
+.cci-event-profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1rem, 4vw, 2.5rem);
+}
+
+.cci-event-cover {
+  inline-size: min(100%, 17rem);
+}
+
+.cci-event-cover .cci-event-poster {
+  border: 1px solid rgb(0 0 0 / 8%);
+  border-radius: var(--cci-radius);
+}
+
+.cci-event-profile-content {
+  min-inline-size: 0;
+}
+
+.cci-event-profile-head h1 {
+  font-size: clamp(2.05rem, 5.7vw, 3.6rem);
+}
+
+.cci-event-profile-category,
+.cci-event-profile-host {
+  margin: 0;
+  color: var(--cci-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.cci-event-profile-category {
+  margin-block-end: 0.55rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.cci-event-profile-host {
+  margin-block-start: 0.75rem;
+  font-size: 0.94rem;
+}
+
+.cci-event-facts {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1.3rem;
+}
+
+.cci-event-fact {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.55rem;
+  color: var(--cci-text);
+}
+
+.cci-event-fact::before {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  margin-inline-end: 0.15rem;
+  border: 1px solid var(--cci-border);
+  border-radius: 0.55rem;
+  background: var(--cci-surface-raised);
+  color: var(--cci-text-secondary);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.cci-event-fact-time::before {
+  content: "◷" / "";
+}
+
+.cci-event-fact-venue::before {
+  content: "◎" / "";
+}
+
+.cci-event-fact dd {
+  display: grid;
+  gap: 0.12rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cci-event-fact dd > span,
+.cci-event-fact dd a {
+  color: var(--cci-text-secondary);
+  font-size: 0.875rem;
+}
+
+.cci-event-fact dd a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  inline-size: fit-content;
+  min-block-size: 2.25rem;
+}
+
+.cci-event-timezone {
+  display: inline-block;
+  margin-inline-start: 0.4em;
+  color: var(--cci-text-muted);
+}
+
+.cci-event-registration {
+  display: grid;
+  gap: 0.6rem;
+  margin-block-start: 1.15rem;
+  padding: clamp(0.9rem, 3vw, 1.2rem);
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius);
+  background: var(--cci-surface);
+}
+
+.cci-event-registration-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+}
+
+.cci-event-registration h2,
+.cci-event-about h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+.cci-event-seats {
+  font-size: 0.825rem;
+  font-weight: 680;
+}
+
+.cci-event-deadline,
+.cci-event-confirmation,
+.cci-event-closed {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.cci-event-deadline {
+  color: var(--cci-text-secondary);
+}
+
+.cci-event-closed {
+  color: var(--cci-danger-text);
+  font-weight: 600;
+}
+
+.cci-event-registration .btn {
+  min-block-size: 2.75rem;
+}
+
+.cci-event-registration-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-block-size: 2.25rem;
+  color: var(--cci-text-secondary);
+  font-size: 0.875rem;
+}
+
+.cci-event-about {
+  margin-block-start: clamp(1.5rem, 4vw, 2.25rem);
+  padding-block-start: 1.15rem;
+  border-block-start: 1px solid var(--cci-border);
+}
+
+.cci-event-about p {
+  margin: 0.55rem 0 0;
+  color: var(--cci-text-secondary);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  line-height: 1.65;
+}
+
+@media (min-width: 768px) {
+  .cci-event-profile {
+    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+  }
+
+  .cci-event-cover {
+    inline-size: 100%;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .cci-event-cover {
+    inline-size: min(100%, 7.5rem);
+  }
+
+  .cci-event-profile {
+    gap: 1rem;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cci-feed-event {
+    transition: border-color 160ms var(--cci-ease), transform 160ms var(--cci-ease);
+  }
+
+  .cci-feed-event:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* Event details: poster + About on the left, title / facts / registration on the right,
+   so both columns finish at about the same height with no dead space under the poster. */
+.cci-event-profile-content {
+  display: grid;
+  gap: 0;
+}
+
+.cci-event-facts {
+  margin-block: 1.1rem 1.25rem;
+}
+
+.cci-event-registration {
+  margin-block-start: 0;
+  gap: 0.75rem;
+}
+
+.cci-event-seats {
+  padding: 0.2rem 0.625rem;
+  border: 1px solid var(--cci-border);
+  border-radius: 999px;
+  background: var(--cci-surface-raised);
+  color: var(--cci-text);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.cci-event-registration form {
+  margin: 0;
+}
+
+.cci-event-secondary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.cci-event-registration .cci-event-secondary .btn,
+.cci-event-registration form > .btn-outline-secondary {
+  min-block-size: 2.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Quiet secondary buttons: neutral border at rest, tint only on hover. */
+.cci-event-registration .btn-outline-danger {
+  --bs-btn-color: var(--cci-text-secondary);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: var(--cci-control-border);
+  --bs-btn-hover-color: var(--cci-danger-text);
+  --bs-btn-hover-bg: rgb(198 47 47 / 12%);
+  --bs-btn-hover-border-color: rgb(244 165 169 / 55%);
+  --bs-btn-active-color: var(--cci-danger-text);
+  --bs-btn-active-bg: rgb(198 47 47 / 18%);
+  --bs-btn-active-border-color: rgb(244 165 169 / 55%);
+}
+
+.cci-event-registration .btn-outline-secondary {
+  --bs-btn-bg: transparent;
+  --bs-btn-color: var(--cci-text-secondary);
+  --bs-btn-border-color: var(--cci-control-border);
+}
+
+.cci-event-registration .cci-bookmarked,
+.cci-event-registration .cci-bookmarked:hover {
+  --bs-btn-bg: transparent;
+  --bs-btn-hover-bg: rgb(255 204 0 / 10%);
+  --bs-btn-border-color: var(--cci-control-border);
+}
+
+.cci-event-registration-link {
+  justify-self: center;
+  min-block-size: 1.75rem;
+  margin-block-start: -0.125rem;
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.cci-event-registration-link:hover {
+  color: var(--cci-text);
+  text-decoration: underline;
+}
+
+.cci-event-about {
+  margin-block-start: 0;
+  padding-block-start: 1rem;
+}
+
+@media (min-width: 768px) {
+  .cci-event-profile {
+    grid-template-areas:
+      "cover main"
+      "about main";
+    grid-template-rows: auto 1fr;
+    row-gap: 1.25rem;
+  }
+
+  .cci-event-cover {
+    grid-area: cover;
+  }
+
+  .cci-event-profile-content {
+    grid-area: main;
+  }
+
+  .cci-event-about {
+    grid-area: about;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .cci-event-about {
+    margin-block-start: 0.5rem;
+  }
+}
+
+@media (max-width: 419.98px) {
+  .cci-event-secondary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Hero tiles: decorative showcase only (no links, no hover) ---------- */
+.cci-campus-gallery,
+.cci-campus-gallery * {
+  pointer-events: none !important;
+  user-select: none;
+  cursor: default;
+}

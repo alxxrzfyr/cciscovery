@@ -1,0 +1,23 @@
+﻿@model CCIScovery.Web.Models.ViewModels.OrganizationEventInputModel
+@{
+    ViewData["Title"] = "Create draft event";
+}
+
+<section class="cci-operations-panel cci-operations-editor">
+    <header class="cci-operations-head">
+        <a class="cci-operations-back" asp-action="Manage">← Organizer workspace</a>
+        <h1>Create draft event</h1>
+        <p>Save the event as a draft, then submit it for approval from your workspace.</p>
+    </header>
+    <form asp-action="CreateEvent" method="post">
+        <partial name="_EventFields" model="Model" />
+        <div class="cci-operations-form-actions">
+            <button type="submit" class="btn btn-cci-gold">Create draft</button>
+            <a class="btn btn-outline-secondary" asp-action="Manage">Cancel</a>
+        </div>
+    </form>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

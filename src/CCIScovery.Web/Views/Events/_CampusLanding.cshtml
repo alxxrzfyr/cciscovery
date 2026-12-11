@@ -1,0 +1,39 @@
+@model CCIScovery.Web.Models.ViewModels.EventListViewModel
+@{
+    // The poster wall: ten curated event posters around the headline, in the original tile positions.
+    // The list is fixed, so draft or pending events never appear. Nothing here is interactive.
+    (int Slot, int Seed, string Title)[] posters =
+    [
+        (1, 11, "Seminars"),
+        (3, 14, "Workshops"),
+        (4, 1, "AWS Cloud Practitioner Study Jam"),
+        (2, 3, "Intro to Competitive Programming"),
+        (5, 7, "Tech Talks"),
+        (8, 8, "Hackathons"),
+        (7, 4, "Code for Campus Mini Hackathon"),
+        (6, 2, "Build with AI Workshop"),
+        (9, 5, "Web Security Tech Talk"),
+        (10, 9, "Community nights"),
+    ];
+}
+<section class="cci-campus-hero" aria-labelledby="campus-title" data-enter>
+    <div class="cci-campus-field" aria-hidden="true"></div>
+    <div class="cci-campus-copy">
+        <p class="cci-campus-label"><span aria-hidden="true"></span> PUP CCIS &middot; Sta. Mesa</p>
+        <h1 id="campus-title" class="cci-campus-title">Campus has<br /><em>plans.</em></h1>
+        <p class="cci-campus-intro">Find a tech talk, build something at a workshop, or meet the people making things happen at CCIS.</p>
+        <div class="cci-campus-actions">
+            <a class="btn btn-cci-gold" href="#discovery">Explore events <span aria-hidden="true">&#8595;</span></a>
+            <a class="btn cci-campus-account" asp-controller="Auth" asp-action="Register">Create an account</a>
+        </div>
+    </div>
+    <div class="cci-campus-gallery" data-visual aria-hidden="true">
+        @for (var i = 0; i < posters.Length; i++)
+        {
+            var poster = posters[i];
+            <div class="cci-tile cci-slot-@poster.Slot" style="--i:@i">
+                <span class="cci-tile-face"><partial name="_EventPoster" model="(poster.Seed, poster.Title)" /></span>
+            </div>
+        }
+    </div>
+</section>

@@ -1,0 +1,68 @@
+@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.MyBookmarksViewModel
+@{
+    ViewData["Title"] = "Saved events";
+    var currentPage = (int)ViewData["Page"]!;
+    var totalPages = (int)ViewData["TotalPages"]!;
+}
+
+<header class="cci-workspace-head">
+    <div>
+        <h1 class="h2 fw-semibold mb-2">Saved events</h1>
+        <p class="text-muted mb-0">Events you bookmarked for later. Times are in Philippine time (UTC+8).</p>
+    </div>
+    <a class="btn btn-outline-secondary py-2" asp-controller="Bookmarks" asp-action="Schedule">Open calendar</a>
+</header>
+
+@if (Model.Bookmarks.Count == 0)
+{
+    <section class="cci-card cci-student-empty">
+        <h2 class="h5 mb-2">You have no bookmarks.</h2>
+        <p class="text-muted mb-3">Save events while browsing to keep them handy.</p>
+        <a class="btn btn-cci-gold py-2" href="~/Events">Browse events</a>
+    </section>
+}
+else
+{
+    <ul class="list-unstyled cci-student-list mb-4">
+        @foreach (var bookmark in Model.Bookmarks)
+        {
+            var starts = PhilippineTime.ToLocal(bookmark.StartDateUtc);
+            var ends = PhilippineTime.ToLocal(bookmark.EndDateUtc);
+            var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+            var endFormat = starts.Date == ends.Date ? "h:mm tt" : "ddd, MMM d, h:mm tt";
+            var remaining = EventCapacityCalculator.RemainingSeats(bookmark.Capacity, bookmark.ConfirmedRegistrations);
+            var seatClass = remaining == 0 ? "seat-badge-full" : remaining <= 5 ? "seat-badge-low" : "seat-badge-open";
+            <li class="cci-card cci-student-row cci-workspace-card">
+                <time class="cci-date-stamp" datetime="@startStamp">
+                    <span class="cci-date-stamp-month">@starts.ToString("MMM", CultureInfo.InvariantCulture)</span>
+                    <span class="cci-date-stamp-day">@starts.ToString("dd", CultureInfo.InvariantCulture)</span>
+                    <span class="cci-date-stamp-year">@starts.ToString("yyyy", CultureInfo.InvariantCulture)</span>
+                </time>
+                <div class="cci-student-poster">
+                    <partial name="_EventPoster" model="(bookmark.EventId, bookmark.Title)" />
+                </div>
+                <div class="cci-student-row-content">
+                    <p class="small text-muted mb-1 text-break">@bookmark.OrganizationShortCode · @bookmark.Venue</p>
+                    <h2 class="h5 mb-1 text-break">
+                        <a asp-controller="Events" asp-action="Details" asp-route-id="@bookmark.EventId">@bookmark.Title</a>
+                    </h2>
+                    <p class="small text-muted mb-2">
+                        @starts.ToString("ddd · h:mm tt", CultureInfo.InvariantCulture) to @ends.ToString(endFormat, CultureInfo.InvariantCulture)
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <span class="badge bg-body-tertiary text-body-tertiary">@bookmark.Category.Label()</span>
+                        <span class="badge @seatClass">@remaining of @bookmark.Capacity seats left</span>
+                    </div>
+                </div>
+                <form asp-action="Toggle" method="post" class="cci-student-row-actions m-0">
+                    <input type="hidden" name="eventId" value="@bookmark.EventId" />
+                    <input type="hidden" name="returnUrl" value="@Url.Action("Mine", new { page = currentPage })" />
+                    <button type="submit" class="btn btn-outline-secondary py-2">Remove bookmark</button>
+                </form>
+            </li>
+        }
+    </ul>
+}
+
+<partial name="_Pagination" model='new PaginationViewModel(currentPage, totalPages, "Bookmark pages", "Mine", "Bookmarks")' />

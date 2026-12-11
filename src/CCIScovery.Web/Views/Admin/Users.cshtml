@@ -1,0 +1,75 @@
+@model CCIScovery.Web.Models.ViewModels.AdminUsersViewModel
+@{
+    ViewData["Title"] = "Users";
+}
+
+<header class="cci-operations-head">
+    <h1>Users</h1>
+    <p>Assign account roles. The Organization role requires a linked organization.</p>
+</header>
+
+@if (Model.Users.Count == 0)
+{
+    <section class="cci-operations-empty">
+        <h2>No users found</h2>
+    </section>
+}
+else
+{
+    <ul class="cci-operations-list">
+        @foreach (var user in Model.Users)
+        {
+            <li class="cci-operations-row cci-user-row">
+                <div>
+                    <h2 id="user-@user.UserId">@user.FullName</h2>
+                    <p>@user.Email</p>
+                    @if (user.OrganizationName is not null)
+                    {
+                        <p>@user.OrganizationName</p>
+                    }
+                </div>
+                <form asp-action="SetRole" method="post" class="cci-role-form" data-organization-role="@AppRoles.Organization" aria-labelledby="user-@user.UserId">
+                    <input type="hidden" name="userId" value="@user.UserId" />
+                    <div>
+                        <label class="form-label" for="role-@user.UserId">Role</label>
+                        <select class="form-select" id="role-@user.UserId" name="role">
+                            @foreach (var role in AppRoles.All)
+                            {
+                                if (string.Equals(user.Role, role, StringComparison.Ordinal))
+                                {
+                                    <option value="@role" selected>@role</option>
+                                }
+                                else
+                                {
+                                    <option value="@role">@role</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="organizationId-@user.UserId">Organization</label>
+                        <select class="form-select" id="organizationId-@user.UserId" name="organizationId" data-hydrate-orgs data-selected-org="@user.OrganizationId">
+                            <option value="">None</option>
+                            @if (user.OrganizationId is { } selectedOrgId)
+                            {
+                                var selectedOrg = Model.Organizations.FirstOrDefault(o => o.OrganizationId == selectedOrgId);
+                                if (selectedOrg is not null)
+                                {
+                                    <option value="@selectedOrg.OrganizationId" selected>@selectedOrg.Name (@selectedOrg.ShortCode)</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-cci-gold">Save role</button>
+                </form>
+            </li>
+        }
+    </ul>
+    <template id="cci-org-options">
+        @foreach (var org in Model.Organizations)
+        {
+            <option value="@org.OrganizationId">@org.Name (@org.ShortCode)</option>
+        }
+    </template>
+    <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "User pages", "Users", "Admin")' />
+}

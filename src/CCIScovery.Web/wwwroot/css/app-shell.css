@@ -1,0 +1,1746 @@
+/* App shell: signed-in workspaces, public top bar, and the split account screens. */
+
+/* ---------- Signed-in workspace ---------- */
+.cci-shell-app {
+  --cci-sidebar-width: 16.5rem;
+  --cci-app-topbar-height: 3.5rem;
+  background: var(--cci-canvas);
+}
+
+.cci-app {
+  display: grid;
+  background: linear-gradient(90deg, var(--cci-sunken) calc(var(--cci-sidebar-width) - 1px), var(--cci-border) 0 var(--cci-sidebar-width), transparent 0);
+  grid-template-columns: var(--cci-sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.cci-app-sidebar {
+  position: sticky;
+  inset-block-start: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  block-size: 100vh;
+  block-size: 100dvh;
+  padding: 1rem 0.875rem 0.875rem;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--cci-border);
+  background: var(--cci-sunken);
+}
+
+.cci-app-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.375rem 0;
+}
+
+.cci-app-brand .navbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  color: var(--cci-text);
+  font: 750 1.1875rem var(--cci-display-font);
+  letter-spacing: -0.04em;
+  text-decoration: none;
+}
+
+.cci-app-brand .navbar-brand:hover {
+  color: var(--cci-primary);
+}
+
+.cci-brand-mark {
+  flex: none;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+}
+
+.cci-app-close {
+  display: none;
+}
+
+.cci-app-nav {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.cci-app-nav-title {
+  margin: 0.75rem 0.625rem 0.375rem;
+  color: var(--cci-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.cci-app-nav-title:first-child {
+  margin-top: 0.25rem;
+}
+
+.cci-app-nav ul {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.cci-app-nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.625rem;
+  color: var(--cci-text-secondary);
+  font-size: 0.9375rem;
+  font-weight: 560;
+  text-decoration: none;
+  transition: background-color 0.15s var(--cci-ease), color 0.15s var(--cci-ease);
+}
+
+.cci-app-nav a svg {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--cci-text-muted);
+}
+
+.cci-app-nav a:hover {
+  background: var(--cci-surface-raised);
+  color: var(--cci-text);
+}
+
+.cci-app-nav a[aria-current="page"] {
+  background: var(--cci-surface-active);
+  color: var(--cci-text-strong);
+  font-weight: 600;
+}
+
+.cci-app-nav a[aria-current="page"] svg {
+  color: var(--cci-text-strong);
+}
+
+.cci-app-sidebar-foot {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.cci-app-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  padding: 0 0.5rem;
+}
+
+.cci-app-legal a {
+  color: var(--cci-text-muted);
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.cci-app-legal a:hover,
+.cci-app-legal a[aria-current="page"] {
+  color: var(--cci-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.cci-app-account {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem;
+  border: 1px solid var(--cci-border);
+  border-radius: 0.875rem;
+  background: var(--cci-surface);
+}
+
+.cci-app-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 50%;
+  background: var(--cci-primary-dark);
+  color: var(--cci-accent);
+  font: 750 0.9375rem var(--cci-display-font);
+}
+
+.cci-app-account-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.cci-app-account-name {
+  overflow: hidden;
+  color: var(--cci-text);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cci-app-account-role {
+  color: var(--cci-text-muted);
+  font-size: 0.75rem;
+}
+
+.cci-app-account form {
+  margin-inline-start: auto;
+}
+
+.cci-app-logout {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: transparent;
+  color: var(--cci-text-secondary);
+}
+
+.cci-app-logout span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.cci-app-logout:hover {
+  background: var(--cci-danger-bg);
+  color: var(--cci-danger-text);
+}
+
+.cci-app-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cci-app-topbar {
+  position: sticky;
+  z-index: 1010;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: var(--cci-app-topbar-height);
+  padding: 0.5rem clamp(1rem, 3vw, 2.5rem);
+  border-bottom: 1px solid var(--cci-border);
+  background: rgb(18 18 18 / 88%);
+  backdrop-filter: blur(10px);
+}
+
+.cci-app-menu,
+.cci-app-topbar-brand {
+  display: none;
+}
+
+.cci-app-crumb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.cci-app-crumb-root {
+  color: var(--cci-text-muted);
+  white-space: nowrap;
+}
+
+.cci-app-crumb-sep {
+  color: var(--cci-border);
+}
+
+.cci-app-crumb-page {
+  overflow: hidden;
+  color: var(--cci-text);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cci-app-topbar-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-inline-start: auto;
+  color: var(--cci-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.cci-app-topbar-zone {
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--cci-surface-raised);
+  color: var(--cci-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.cci-app-content {
+  flex: 1;
+  inline-size: 100%;
+  max-inline-size: 78rem;
+  padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2.5rem) 3rem;
+}
+
+.cci-app-content:focus {
+  outline: none;
+}
+
+.cci-app-backdrop {
+  display: none;
+}
+
+/* Inside the app shell, pages sit on the canvas: a page header, then separate surfaces,
+   instead of one big card wrapped around everything. */
+.cci-shell-app .cci-admin-content,
+.cci-shell-app .cci-operations-panel:not(.cci-operations-editor) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.cci-shell-app .cci-operations-editor {
+  margin-inline: 0;
+}
+
+.cci-shell-app .cci-operations-head {
+  margin-bottom: 1.75rem;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.cci-shell-app .cci-operations-head h1,
+.cci-shell-app .cci-workspace-head h1 {
+  font-size: clamp(1.75rem, 2.6vw, 2.25rem);
+  font-weight: 720;
+  letter-spacing: -0.045em;
+}
+
+.cci-shell-app .cci-operations-editor .cci-operations-head {
+  padding-bottom: 1.125rem;
+  border-bottom: 1px solid var(--cci-border);
+}
+
+.cci-shell-app .cci-operations-section + .cci-operations-section {
+  margin-top: 2rem;
+}
+
+.cci-shell-app .cci-operations-section > h2 {
+  margin-bottom: 0.625rem;
+  font-size: 1rem;
+}
+
+.cci-shell-app .cci-operations-list {
+  overflow: hidden;
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius);
+  background: var(--cci-surface);
+}
+
+.cci-shell-app .cci-operations-row {
+  padding: 1rem clamp(1rem, 2vw, 1.25rem);
+}
+
+.cci-shell-app .cci-operations-row:last-child {
+  border-bottom: 0;
+}
+
+.cci-shell-app .cci-operations-empty {
+  border: 1px dashed var(--cci-control-border);
+  background: var(--cci-surface);
+}
+
+.cci-shell-app .cci-operations-metrics {
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+  border: 0;
+  background: transparent;
+}
+
+.cci-shell-app .cci-operations-metrics > div {
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius);
+  background: var(--cci-surface);
+}
+
+.cci-shell-app .cci-operations-metrics dd {
+  margin-top: 0.25rem;
+  font: 720 clamp(1.75rem, 2.6vw, 2.25rem) / 1.1 var(--cci-display-font);
+  letter-spacing: -0.04em;
+}
+
+.cci-shell-app .cci-event-feed,
+.cci-shell-app .cci-event-page {
+  margin-inline: 0;
+}
+
+.cci-shell-app .cci-info-doc {
+  margin-inline: 0;
+}
+
+@media (max-width: 991.98px) {
+  .cci-app {
+    grid-template-columns: minmax(0, 1fr);
+    background: none;
+  }
+
+  .cci-app-sidebar {
+    position: fixed;
+    z-index: 1050;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: min(19rem, 86vw);
+    box-shadow: 0 24px 60px rgb(0 0 0 / 50%);
+    transform: translateX(-104%);
+    visibility: hidden;
+    transition: transform 0.24s var(--cci-ease), visibility 0s linear 0.24s;
+  }
+
+  .cci-app-sidebar.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.24s var(--cci-ease);
+  }
+
+  .cci-app-close {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    margin-inline-start: 0.25rem;
+    border: 0;
+    border-radius: 0.625rem;
+    background: transparent;
+    color: var(--cci-text-secondary);
+  }
+
+  .cci-app-close:hover {
+    background: var(--cci-surface-raised);
+  }
+
+  .cci-app-backdrop:not([hidden]) {
+    position: fixed;
+    z-index: 1045;
+    inset: 0;
+    display: block;
+    background: rgb(0 0 0 / 55%);
+  }
+
+  .cci-app-menu {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    margin-inline-start: -0.375rem;
+    border: 1px solid var(--cci-border);
+    border-radius: 0.75rem;
+    background: var(--cci-surface);
+    color: var(--cci-text);
+  }
+
+  .cci-app-topbar-brand {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .cci-app-topbar-meta {
+    display: none;
+  }
+
+  .cci-app-crumb-root,
+  .cci-app-crumb-sep {
+    display: none;
+  }
+
+  .cci-app-crumb-page {
+    font-size: 0.9375rem;
+  }
+
+  body.cci-nav-open {
+    overflow: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cci-app-sidebar,
+  .cci-app-sidebar.is-open {
+    transition: none;
+  }
+}
+
+/* ---------- Public pages ---------- */
+.cci-shell-public .cci-navbar .nav-link {
+  font-weight: 560;
+}
+
+.cci-mini-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding-block: 1.5rem 2rem;
+  border-top: 1px solid var(--cci-border);
+  font-size: 0.8125rem;
+}
+
+.cci-mini-footer .cci-footer-brand {
+  color: var(--cci-text-brand);
+  font: 750 1rem var(--cci-display-font);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.cci-mini-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.cci-mini-footer a:not(.cci-footer-brand) {
+  color: var(--cci-text-secondary);
+  text-decoration: none;
+}
+
+.cci-mini-footer a:not(.cci-footer-brand):hover {
+  color: var(--cci-text);
+  text-decoration: underline;
+}
+
+.cci-mini-footer-note {
+  margin: 0 0 0 auto;
+  color: var(--cci-text-muted);
+}
+
+@media (max-width: 767.98px) {
+  .cci-mini-footer-note {
+    margin-inline-start: 0;
+  }
+}
+
+/* Info pages: a compact tab row replaces the old "Back to…" links. */
+.cci-info-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-bottom: 1.75rem;
+}
+
+.cci-info-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--cci-border);
+  border-radius: 999px;
+  background: var(--cci-surface);
+  color: var(--cci-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.cci-info-tabs a:hover {
+  border-color: var(--cci-control-border);
+  color: var(--cci-text);
+}
+
+.cci-info-tabs a[aria-current="page"] {
+  border-color: var(--cci-surface-active);
+  background: var(--cci-surface-active);
+  color: var(--cci-text-strong);
+}
+
+/* ---------- Account screens (log in / register) ----------
+   Direction (unslop): CCIScovery lets PUP CCIS students find, save, RSVP to and check in to org events.
+   Character: punctual, campus-loud, a little warm. World: the printed admission pass and the week's schedule.
+   The chrome stays graphite and quiet; each screen gets one bright object and nothing else:
+   Log in shows the admission pass, Register shows the week in the schedule view.
+   Signature: the perforated pass edge with its yellow stub. Sizes sit on a 4px grid. */
+.cci-shell-auth {
+  background: var(--cci-canvas);
+}
+
+.cci-auth-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.cci-auth-visual {
+  --auth-panel: #171717;
+  --auth-hairline: rgb(250 249 246 / 8%);
+  --auth-paper: #f4efe3;
+  --auth-paper-ink: #1e1e1e;
+  --auth-paper-muted: #625d53;
+  --auth-pad: 20px;
+  --auth-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 12px 12px 0;
+  padding: var(--auth-pad);
+  border: 1px solid var(--auth-hairline);
+  border-radius: 16px;
+  background: var(--auth-panel);
+  color: var(--cci-text);
+}
+
+.cci-showcase {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.cci-showcase-meta {
+  margin: 0 0 8px;
+  color: var(--cci-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.cci-showcase-display {
+  margin: 0;
+  color: var(--cci-text);
+  font: 500 clamp(1.75rem, 7vw, 2.25rem) / 1.12 var(--cci-display-font);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.cci-showcase-sub {
+  display: none;
+  max-inline-size: 26rem;
+  margin: 16px 0 0;
+  color: var(--cci-text-muted);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  text-wrap: pretty;
+}
+
+/* Log in: the admission pass. On a phone only its yellow stub sits beside the headline. */
+.cci-showcase-login {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.cci-pass-stage {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.cci-pass {
+  display: flex;
+  border-radius: 12px;
+  color: var(--auth-paper-ink);
+  transform: rotate(-4deg);
+}
+
+.cci-pass-main {
+  display: none;
+}
+
+.cci-pass-stub {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--cci-accent);
+}
+
+.cci-pass-code {
+  display: block;
+  inline-size: 64px;
+  block-size: 64px;
+  fill: var(--auth-paper-ink);
+}
+
+.cci-pass-ref {
+  display: none;
+  color: rgb(30 30 30 / 72%);
+  font: 500 0.75rem / 1rem var(--bs-font-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Register: the week in the schedule view. On a phone it folds to the day strip under the headline. */
+.cci-showcase-register {
+  gap: 16px;
+}
+
+.cci-showcase-register .cci-showcase-copy {
+  order: -1;
+}
+
+.cci-week {
+  border: 1px solid var(--auth-hairline);
+  border-radius: 12px;
+  background: #1d1d1d;
+}
+
+.cci-week-head,
+.cci-week-time,
+.cci-week-line,
+.cci-week-event {
+  display: none;
+}
+
+.cci-week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 8px;
+}
+
+.cci-week-day {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding-block: 4px 8px;
+  color: var(--cci-text-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.cci-week-day b {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 8px;
+  color: var(--cci-text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.cci-week-day.has-event b {
+  background: #2a2a2a;
+}
+
+.cci-week-day.is-picked b {
+  background: var(--cci-accent);
+  color: var(--auth-paper-ink);
+}
+
+.cci-auth-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 20px 20px;
+}
+
+.cci-auth-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 72px;
+}
+
+.cci-auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--cci-text-brand);
+  text-decoration: none;
+}
+
+.cci-auth-back:hover {
+  color: var(--cci-primary);
+}
+
+.cci-auth-topline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cci-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cci-auth-topline-link:hover {
+  color: var(--cci-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.cci-shell-auth .cci-auth-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: 16px 0 32px;
+}
+
+.cci-shell-auth .cci-auth-main:focus {
+  outline: none;
+}
+
+.cci-shell-auth .cci-auth-card {
+  inline-size: 100%;
+  max-width: 26rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.cci-shell-auth .cci-auth-card-register {
+  max-width: 32rem;
+}
+
+.cci-shell-auth .cci-auth-heading {
+  color: var(--cci-text);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.cci-shell-auth .cci-auth-card .form-label {
+  color: var(--cci-text-secondary);
+  font-weight: 500;
+}
+
+.cci-shell-auth .cci-auth-input {
+  min-height: 48px;
+  border-color: rgb(250 249 246 / 16%);
+  border-radius: 10px;
+  background-color: #1d1d1d;
+  color: var(--cci-text);
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cci-shell-auth .cci-auth-input:hover {
+  border-color: rgb(250 249 246 / 28%);
+}
+
+.cci-shell-auth .cci-auth-input:focus {
+  border-color: rgb(250 249 246 / 64%);
+  background-color: #232323;
+  box-shadow: 0 0 0 3px rgb(250 249 246 / 10%);
+}
+
+.cci-shell-auth .cci-auth-submit {
+  min-height: 48px;
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%);
+}
+
+.cci-shell-auth .cci-auth-submit:active {
+  transform: scale(0.98);
+}
+
+.cci-auth-legal {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-size: 0.8125rem;
+}
+
+.cci-auth-legal a {
+  color: var(--cci-text-muted);
+  text-decoration: none;
+}
+
+.cci-auth-legal a:hover {
+  color: var(--cci-text);
+  text-decoration: underline;
+}
+
+@media (min-width: 992px) {
+  .cci-auth-shell {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+
+  .cci-auth-visual {
+    --auth-pad: clamp(32px, 3.6vw, 56px);
+    position: sticky;
+    inset-block-start: 12px;
+    block-size: calc(100vh - 24px);
+    block-size: calc(100dvh - 24px);
+    margin: 12px 0 12px 12px;
+    border-radius: 20px;
+  }
+
+  .cci-showcase-display {
+    font-size: clamp(2.75rem, 4.2vw, 4rem);
+    letter-spacing: -0.03em;
+  }
+
+  .cci-showcase-sub {
+    display: block;
+  }
+
+  /* Log in: headline at the top, the pass standing alone in the space under it. */
+  .cci-showcase-login {
+    display: flex;
+    gap: 0;
+  }
+
+  .cci-showcase-login .cci-showcase-copy {
+    max-inline-size: 34rem;
+  }
+
+  .cci-pass-stage {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    min-block-size: 0;
+    padding-block: 32px 8px;
+  }
+
+  .cci-pass {
+    inline-size: min(100%, 40rem);
+    box-shadow: 0 2px 4px rgb(0 0 0 / 24%), 0 32px 64px -16px rgb(0 0 0 / 60%);
+    transform: rotate(-3deg);
+    animation: cci-auth-object-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cci-pass-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding: 28px 28px 24px;
+    border-radius: 12px 0 0 12px;
+    background: var(--auth-paper);
+  }
+
+  .cci-pass-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--auth-paper-muted);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+
+  .cci-pass-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--auth-paper-ink);
+    font-weight: 500;
+  }
+
+  .cci-pass-dot {
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    background: #1f8a4c;
+  }
+
+  .cci-pass-title {
+    margin: 20px 0 24px;
+    font: 500 clamp(1.5rem, 2.2vw, 2rem) / 1.12 var(--cci-display-font);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .cci-pass-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, auto));
+    justify-content: start;
+    gap: 24px;
+    margin: 0;
+  }
+
+  .cci-pass-facts dt {
+    color: var(--auth-paper-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1rem;
+  }
+
+  .cci-pass-facts dd {
+    margin: 4px 0 0;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .cci-pass-foot {
+    margin: 24px 0 0;
+    padding-block-start: 16px;
+    border-block-start: 1px solid rgb(30 30 30 / 12%);
+    color: var(--auth-paper-muted);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+
+  .cci-pass-stub {
+    flex: none;
+    gap: 12px;
+    inline-size: 11rem;
+    padding: 24px 20px;
+    border-inline-start: 2px dashed rgb(30 30 30 / 32%);
+    border-radius: 0 12px 12px 0;
+  }
+
+  .cci-pass-stub::before,
+  .cci-pass-stub::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: -11px;
+    inline-size: 20px;
+    block-size: 20px;
+    border-radius: 50%;
+    background: var(--auth-panel);
+  }
+
+  .cci-pass-stub::before {
+    inset-block-start: -10px;
+  }
+
+  .cci-pass-stub::after {
+    inset-block-end: -10px;
+  }
+
+  .cci-pass-code {
+    inline-size: 128px;
+    block-size: 128px;
+  }
+
+  .cci-pass-ref {
+    display: block;
+  }
+
+  /* Register: the schedule runs off the top right corner, the headline sits on the calm floor under it. */
+  .cci-showcase-register {
+    gap: 40px;
+  }
+
+  .cci-showcase-register .cci-showcase-copy {
+    order: 0;
+  }
+
+  .cci-week {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+    margin-block-start: calc(-1 * var(--auth-pad));
+    margin-inline: 0 calc(-1 * var(--auth-pad));
+    border-block-start: 0;
+    border-inline-end: 0;
+    border-radius: 0 0 0 16px;
+    animation: cci-auth-object-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cci-week-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 24px 16px;
+    border-block-end: 1px solid var(--auth-hairline);
+  }
+
+  .cci-week-title {
+    color: var(--cci-text);
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.5rem;
+  }
+
+  .cci-week-range {
+    color: var(--cci-text-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cci-week-grid {
+    flex: 1;
+    grid-template-columns: 48px repeat(7, minmax(0, 1fr));
+    grid-template-rows: auto repeat(6, minmax(36px, 1fr));
+    column-gap: 4px;
+    min-block-size: 0;
+    padding: 8px 24px 16px 16px;
+  }
+
+  .cci-week-day {
+    grid-row: 1;
+    padding-block: 8px 12px;
+  }
+
+  .cci-week-c2 { grid-column: 2; }
+  .cci-week-c3 { grid-column: 3; }
+  .cci-week-c4 { grid-column: 4; }
+  .cci-week-c5 { grid-column: 5; }
+  .cci-week-c6 { grid-column: 6; }
+  .cci-week-c7 { grid-column: 7; }
+  .cci-week-c8 { grid-column: 8; }
+
+  .cci-week-r2 { grid-row: 2; }
+  .cci-week-r3 { grid-row: 3; }
+  .cci-week-r4 { grid-row: 4; }
+  .cci-week-r5 { grid-row: 5; }
+  .cci-week-r6 { grid-row: 6; }
+  .cci-week-r7 { grid-row: 7; }
+
+  .cci-week-time {
+    display: block;
+    grid-column: 1;
+    margin-block-start: -8px;
+    color: var(--cci-text-muted);
+    font: 400 0.75rem / 1rem var(--bs-font-monospace);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cci-week-line {
+    display: block;
+    grid-column: 2 / -1;
+    border-block-start: 1px solid var(--auth-hairline);
+  }
+
+  .cci-week-event {
+    z-index: 1;
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    min-width: 0;
+    margin: 4px 0;
+    padding: 8px;
+    overflow: hidden;
+    border: 1px solid var(--auth-hairline);
+    border-radius: 8px;
+    background: #2a2a2a;
+    color: var(--cci-text);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+  }
+
+  .cci-week-event strong {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.125rem;
+  }
+
+  .cci-week-event small {
+    color: var(--cci-text-muted);
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  .cci-week-event-crit {
+    grid-column: 3 / 5;
+    grid-row: 2 / 4;
+  }
+
+  .cci-week-event-jam {
+    grid-column: 4 / 6;
+    grid-row: 4 / 6;
+  }
+
+  .cci-week-event-talk {
+    grid-column: 6 / 8;
+    grid-row: 5 / 7;
+    border-color: transparent;
+    background: var(--cci-accent);
+    color: var(--auth-paper-ink);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 32%);
+  }
+
+  .cci-week-event-talk small {
+    color: rgb(30 30 30 / 72%);
+  }
+
+  .cci-week-day.has-event b {
+    background: none;
+  }
+
+  .cci-auth-content {
+    padding: 0 clamp(24px, 5vw, 80px) 16px;
+  }
+
+  .cci-shell-auth .cci-auth-main {
+    align-items: center;
+  }
+}
+
+@keyframes cci-auth-object-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cci-pass,
+  .cci-week {
+    animation: none;
+  }
+
+  .cci-shell-auth .cci-auth-submit:active {
+    transform: none;
+  }
+}
+
+/* Short laptop screens: the pass and the week give up height before the headline does. */
+@media (min-width: 992px) and (max-height: 820px) {
+  .cci-showcase-display {
+    font-size: clamp(2.5rem, 3.6vw, 3.5rem);
+  }
+
+  .cci-pass-title {
+    margin-block: 16px 20px;
+  }
+
+  .cci-pass-code {
+    inline-size: 112px;
+    block-size: 112px;
+  }
+
+  .cci-showcase-register {
+    gap: 32px;
+  }
+
+  .cci-week-grid {
+    grid-template-rows: auto repeat(6, minmax(32px, 1fr));
+  }
+}
+
+@media (min-width: 992px) and (max-height: 700px) {
+  .cci-showcase-sub,
+  .cci-pass-foot {
+    display: none;
+  }
+}
+
+/* ---------- Alerts: neutral surface, hairline border, status carried by icon and text ---------- */
+.alert,
+.alert-success,
+.alert-danger,
+.alert-info,
+.alert-warning {
+  --bs-alert-color: var(--cci-text);
+  --bs-alert-bg: var(--cci-surface);
+  --bs-alert-border-color: var(--cci-border);
+  --bs-alert-link-color: var(--cci-text);
+  position: relative;
+  padding-inline-start: 2.75rem;
+  border-radius: var(--cci-control-radius);
+  box-shadow: none;
+}
+
+.alert::before {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline-start: 1rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  background-color: var(--cci-text-secondary);
+  -webkit-mask: var(--cci-icon-info) center / contain no-repeat;
+  mask: var(--cci-icon-info) center / contain no-repeat;
+  content: "";
+}
+
+.alert-success::before {
+  background-color: var(--cci-success-text);
+  -webkit-mask-image: var(--cci-icon-success);
+  mask-image: var(--cci-icon-success);
+}
+
+.alert-danger::before {
+  background-color: var(--cci-danger-text);
+  -webkit-mask-image: var(--cci-icon-alert);
+  mask-image: var(--cci-icon-alert);
+}
+
+.alert-warning::before {
+  background-color: var(--cci-warning-text);
+  -webkit-mask-image: var(--cci-icon-alert);
+  mask-image: var(--cci-icon-alert);
+}
+
+/* ---------- Density: tighter, consistent spacing inside the app shell and discovery ---------- */
+.cci-app-content {
+  padding: clamp(1rem, 2.2vw, 1.75rem) clamp(1rem, 3vw, 2.5rem) 2rem;
+}
+
+.cci-shell-app .cci-workspace-head {
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.cci-shell-app .cci-workspace-head h1 {
+  margin-bottom: 0.25rem;
+}
+
+.cci-shell-app .cci-operations-head {
+  margin-bottom: 1.25rem;
+}
+
+.cci-shell-app .cci-operations-section + .cci-operations-section {
+  margin-top: 1.5rem;
+}
+
+.cci-shell-app .cci-operations-row {
+  padding-block: 0.75rem;
+}
+
+.cci-operations-tags-inline {
+  gap: 0.25rem 0.5rem;
+}
+
+.cci-operations-row .cci-operations-tags-inline {
+  margin-bottom: 0.125rem;
+}
+
+.cci-operations-tags-inline h2 {
+  margin: 0;
+}
+
+.cci-shell-app .cci-operations-metrics {
+  margin-bottom: 1.5rem;
+}
+
+.cci-shell-app .cci-operations-metrics > div {
+  padding: 0.875rem 1rem;
+}
+
+.cci-shell-app .cci-operations-editor {
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+
+.cci-shell-app .cci-operations-editor .cci-operations-head {
+  margin-bottom: 1rem;
+  padding-bottom: 0.875rem;
+}
+
+.cci-shell-app .cci-operations-fields {
+  margin-bottom: 0.875rem;
+  padding-bottom: 0.875rem;
+}
+
+.cci-shell-app .cci-operations-fields legend {
+  margin-bottom: 0.5rem;
+}
+
+.cci-shell-app .cci-operations-field-grid {
+  gap: 0.75rem;
+}
+
+.cci-shell-app .cci-operations-back {
+  margin: -0.5rem 0 0;
+}
+
+.cci-student-list {
+  gap: 0.5rem;
+}
+
+.cci-shell-app .cci-student-row {
+  gap: 0.875rem;
+  padding: clamp(0.75rem, 2vw, 1rem);
+}
+
+.cci-shell-app .cci-student-empty {
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+/* Discovery */
+.cci-shell-app .cci-event-feed,
+.cci-shell-app .cci-event-page {
+  max-inline-size: 64rem;
+}
+
+.cci-event-feed-head {
+  margin-block-end: 0.875rem;
+}
+
+.cci-event-filter-details {
+  margin-block-start: 0;
+}
+
+.cci-event-feed-meta {
+  min-block-size: 2rem;
+  margin-block: 0.375rem 0.625rem;
+}
+
+.cci-event-day + .cci-event-day {
+  margin-block-start: 0.875rem;
+}
+
+.cci-feed-event {
+  row-gap: 0.25rem;
+}
+
+.cci-feed-event-actions {
+  margin-block-start: 0.25rem;
+}
+
+@media (min-width: 768px) {
+  .cci-feed-event:has(.cci-feed-event-actions) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+  }
+
+  .cci-feed-event:has(.cci-feed-event-actions) .cci-feed-event-actions {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    margin-block-start: 0;
+    min-inline-size: 6.5rem;
+  }
+
+  .cci-feed-event:has(.cci-feed-event-actions) .cci-feed-event-actions .btn {
+    inline-size: 100%;
+  }
+
+  .cci-feed-event:has(.cci-feed-event-actions) .cci-feed-event-thumb {
+    grid-column: 3;
+    grid-row: 1;
+    inline-size: 5.5rem;
+  }
+}
+
+.cci-shell-app .cci-event-feed-head h1,
+.cci-shell-app .cci-event-page h1.cci-display {
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+}
+
+/* ---------- Content width: full content area, single-column cards (landing feed stays centered) ---------- */
+.cci-event-feed:not(.cci-event-feed-landing),
+.cci-shell-app .cci-event-feed:not(.cci-event-feed-landing),
+.cci-shell-app .cci-event-page,
+.cci-shell-app .cci-operations-editor {
+  max-inline-size: none;
+}
+
+.cci-shell-app .cci-operations-editor {
+  inline-size: 100%;
+}
+
+
+/* ---------- Account forms: sized to fit one desktop viewport, no page scroll ---------- */
+.cci-shell-auth .cci-auth-card .form-label {
+  margin-bottom: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.cci-shell-auth .cci-auth-card header {
+  margin-bottom: 1rem !important;
+}
+
+.cci-shell-auth .cci-auth-card header p {
+  font-size: 0.875rem;
+}
+
+.cci-shell-auth .cci-auth-card .cci-auth-input {
+  min-height: 2.75rem;
+}
+
+.cci-shell-auth .cci-auth-card form .mb-3,
+.cci-shell-auth .cci-auth-card form .mb-2 {
+  margin-bottom: 0.75rem !important;
+}
+
+.cci-shell-auth .cci-auth-card form .form-check {
+  margin-bottom: 1rem !important;
+}
+
+.cci-shell-auth .cci-auth-card form .row.g-3 {
+  --bs-gutter-y: 0.75rem;
+  margin-bottom: 0.75rem !important;
+}
+
+.cci-shell-auth .cci-auth-card .cci-auth-submit {
+  min-height: 2.75rem;
+}
+
+.cci-shell-auth .cci-auth-card .cci-password-rules {
+  margin-top: 0.375rem !important;
+}
+
+.cci-shell-auth .cci-auth-card p.mt-3,
+.cci-shell-auth .cci-auth-card p.mt-4 {
+  margin-top: 0.75rem !important;
+}
+
+@media (min-width: 992px) {
+  .cci-shell-auth .cci-auth-topline {
+    min-height: 4.25rem;
+  }
+
+  .cci-shell-auth .cci-auth-main {
+    padding-block: 0.5rem 1rem;
+  }
+
+  .cci-shell-auth .cci-auth-heading {
+    font-size: clamp(1.625rem, 2.4vw, 2rem);
+  }
+
+  .cci-shell-auth .cci-auth-content {
+    padding-bottom: 1rem;
+  }
+}
+
+@media (min-width: 992px) and (max-height: 800px) {
+  .cci-shell-auth .cci-auth-topline {
+    min-height: 3.5rem;
+  }
+
+  .cci-shell-auth .cci-auth-main {
+    padding-block: 0 0.5rem;
+  }
+
+  .cci-shell-auth .cci-auth-card header {
+    margin-bottom: 0.75rem !important;
+  }
+
+  .cci-shell-auth .cci-auth-card .cci-auth-input {
+    min-height: 2.5rem;
+  }
+
+  .cci-shell-auth .cci-auth-card form .mb-3,
+  .cci-shell-auth .cci-auth-card form .mb-2,
+  .cci-shell-auth .cci-auth-card form .row.g-3 {
+    margin-bottom: 0.5rem !important;
+  }
+
+  .cci-shell-auth .cci-auth-card .form-label {
+    margin-bottom: 0.1875rem;
+  }
+
+  .cci-shell-auth .cci-auth-card .cci-auth-submit {
+    min-height: 2.5rem;
+  }
+
+  .cci-shell-auth .cci-auth-card p.mt-3,
+  .cci-shell-auth .cci-auth-card p.mt-4 {
+    margin-top: 0.5rem !important;
+  }
+
+  .cci-shell-auth .cci-auth-legal {
+    padding-top: 0.25rem;
+  }
+}
+
+/* ---------- Discover filters: always visible, compact inline bar (all roles) ---------- */
+.cci-event-filter-panel {
+  margin-block-start: 0.5rem;
+}
+
+.cci-event-filter-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 0.85fr) auto;
+  align-items: end;
+  gap: 0.5rem 0.625rem;
+  padding: 0.5rem 0.625rem 0.625rem;
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-control-radius);
+  background: var(--cci-glass);
+  font-size: 0.8125rem;
+}
+
+.cci-event-filter-fields .form-label {
+  margin-block-end: 0.2rem;
+  color: var(--cci-text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+
+.cci-event-filter-fields :is(.form-select, .form-control) {
+  min-block-size: 2.25rem;
+  block-size: 2.25rem;
+  padding-block: 0.25rem;
+  padding-inline: 0.625rem;
+  border-color: rgb(213 224 242 / 22%);
+  background-color: var(--cci-input-bg);
+  color: var(--cci-text);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.cci-event-filter-fields .form-select {
+  padding-inline-end: 1.75rem;
+  background-position: right 0.5rem center;
+  background-size: 0.75rem;
+}
+
+.cci-event-filter-fields .btn {
+  min-block-size: 2.25rem;
+  block-size: 2.25rem;
+  padding: 0.25rem 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  justify-self: start;
+}
+
+@media (max-width: 767.98px) {
+  .cci-event-filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .cci-event-filter-fields > div:nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+
+  .cci-event-filter-fields .btn {
+    grid-column: 1 / -1;
+    inline-size: 100%;
+  }
+}
+
+/* ---------- Footer: calm surface, hairline top edge, architectural link grid ---------- */
+.cci-site-footer {
+  padding: 3.5rem 0 2.25rem;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  background: #0d0d0f;
+  color: #a3a3a8;
+  font-size: 0.875rem;
+}
+
+.cci-site-footer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+}
+
+.cci-site-footer .cci-footer-brand {
+  display: block;
+  inline-size: 9.5rem;
+  block-size: 2.25rem;
+  background: url("../img/cciscovery-logo.svg") left center / contain no-repeat;
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  text-decoration: none;
+}
+
+.cci-site-footer-about p {
+  max-inline-size: 30ch;
+  margin: 1rem 0 0;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.cci-site-footer-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 2rem 2.5rem;
+}
+
+.cci-site-footer-nav h2 {
+  margin: 0 0 0.875rem;
+  color: rgb(234 241 255 / 90%);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+
+.cci-site-footer-nav ul {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cci-site-footer-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2rem;
+  color: #a3a3a8;
+  text-decoration: none;
+  transition: color 150ms var(--cci-ease);
+}
+
+.cci-site-footer-nav a:hover {
+  color: #fff;
+}
+
+.cci-site-footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  margin-block-start: 3rem;
+  padding-block-start: 1.5rem;
+  border-top: 1px solid rgb(255 255 255 / 7%);
+  color: #8a8a90;
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.cci-site-footer-legal p {
+  margin: 0;
+}
+
+.cci-site-footer-legal a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(138 138 144 / 45%);
+  text-underline-offset: 0.2em;
+  transition: color 150ms var(--cci-ease);
+}
+
+.cci-site-footer-legal a:hover {
+  color: #fff;
+}
+
+@media (min-width: 992px) {
+  .cci-site-footer-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+    gap: 4rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .cci-site-footer {
+    padding-block: 2.75rem 2rem;
+  }
+
+  .cci-site-footer-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cci-site-footer-legal {
+    flex-direction: column;
+  }
+}
