@@ -548,6 +548,41 @@ public sealed class SecurityAndRemediationTests
         Assert.DoesNotContain("/css/events.css", adminHtml, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task Sample_events_seeder_is_idempotent_and_creates_no_demo_credentials()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+
+        db.Registrations.RemoveRange(db.Registrations);
+        db.Bookmarks.RemoveRange(db.Bookmarks);
+        db.Events.RemoveRange(db.Events);
+        db.Users.RemoveRange(db.Users);
+        await db.SaveChangesAsync();
+
+        await DemoDataSeeder.EnsureBootstrapAdminAsync(
+            factory.Services,
+            "prod.admin@example.test",
+            "Strong@Pass123!",
+            "Production Admin"
+        );
+
+        await DemoDataSeeder.EnsureSampleEventsAsync(factory.Services);
+        await DemoDataSeeder.EnsureSampleEventsAsync(factory.Services);
+
+        var events = await db.Events.AsNoTracking().ToListAsync();
+        Assert.Equal(6, events.Count);
+        Assert.Equal(5, events.Count(e => e.Status == EventStatus.Approved));
+        Assert.Single(events, e =>
+            e.Status == EventStatus.PendingApproval && e.Title == DemoDataSeeder.PendingEventTitle
+        );
+        Assert.Null(await users.FindByEmailAsync(DemoDataSeeder.AdminEmail));
+        Assert.Null(await users.FindByEmailAsync(DemoDataSeeder.OrganizerEmail));
+        Assert.Null(await users.FindByEmailAsync(DemoDataSeeder.StudentEmail));
+    }
+
     private sealed class StagingHostEnvironment(string contentRootPath) : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = Environments.Staging;
