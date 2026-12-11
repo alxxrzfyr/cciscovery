@@ -1,73 +1,38 @@
 @model CCIScovery.Web.Models.ViewModels.EventListViewModel
 @{
-    var featured = Model.Events.DistinctBy(item => item.Category).Take(5).ToArray();
-    EventCategory[] categories =
+    // The poster wall: ten curated event posters around the headline, in the original tile positions.
+    // The list is fixed, so draft or pending events never appear. Nothing here is interactive.
+    (int Slot, int Seed, string Title)[] posters =
     [
-        EventCategory.Workshop,
-        EventCategory.TechTalk,
-        EventCategory.Hackathon,
-        EventCategory.CommunityEvent
+        (1, 11, "Seminars"),
+        (3, 14, "Workshops"),
+        (4, 1, "AWS Cloud Practitioner Study Jam"),
+        (2, 3, "Intro to Competitive Programming"),
+        (5, 7, "Tech Talks"),
+        (8, 8, "Hackathons"),
+        (7, 4, "Code for Campus Mini Hackathon"),
+        (6, 2, "Build with AI Workshop"),
+        (9, 5, "Web Security Tech Talk"),
+        (10, 9, "Community nights"),
     ];
-    string[] depths = ["0.65", "1.05", "0.85", "1.15", "0.55", "0.95"];
-    var frameIndex = 0;
 }
-
-<section class="cci-campus-hero" aria-labelledby="campus-title" data-enter data-parallax-scene>
+<section class="cci-campus-hero" aria-labelledby="campus-title" data-enter>
+    <div class="cci-campus-field" aria-hidden="true"></div>
     <div class="cci-campus-copy">
         <p class="cci-campus-label"><span aria-hidden="true"></span> PUP CCIS &middot; Sta. Mesa</p>
         <h1 id="campus-title" class="cci-campus-title">Campus has<br /><em>plans.</em></h1>
         <p class="cci-campus-intro">Find a tech talk, build something at a workshop, or meet the people making things happen at CCIS.</p>
         <div class="cci-campus-actions">
-            <a class="btn btn-cci-gold" asp-controller="Auth" asp-action="Register">Create a student account</a>
-            <a class="btn btn-outline-secondary" asp-controller="Auth" asp-action="Login">Log in</a>
+            <a class="btn btn-cci-gold" href="#discovery">Explore events <span aria-hidden="true">&#8595;</span></a>
+            <a class="btn cci-campus-account" asp-controller="Auth" asp-action="Register">Create an account</a>
         </div>
     </div>
-    <div class="cci-campus-gallery" data-visual>
-        @foreach (var item in featured)
+    <div class="cci-campus-gallery" data-visual aria-hidden="true">
+        @for (var i = 0; i < posters.Length; i++)
         {
-            var depth = depths[frameIndex % depths.Length];
-            frameIndex++;
-            <a class="cci-campus-frame" asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId" aria-label="@item.Title" data-parallax-depth="@depth">
-                <partial name="_EventArtwork" model="item.Category" />
-            </a>
-        }
-        @{
-            var photoDepth = depths[frameIndex % depths.Length];
-            frameIndex++;
-        }
-        <div class="cci-campus-frame cci-campus-location" aria-hidden="true" data-parallax-depth="@photoDepth">
-            <partial name="_CampusPhoto" />
-        </div>
-        @foreach (var category in categories.Except(featured.Select(item => item.Category)).Take(5 - featured.Length))
-        {
-            var depth = depths[frameIndex % depths.Length];
-            frameIndex++;
-            <div class="cci-campus-frame cci-campus-decoration" aria-hidden="true" data-parallax-depth="@depth">
-                <partial name="_EventArtwork" model="category" />
-            </div>
-        }
-    </div>
-</section>
-
-<section class="cci-poster-board" aria-labelledby="board-title">
-    <header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-        <div>
-            <p class="cci-board-caption">The CCIS noticeboard</p>
-            <h2 id="board-title" class="cci-display mb-0">Find your scene</h2>
-        </div>
-        <a class="cci-board-link" href="~/Events">See all events <span aria-hidden="true">&#8599;</span></a>
-    </header>
-    <div class="row row-cols-2 row-cols-lg-4 g-3">
-        @foreach (var category in categories)
-        {
-            <div class="col">
-                <a class="card cci-poster" asp-controller="Events" asp-action="Index" asp-route-Category="@category">
-                    <partial name="_EventArtwork" model="category" />
-                    <div class="card-body cci-poster-content">
-                        <h3>@category.Label()</h3>
-                        <span class="cci-poster-arrow" aria-hidden="true">&#8599;</span>
-                    </div>
-                </a>
+            var poster = posters[i];
+            <div class="cci-tile cci-slot-@poster.Slot" style="--i:@i">
+                <span class="cci-tile-face"><partial name="_EventPoster" model="(poster.Seed, poster.Title)" /></span>
             </div>
         }
     </div>

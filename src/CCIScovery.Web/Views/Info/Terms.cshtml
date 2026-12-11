@@ -3,59 +3,44 @@
 }
 
 <article class="cci-info-doc">
-    @if (User.IsInRole(AppRoles.Administrator))
-    {
-        <a class="cci-auth-home-link mb-3" asp-controller="Admin" asp-action="Index">&larr; Back to admin dashboard</a>
-    }
-    else if (User.IsInRole(AppRoles.Organization))
-    {
-        <a class="cci-auth-home-link mb-3" asp-controller="Organizations" asp-action="Manage">&larr; Back to organizer workspace</a>
-    }
-    else if (User.IsInRole(AppRoles.Student))
-    {
-        <a class="cci-auth-home-link mb-3" href="~/Events">&larr; Back to events</a>
-    }
-    else
-    {
-        <a class="cci-auth-home-link mb-3" href="~/">&larr; Back to CCIScovery</a>
-    }
+    <partial name="_InfoNavigation" />
 
-    <header class="cci-info-head mb-4">
+    <header class="cci-info-head">
         <p class="cci-kicker mb-2">Trust &amp; Legal</p>
         <h1>Terms of Service</h1>
-        <p class="text-muted mb-0">Guidelines for using CCIScovery across Student, Organization, and Administrator roles. Last updated December 2026.</p>
+        <p class="cci-info-lede">Guidelines for using CCIScovery as a student, event organizer, or administrator. Last updated December 2026.</p>
     </header>
 
-    <section class="cci-card p-4 mb-3">
-        <h2 class="h5 fw-semibold mb-2">1. Campus scope &amp; eligibility</h2>
-        <p class="mb-0">CCIScovery serves students, recognized student organizations, and faculty/administrators of the College of Computer and Information Sciences (CCIS) at Polytechnic University of the Philippines &ndash; Main Campus. Public sign-up creates a Student account; Organization and Administrator roles are assigned exclusively by a CCIS administrator.</p>
+    <section class="cci-info-section" aria-labelledby="terms-scope">
+        <h2 id="terms-scope">1. Campus scope and eligibility</h2>
+        <p>CCIScovery serves students, recognized student organizations, and faculty and administrators of the College of Computer and Information Sciences (CCIS) at Polytechnic University of the Philippines &ndash; Main Campus. Signing up creates a Student account. Organizer and administrator access is given only by a CCIS administrator.</p>
     </section>
 
-    <section class="cci-card p-4 mb-3">
-        <h2 class="h5 fw-semibold mb-2">2. Student responsibilities</h2>
-        <ul class="mb-0">
-            <li>Provide accurate account details and keep your login credentials confidential.</li>
-            <li>Cancel your registration promptly if you can no longer attend so limited seats reopen for other students.</li>
-            <li>Do not share, duplicate, or forge QR attendance passes for other attendees.</li>
+    <section class="cci-info-section" aria-labelledby="terms-students">
+        <h2 id="terms-students">2. Student responsibilities</h2>
+        <ul>
+            <li>Provide accurate account details and keep your login credentials private.</li>
+            <li>Cancel your registration promptly if you can no longer attend, so limited seats reopen for other students.</li>
+            <li>Do not share, copy, or forge QR attendance tickets for other attendees.</li>
         </ul>
     </section>
 
-    <section class="cci-card p-4 mb-3">
-        <h2 class="h5 fw-semibold mb-2">3. Organization responsibilities</h2>
-        <ul class="mb-0">
-            <li>Submit accurate schedules, venues, capacities, and registration deadlines for administrator moderation prior to publication.</li>
-            <li>Only verified CCIS organizations may submit events for approval; draft and returned events remain private until approved.</li>
-            <li>Use participant rosters and check-in scanning solely for managing attendance at your organization&rsquo;s own events.</li>
+    <section class="cci-info-section" aria-labelledby="terms-orgs">
+        <h2 id="terms-orgs">3. Organization responsibilities</h2>
+        <ul>
+            <li>Submit accurate schedules, venues, capacities, and registration deadlines for administrator review before an event is published.</li>
+            <li>Only verified CCIS organizations may submit events. Drafts and returned events stay private until approved.</li>
+            <li>Use participant lists and check-in scanning only to manage attendance at your organization&rsquo;s own events.</li>
         </ul>
     </section>
 
-    <section class="cci-card p-4 mb-3">
-        <h2 class="h5 fw-semibold mb-2">4. Moderation &amp; account integrity</h2>
-        <p class="mb-0">Administrators may verify organizations, approve or return submitted events, and update account roles to maintain accurate campus listings and safe operations. Attempting to bypass access controls, antiforgery checks, or capacity limits may result in account suspension.</p>
+    <section class="cci-info-section" aria-labelledby="terms-moderation">
+        <h2 id="terms-moderation">4. Moderation and account integrity</h2>
+        <p>Administrators may verify organizations, approve or return submitted events, and update account roles to keep campus listings accurate and safe. Attempting to bypass access controls or seat limits may result in account suspension.</p>
     </section>
 
-    <section class="cci-card p-4 mb-0">
-        <h2 class="h5 fw-semibold mb-2">5. Academic platform notice</h2>
-        <p class="mb-0">CCIScovery is built and maintained as an academic software project under COMP 019 (BSCS 2-4) for PUP CCIS. Event availability, schedules, and venue details remain the responsibility of the hosting student organization.</p>
+    <section class="cci-info-section" aria-labelledby="terms-academic">
+        <h2 id="terms-academic">5. Academic platform notice</h2>
+        <p>CCIScovery is built and maintained as an academic software project under COMP 019 (BSCS 2-4) for PUP CCIS. Event availability, schedules, and venue details remain the responsibility of the hosting student organization.</p>
     </section>
 </article>

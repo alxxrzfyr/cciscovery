@@ -3,25 +3,21 @@
     ViewData["Title"] = "Edit draft event";
 }
 
-<div class="row justify-content-center">
-    <div class="col-lg-8">
-        <section class="cci-card p-3 p-md-4">
-            <header class="mb-4">
-                <p class="cci-kicker mb-2">Organization</p>
-                <h1 class="h2 fw-semibold mb-2">Edit draft event</h1>
-                <p class="text-muted mb-0">Only a draft or a returned event can be edited. Saving does not approve it.</p>
-            </header>
-            <form asp-action="EditEvent" asp-route-id="@Model.EventId" method="post">
-                <input asp-for="EventId" type="hidden" />
-                <partial name="_EventFields" model="Model" />
-                <div class="d-flex flex-wrap gap-2 mt-4">
-                    <button type="submit" class="btn btn-cci-gold py-2 px-4">Save draft</button>
-                    <a class="btn btn-outline-secondary py-2" asp-action="Manage">Cancel</a>
-                </div>
-            </form>
-        </section>
-    </div>
-</div>
+<section class="cci-operations-panel cci-operations-editor">
+    <header class="cci-operations-head">
+        <a class="cci-operations-back" asp-action="Manage">← Organizer workspace</a>
+        <h1>Edit draft event</h1>
+        <p>Save your changes, then submit the event for approval from your workspace.</p>
+    </header>
+    <form asp-action="EditEvent" asp-route-id="@Model.EventId" method="post">
+        <input asp-for="EventId" type="hidden" />
+        <partial name="_EventFields" model="Model" />
+        <div class="cci-operations-form-actions">
+            <button type="submit" class="btn btn-cci-gold">Save draft</button>
+            <a class="btn btn-outline-secondary" asp-action="Manage">Cancel</a>
+        </div>
+    </form>
+</section>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

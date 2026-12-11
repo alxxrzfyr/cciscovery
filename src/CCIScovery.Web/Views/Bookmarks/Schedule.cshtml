@@ -8,49 +8,51 @@
 
 <header class="cci-workspace-head">
     <div>
-        <p class="cci-kicker mb-2">Student workspace</p>
         <h1 class="h2 fw-semibold mb-2">Calendar</h1>
-        <p class="text-muted mb-0">Upcoming bookmarks and confirmed registrations, in start-time order. Times are in Philippine time (UTC+8).</p>
+        <p class="text-muted mb-0">Upcoming saved events and confirmed registrations. Times are in Philippine time (UTC+8).</p>
     </div>
     <a class="btn btn-outline-secondary py-2" href="~/Events">Browse events</a>
 </header>
 
 @if (Model.Items.Count == 0)
 {
-    <section class="cci-card p-4 cci-schedule-empty">
-        <h2 class="h5 mb-2">No scheduled events</h2>
-        <p class="mb-0">You have no upcoming bookmarked events or confirmed registrations.</p>
+    <section class="cci-card cci-student-empty">
+        <h2 class="h5 mb-2">No upcoming events</h2>
+        <p class="text-muted mb-0">You have no upcoming bookmarked events or confirmed registrations.</p>
     </section>
 }
 else
 {
-    <ul class="list-unstyled cci-schedule-list mb-4">
+    <ul class="list-unstyled cci-student-list mb-4">
         @foreach (var item in Model.Items)
         {
             var starts = PhilippineTime.ToLocal(item.StartDateUtc);
             var ends = PhilippineTime.ToLocal(item.EndDateUtc);
             var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+            var endFormat = starts.Date == ends.Date ? "h:mm tt" : "ddd, MMM d, h:mm tt";
             <li>
-                <article class="cci-card cci-schedule-card h-100 p-3 p-md-4 @(item.HasConflict ? "has-conflict" : null)">
-                    <div class="d-flex align-items-start gap-3">
-                        <time class="cci-date-stamp" datetime="@startStamp">
-                            <span class="cci-date-stamp-day">@starts.ToString("dd", CultureInfo.InvariantCulture)</span>
-                            <span class="cci-date-stamp-month">@starts.ToString("MMM", CultureInfo.InvariantCulture)</span>
-                        </time>
-                        <div class="min-w-0 flex-grow-1">
-                            <p class="small text-muted mb-1">@starts.ToString("h:mm tt", CultureInfo.InvariantCulture) to @ends.ToString("h:mm tt", CultureInfo.InvariantCulture)</p>
-                            <h2 class="h5 mb-1 text-break">
-                                <a asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId">@item.Title</a>
-                            </h2>
-                            <p class="small text-body-tertiary text-break mb-2">@item.OrganizationShortCode · @item.Venue</p>
-                            <div class="cci-schedule-notes">
-                                <p>@(item.IsRegistered && item.IsBookmarked ? "Registered and bookmarked" : item.IsRegistered ? "Registered" : "Bookmarked")</p>
-                                @if (item.HasConflict)
-                                {
-                                    <p>Time conflict with: @string.Join(", ", item.ConflictingEventTitles)</p>
-                                }
-                            </div>
+                <article class="cci-card cci-student-row cci-schedule-card @(item.HasConflict ? "has-conflict" : null)">
+                    <time class="cci-date-stamp" datetime="@startStamp">
+                        <span class="cci-date-stamp-month">@starts.ToString("MMM", CultureInfo.InvariantCulture)</span>
+                        <span class="cci-date-stamp-day">@starts.ToString("dd", CultureInfo.InvariantCulture)</span>
+                        <span class="cci-date-stamp-year">@starts.ToString("yyyy", CultureInfo.InvariantCulture)</span>
+                    </time>
+                    <div class="cci-student-poster">
+                        <partial name="_EventPoster" model="(item.EventId, item.Title)" />
+                    </div>
+                    <div class="cci-student-row-content">
+                        <p class="small text-muted mb-1 text-break">@item.OrganizationShortCode · @item.Venue</p>
+                        <h2 class="h5 mb-1 text-break">
+                            <a asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId">@item.Title</a>
+                        </h2>
+                        <p class="small text-muted mb-2">@starts.ToString("ddd · h:mm tt", CultureInfo.InvariantCulture) to @ends.ToString(endFormat, CultureInfo.InvariantCulture)</p>
+                        <div class="cci-schedule-state @(item.IsRegistered ? "is-registered" : null)">
+                            <p>@(item.IsRegistered && item.IsBookmarked ? "Registered and bookmarked" : item.IsRegistered ? "Registered" : "Bookmarked")</p>
                         </div>
+                        @if (item.HasConflict)
+                        {
+                            <p class="cci-schedule-conflict">Time conflict with: @string.Join(", ", item.ConflictingEventTitles)</p>
+                        }
                     </div>
                 </article>
             </li>
@@ -58,4 +60,4 @@ else
     </ul>
 }
 
-<partial name="_EditorialPager" model='new PaginationViewModel(currentPage, totalPages, "Schedule pages", "Schedule", "Bookmarks")' />
+<partial name="_Pagination" model='new PaginationViewModel(currentPage, totalPages, "Schedule pages", "Schedule", "Bookmarks")' />

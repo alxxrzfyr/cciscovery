@@ -1,0 +1,10 @@
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+}
+
+<nav class="cci-info-tabs" aria-label="Help and policies">
+    <a asp-controller="Info" asp-action="Faq" aria-current="@(action == "Faq" ? "page" : null)">Help &amp; FAQ</a>
+    <a asp-controller="Info" asp-action="Accessibility" aria-current="@(action == "Accessibility" ? "page" : null)">Accessibility</a>
+    <a asp-controller="Info" asp-action="Privacy" aria-current="@(action == "Privacy" ? "page" : null)">Privacy</a>
+    <a asp-controller="Info" asp-action="Terms" aria-current="@(action == "Terms" ? "page" : null)">Terms</a>
+</nav>

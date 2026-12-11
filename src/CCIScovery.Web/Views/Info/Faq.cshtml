@@ -3,70 +3,122 @@
 }
 
 <article class="cci-info-doc">
-    @if (User.IsInRole(AppRoles.Administrator))
-    {
-        <a class="cci-auth-home-link mb-3" asp-controller="Admin" asp-action="Index">&larr; Back to admin dashboard</a>
-    }
-    else if (User.IsInRole(AppRoles.Organization))
-    {
-        <a class="cci-auth-home-link mb-3" asp-controller="Organizations" asp-action="Manage">&larr; Back to organizer workspace</a>
-    }
-    else if (User.IsInRole(AppRoles.Student))
-    {
-        <a class="cci-auth-home-link mb-3" href="~/Events">&larr; Back to events</a>
-    }
-    else
-    {
-        <a class="cci-auth-home-link mb-3" href="~/">&larr; Back to CCIScovery</a>
-    }
+    <partial name="_InfoNavigation" />
 
-    <header class="cci-info-head mb-4">
+    <header class="cci-info-head">
         <p class="cci-kicker mb-2">Help &amp; Support</p>
         <h1>Frequently Asked Questions</h1>
-        <p class="text-muted mb-0">Quick answers for students, CCIS organization officers, and event check-in volunteers.</p>
+        <p class="cci-info-lede">Quick answers about finding events, signing up, and showing up on the day.</p>
     </header>
 
-    <div class="cci-faq-list vstack gap-3">
-        <details class="cci-card cci-faq-item" open>
-            <summary class="cci-faq-summary">How do I register for a CCIS event?</summary>
-            <div class="cci-faq-body">
-                <p class="mb-0">Browse approved events from the home page, open any event with seats remaining before its registration deadline, and sign in with your Student account to click <strong>Register for this event</strong>. Your confirmed seat appears immediately under <strong>My registrations</strong>.</p>
-            </div>
-        </details>
+    <section class="cci-faq-group" aria-labelledby="faq-find">
+        <h2 id="faq-find">Finding events</h2>
+        <div class="cci-faq-list">
+            <details class="cci-faq-item" open>
+                <summary class="cci-faq-summary">How do I find events I&rsquo;d like to go to?</summary>
+                <div class="cci-faq-body">
+                    <p>Open <strong>Upcoming events</strong> and scroll through the list, which is sorted by date. Use the search bar to look up an event name, venue, or hosting organization, or tap a category such as Workshop, Tech Talk, or Hackathon to narrow things down.</p>
+                </div>
+            </details>
 
-        <details class="cci-card cci-faq-item">
-            <summary class="cci-faq-summary">Can I cancel my registration and re-register later?</summary>
-            <div class="cci-faq-body">
-                <p class="mb-0">Yes. Open the event page or <strong>My registrations</strong> and select <strong>Cancel registration</strong> to release your seat. If seats are still open before the deadline, you can register again and receive a fresh QR check-in token.</p>
-            </div>
-        </details>
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">Can I filter by date or by format?</summary>
+                <div class="cci-faq-body">
+                    <p>Yes. Use the filters right under the search bar to pick a hosting organization, choose between on-site, online, or hybrid events, or set a date range. You can combine these with a category.</p>
+                </div>
+            </details>
 
-        <details class="cci-card cci-faq-item">
-            <summary class="cci-faq-summary">How does personal schedule conflict detection work?</summary>
-            <div class="cci-faq-body">
-                <p class="mb-0">Your <strong>Calendar</strong> (<code>/Schedule</code>) automatically merges your bookmarked events and confirmed registrations in Philippine Time (UTC+8). Whenever two events overlap in time, CCIScovery highlights both items with a conflict notice. Back-to-back events where one ends exactly as the next begins do not trigger a conflict.</p>
-            </div>
-        </details>
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">Do I need an account just to look around?</summary>
+                <div class="cci-faq-body">
+                    <p>No. Anyone can browse events and read the details. You only need a student account when you want to register, save events, or get a ticket.</p>
+                </div>
+            </details>
 
-        <details class="cci-card cci-faq-item">
-            <summary class="cci-faq-summary">How do I use my QR attendance ticket at the venue?</summary>
-            <div class="cci-faq-body">
-                <p class="mb-0">Open <strong>My registrations</strong> and select <strong>View attendance ticket</strong> for your confirmed event. Show the QR code on your screen to the event officer at check-in, or share the manual entry code displayed beneath it. Your QR code contains only an opaque check-in token and no personal details.</p>
-            </div>
-        </details>
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">How do I save an event for later?</summary>
+                <div class="cci-faq-body">
+                    <p>While signed in, select <strong>Bookmark</strong> on any event. Your saved events are collected under <strong>Saved</strong> so you can decide later, and they also show up on your schedule.</p>
+                </div>
+            </details>
+        </div>
+    </section>
 
-        <details class="cci-card cci-faq-item">
-            <summary class="cci-faq-summary">How do student organizations get Organizer access and publish events?</summary>
-            <div class="cci-faq-body">
-                <p class="mb-0">Create a standard student account first, then ask a CCIS administrator to assign your account to your recognized organization under <strong>Admin &rarr; Users</strong>. Once your organization is verified, you can draft events in the <strong>Organizer workspace</strong> and submit them for administrator approval.</p>
-            </div>
-        </details>
+    <section class="cci-faq-group" aria-labelledby="faq-register">
+        <h2 id="faq-register">Registering and your ticket</h2>
+        <div class="cci-faq-list">
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">How do I register for an event?</summary>
+                <div class="cci-faq-body">
+                    <p>Create a free student account, open the event, and select <strong>Register</strong>. Your spot is confirmed right away and appears under <strong>My registrations</strong>. Registration closes at the deadline shown on the event page.</p>
+                </div>
+            </details>
 
-        <details class="cci-card cci-faq-item">
-            <summary class="cci-faq-summary">What happens if an event QR pass is scanned twice?</summary>
-            <div class="cci-faq-body">
-                <p class="mb-0">Check-in is idempotent: a repeat scan informs the organizer that the registration is already checked in and preserves the original check-in timestamp.</p>
-            </div>
-        </details>
-    </div>
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">Where is my ticket, and how do I use it?</summary>
+                <div class="cci-faq-body">
+                    <p>Open <strong>My registrations</strong> and choose <strong>View attendance ticket</strong>. At the venue, show the QR code on your phone to the organizer at check-in. If the code won&rsquo;t scan, they can type in the manual code shown below it. Screenshot it beforehand in case the signal at the venue is weak.</p>
+                </div>
+            </details>
+
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">What if an event is already full?</summary>
+                <div class="cci-faq-body">
+                    <p>The event page will show that no seats are left. Seats open up again when someone cancels, so check back before the registration deadline. Bookmarking the event makes it easy to find again.</p>
+                </div>
+            </details>
+
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">Can I cancel my registration?</summary>
+                <div class="cci-faq-body">
+                    <p>Yes. Open the event or <strong>My registrations</strong> and select <strong>Cancel registration</strong>. Please do this as soon as your plans change so another student can take your seat. If seats are still open before the deadline, you can register again later and you&rsquo;ll get a new ticket.</p>
+                </div>
+            </details>
+        </div>
+    </section>
+
+    <section class="cci-faq-group" aria-labelledby="faq-schedule">
+        <h2 id="faq-schedule">Your schedule</h2>
+        <div class="cci-faq-list">
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">Where can I see everything I&rsquo;m going to?</summary>
+                <div class="cci-faq-body">
+                    <p>Your <strong>Schedule</strong> brings together the events you registered for and the ones you bookmarked, all in Philippine Time.</p>
+                </div>
+            </details>
+
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">What does a schedule clash mean?</summary>
+                <div class="cci-faq-body">
+                    <p>If two events overlap, your schedule marks both of them so you can choose which one to attend. Events that end exactly when the next one starts don&rsquo;t count as a clash. You can cancel one registration and keep the other.</p>
+                </div>
+            </details>
+        </div>
+    </section>
+
+    <section class="cci-faq-group" aria-labelledby="faq-help">
+        <h2 id="faq-help">Your account and getting help</h2>
+        <div class="cci-faq-list">
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">How do I change my name or email?</summary>
+                <div class="cci-faq-body">
+                    <p>Editing your profile inside the app isn&rsquo;t available yet. To update your details, ask at the PUP CCIS office and bring your PUP ID so they can verify it&rsquo;s you.</p>
+                </div>
+            </details>
+
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">I have a question about a specific event. Who do I ask?</summary>
+                <div class="cci-faq-body">
+                    <p>Every event page shows the organization hosting it. Reach out to that organization through their usual channels for questions about the program, what to bring, or the venue.</p>
+                </div>
+            </details>
+
+            <details class="cci-faq-item">
+                <summary class="cci-faq-summary">Something isn&rsquo;t working. What now?</summary>
+                <div class="cci-faq-body">
+                    <p>Try refreshing the page first. If the problem continues, let the PUP CCIS office or the organizer of your event know what you were trying to do, and they&rsquo;ll point you in the right direction.</p>
+                </div>
+            </details>
+        </div>
+    </section>
 </article>

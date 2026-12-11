@@ -4,12 +4,10 @@
     var returnUrl = Url.IsLocalUrl(Model.ReturnUrl) ? Model.ReturnUrl : null;
 }
 
-<a class="cci-auth-back" href="~/">&larr; Back to CCIScovery</a>
-
 <section class="cci-auth-card" aria-labelledby="login-title">
-    <header class="text-center mb-4">
-        <h1 id="login-title" class="cci-auth-heading mb-1">Log in</h1>
-        <p class="text-muted small mb-0">Sign in with your CCIScovery email</p>
+    <header class="mb-4">
+        <h1 id="login-title" class="cci-auth-heading mb-2">Log in</h1>
+        <p class="text-muted mb-0">Use the email address on your CCIScovery account.</p>
     </header>
 
     <form asp-action="Login" method="post" novalidate>
@@ -20,13 +18,13 @@
         }
         <div class="mb-3">
             <label asp-for="Email" class="form-label small fw-medium"></label>
-            <input asp-for="Email" class="form-control cci-auth-input" inputmode="email" spellcheck="false" autocomplete="username" placeholder="name@iskolarngbayan.pup.edu.ph" aria-describedby="login-email-error" />
+            <input asp-for="Email" class="form-control cci-auth-input" inputmode="email" spellcheck="false" autocomplete="username" aria-describedby="login-email-error" />
             <span asp-validation-for="Email" id="login-email-error" class="text-danger small" aria-live="polite"></span>
         </div>
         <div class="mb-3">
             <label asp-for="Password" class="form-label small fw-medium"></label>
             <div class="cci-password-field">
-                <input asp-for="Password" class="form-control cci-auth-input" autocomplete="current-password" placeholder="Enter your password" aria-describedby="login-password-error" />
+                <input asp-for="Password" class="form-control cci-auth-input" autocomplete="current-password" aria-describedby="login-password-error" />
                 <button type="button" class="cci-password-toggle" data-toggle-password aria-controls="Password" aria-label="Show password">Show</button>
             </div>
             <span asp-validation-for="Password" id="login-password-error" class="text-danger small" aria-live="polite"></span>

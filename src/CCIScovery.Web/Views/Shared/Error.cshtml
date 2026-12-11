@@ -7,9 +7,9 @@
     var isStudent = User.IsInRole(AppRoles.Student);
 }
 
-<div class="cci-glass-card cci-error-card text-center mx-auto">
-    <span class="badge badge-org mb-3">@Model.StatusCode</span>
-    <h1>@ViewData["Title"]</h1>
+<section class="cci-card cci-error-card mx-auto" aria-labelledby="error-title">
+    <p class="cci-error-code">@Model.StatusCode</p>
+    <h1 id="error-title">@ViewData["Title"]</h1>
     <p class="text-muted">
         @(isNotFound
             ? "This page may have moved, or the event may be unavailable."
@@ -19,7 +19,7 @@
     {
         <p class="small text-muted">Request ID <code>@Model.RequestId</code></p>
     }
-    <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+    <div class="d-flex flex-wrap gap-2 mt-4">
         @if (isAdmin)
         {
             <a class="btn btn-cci-gold" asp-controller="Admin" asp-action="Index">Admin dashboard</a>
@@ -39,4 +39,4 @@
             <a class="btn btn-outline-secondary" asp-controller="Auth" asp-action="Login">Log in</a>
         }
     </div>
-</div>
+</section>

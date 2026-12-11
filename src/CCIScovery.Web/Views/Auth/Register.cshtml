@@ -5,12 +5,10 @@
     var returnUrl = Url.IsLocalUrl(requestedUrl) ? requestedUrl : null;
 }
 
-<a class="cci-auth-back" href="~/">&larr; Back to CCIScovery</a>
-
 <section class="cci-auth-card cci-auth-card-register" aria-labelledby="register-title">
-    <header class="text-center mb-4">
-        <h1 id="register-title" class="cci-auth-heading mb-1">Create an account</h1>
-        <p class="text-muted small mb-0">Free for PUP CCIS students</p>
+    <header class="mb-4">
+        <h1 id="register-title" class="cci-auth-heading mb-2">Create a student account</h1>
+        <p class="text-muted mb-0">Enter your name and PUP email to get started.</p>
     </header>
 
     <form asp-action="Register" asp-route-returnUrl="@returnUrl" method="post" novalidate>
@@ -20,10 +18,10 @@
             <div asp-validation-summary="ModelOnly" class="cci-auth-notice small text-break" role="alert"></div>
         }
 
-        <div class="row g-2 mb-3">
+        <div class="row g-3 mb-3">
             <div class="col-12 col-sm-6">
                 <label asp-for="FullName" class="form-label small fw-medium"></label>
-                <input asp-for="FullName" class="form-control cci-auth-input" autocomplete="name" placeholder="Juan Dela Cruz" aria-describedby="register-name-error" />
+                <input asp-for="FullName" class="form-control cci-auth-input" autocomplete="name" aria-describedby="register-name-error" />
                 <span asp-validation-for="FullName" id="register-name-error" class="text-danger small" aria-live="polite"></span>
             </div>
             <div class="col-12 col-sm-6">
@@ -43,11 +41,11 @@
         <div class="mb-2">
             <label asp-for="Password" class="form-label small fw-medium"></label>
             <div class="cci-password-field">
-                <input asp-for="Password" class="form-control cci-auth-input" autocomplete="new-password" placeholder="Create a password" aria-describedby="password-policy register-password-error" />
+                <input asp-for="Password" class="form-control cci-auth-input" autocomplete="new-password" aria-describedby="password-policy register-password-error" />
                 <button type="button" class="cci-password-toggle" data-toggle-password aria-controls="Password" aria-label="Show password">Show</button>
             </div>
             <ul id="password-policy" class="cci-password-rules list-unstyled mt-2 mb-0" data-password-rules="Password" aria-label="Password requirements">
-                <li class="cci-password-rule" data-rule="length">8+ chars</li>
+                <li class="cci-password-rule" data-rule="length">8+ characters</li>
                 <li class="cci-password-rule" data-rule="upper">Uppercase</li>
                 <li class="cci-password-rule" data-rule="lower">Lowercase</li>
                 <li class="cci-password-rule" data-rule="digit">Number</li>
@@ -59,7 +57,7 @@
         <div class="mb-3">
             <label asp-for="ConfirmPassword" class="form-label small fw-medium"></label>
             <div class="cci-password-field">
-                <input asp-for="ConfirmPassword" class="form-control cci-auth-input" autocomplete="new-password" placeholder="Re-enter your password" aria-describedby="register-confirm-match register-confirm-password-error" />
+                <input asp-for="ConfirmPassword" class="form-control cci-auth-input" autocomplete="new-password" aria-describedby="register-confirm-match register-confirm-password-error" />
                 <button type="button" class="cci-password-toggle" data-toggle-password aria-controls="ConfirmPassword" aria-label="Show confirmation password">Show</button>
             </div>
             <div id="register-confirm-match" class="cci-password-match small mt-1" data-password-match="Password" data-password-confirm="ConfirmPassword" aria-live="polite"></div>

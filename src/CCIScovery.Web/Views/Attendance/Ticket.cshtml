@@ -12,9 +12,8 @@
     };
 }
 
-<header class="cci-workspace-head">
+<header class="cci-workspace-head cci-ticket-head">
     <div>
-        <p class="cci-kicker mb-2">Attendance pass</p>
         <h1 class="h2 fw-semibold mb-0">Attendance ticket</h1>
     </div>
     <a class="btn btn-outline-secondary py-2" asp-controller="Registrations" asp-action="Mine">Back to my registrations</a>
@@ -27,11 +26,11 @@
             <span class="badge @statusBadgeClass">Attendance: @Model.AttendanceStatus.Label()</span>
         </div>
 
-        <h2 class="cci-pass-title h3 text-break mb-4">
-            <a asp-controller="Events" asp-action="Details" asp-route-id="@Model.EventId">@Model.EventTitle</a>
+        <h2 class="cci-pass-title h3 text-break mb-3">
+            @Model.EventTitle
         </h2>
 
-        <dl class="cci-pass-meta mb-4">
+        <dl class="cci-pass-meta mb-3">
             <div class="cci-pass-meta-item">
                 <dt>Date &amp; time</dt>
                 <dd>
@@ -56,7 +55,8 @@
 
     <div class="cci-pass-divider" aria-hidden="true"></div>
 
-    <div class="cci-pass-stub">
+    <section class="cci-pass-stub" aria-label="Check-in code">
+        <p class="small fw-semibold text-center mb-3">Show this ticket at check-in.</p>
         @if (Model.QrSvgOrDataUri is { } qr)
         {
             <div class="cci-qr-plate">
@@ -64,13 +64,11 @@
             </div>
         }
 
-        <p class="small text-body-tertiary text-center mt-3 mb-3">Show this ticket at check-in.</p>
-
         <div class="cci-ticket-code">
             <span class="cci-ticket-code-label">Manual entry code</span>
             <div class="cci-ticket-code-value"><code>@Model.CheckInToken</code></div>
             <button type="button" class="btn btn-outline-secondary btn-sm w-100 mt-2 cci-copy-btn" data-copy-token="@Model.CheckInToken">Copy code</button>
             <span class="visually-hidden" aria-live="polite" data-copy-status></span>
         </div>
-    </div>
+    </section>
 </article>

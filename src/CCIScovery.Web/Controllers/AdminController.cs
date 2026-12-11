@@ -88,6 +88,83 @@ public sealed partial class AdminController(
         );
     }
 
+    [HttpGet("/Admin/Events/Approved")]
+    public async Task<IActionResult> ApprovedEvents(
+        string? scope = ApprovedEventScopes.All,
+        int page = 1,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var normalizedScope = ApprovedEventScopes.Normalize(scope);
+
+        // Strict rule: only events that an administrator approved ever appear here. Draft, pending, returned
+        // (rejected), cancelled and completed events are excluded for every scope, past or future.
+        var approved = db.Events.AsNoTracking().Where(e => e.Status == EventStatus.Approved);
+
+        var allCount = await approved.CountAsync(cancellationToken);
+        var upcomingCount = await approved.CountAsync(e => e.EndDateUtc >= nowUtc, cancellationToken);
+        var pastCount = allCount - upcomingCount;
+
+        var scopedCount = normalizedScope switch
+        {
+            ApprovedEventScopes.Upcoming => upcomingCount,
+            ApprovedEventScopes.Past => pastCount,
+            _ => allCount,
+        };
+        var totalPages = Math.Max(1, (int)Math.Ceiling(scopedCount / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+
+        var ordered = normalizedScope switch
+        {
+            ApprovedEventScopes.Upcoming => approved
+                .Where(e => e.EndDateUtc >= nowUtc)
+                .OrderBy(e => e.StartDateUtc)
+                .ThenBy(e => e.EventId),
+            ApprovedEventScopes.Past => approved
+                .Where(e => e.EndDateUtc < nowUtc)
+                .OrderByDescending(e => e.EndDateUtc)
+                .ThenByDescending(e => e.StartDateUtc)
+                .ThenBy(e => e.EventId),
+            _ => approved
+                .OrderBy(e => e.EndDateUtc >= nowUtc ? 0 : 1)
+                .ThenBy(e => e.EndDateUtc >= nowUtc ? e.StartDateUtc : (DateTime?)null)
+                .ThenByDescending(e => e.EndDateUtc < nowUtc ? e.EndDateUtc : (DateTime?)null)
+                .ThenBy(e => e.EventId),
+        };
+
+        var events = await ordered
+            .Skip((page - 1) * PageSize)
+            .Take(PageSize)
+            .Select(e => new ApprovedEventItemViewModel(
+                e.EventId,
+                e.Title,
+                e.Organization.Name,
+                e.Organization.ShortCode,
+                e.Category,
+                e.StartDateUtc,
+                e.EndDateUtc,
+                e.Venue,
+                e.Capacity,
+                e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
+                e.EndDateUtc < nowUtc
+            ))
+            .ToListAsync(cancellationToken);
+
+        return View(
+            new AdminApprovedEventsViewModel
+            {
+                Events = events,
+                Scope = normalizedScope,
+                AllCount = allCount,
+                UpcomingCount = upcomingCount,
+                PastCount = pastCount,
+                Page = page,
+                TotalPages = totalPages,
+            }
+        );
+    }
+
     [HttpPost("/Admin/Events/Approve/{id:int}")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Approve(int id, CancellationToken cancellationToken)

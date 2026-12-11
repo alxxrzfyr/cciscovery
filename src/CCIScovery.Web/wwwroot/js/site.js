@@ -375,3 +375,42 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
+document.addEventListener("DOMContentLoaded", () => {
+  const sidebar = document.querySelector("[data-app-sidebar]");
+  const toggle = document.querySelector("[data-app-nav-toggle]");
+  const backdrop = document.querySelector(".cci-app-backdrop");
+  if (!(sidebar instanceof HTMLElement) || !(toggle instanceof HTMLElement)) {
+    return;
+  }
+
+  const setOpen = (open) => {
+    sidebar.classList.toggle("is-open", open);
+    document.body.classList.toggle("cci-nav-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    if (backdrop instanceof HTMLElement) {
+      backdrop.hidden = !open;
+    }
+    if (open) {
+      const first = sidebar.querySelector("a[aria-current='page'], a[href]");
+      if (first instanceof HTMLElement) {
+        first.focus();
+      }
+    } else if (sidebar.contains(document.activeElement)) {
+      toggle.focus();
+    }
+  };
+
+  toggle.addEventListener("click", () => setOpen(!sidebar.classList.contains("is-open")));
+  document.querySelectorAll("[data-app-nav-close]").forEach((el) => el.addEventListener("click", () => setOpen(false)));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && sidebar.classList.contains("is-open")) {
+      setOpen(false);
+    }
+  });
+  window.matchMedia("(min-width: 992px)").addEventListener("change", (event) => {
+    if (event.matches) {
+      setOpen(false);
+    }
+  });
+});

@@ -589,6 +589,203 @@ public sealed class AdminTests
         return await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.OrganizationId).SingleAsync();
     }
 
+    [Fact]
+    public async Task Approved_events_view_lists_upcoming_and_past_approved_events_with_filters()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var now = DateTime.UtcNow;
+        var pastId = await AddEventAsync(factory, "AE Past Approved", EventStatus.Approved, now.AddDays(-10), 3);
+        await AddEventAsync(factory, "AE Older Past Approved", EventStatus.Approved, now.AddDays(-30), 3);
+
+        var all = await GetHtmlAsync(client, "/Admin/Events/Approved");
+        var allExplicit = await GetHtmlAsync(client, "/Admin/Events/Approved?scope=all");
+        var upcoming = await GetHtmlAsync(client, "/Admin/Events/Approved?scope=upcoming");
+        var past = await GetHtmlAsync(client, "/Admin/Events/Approved?scope=past");
+        var unknownScope = await GetHtmlAsync(client, "/Admin/Events/Approved?scope=bogus");
+
+        Assert.Contains("Approved events", all);
+        Assert.Contains(DemoDataSeeder.FullEventTitle, all);
+        Assert.Contains("AE Past Approved", all);
+        Assert.Contains($"/Events/Details/{pastId}", all);
+        Assert.True(
+            all.IndexOf(DemoDataSeeder.FullEventTitle, StringComparison.Ordinal)
+                < all.IndexOf("AE Past Approved", StringComparison.Ordinal),
+            "Upcoming approved events should be listed before past ones."
+        );
+        Assert.True(
+            all.IndexOf("AE Past Approved", StringComparison.Ordinal)
+                < all.IndexOf("AE Older Past Approved", StringComparison.Ordinal),
+            "Past events should be listed most recent first."
+        );
+        foreach (var html in new[] { allExplicit, unknownScope })
+        {
+            Assert.Contains(DemoDataSeeder.FullEventTitle, html);
+            Assert.Contains("AE Past Approved", html);
+            Assert.Contains("AE Older Past Approved", html);
+        }
+
+        Assert.Contains(DemoDataSeeder.FullEventTitle, upcoming);
+        Assert.DoesNotContain("AE Past Approved", upcoming);
+        Assert.DoesNotContain("AE Older Past Approved", upcoming);
+
+        Assert.Contains("AE Past Approved", past);
+        Assert.Contains("AE Older Past Approved", past);
+        Assert.DoesNotContain(DemoDataSeeder.FullEventTitle, past);
+    }
+
+    [Fact]
+    public async Task Approved_events_view_never_shows_unapproved_events_in_any_scope()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var now = DateTime.UtcNow;
+        var hidden = new List<string>();
+        foreach (
+            var status in new[]
+            {
+                EventStatus.Draft,
+                EventStatus.PendingApproval,
+                EventStatus.Rejected,
+                EventStatus.Cancelled,
+                EventStatus.Completed,
+            }
+        )
+        {
+            var future = $"AE Hidden Future {status}";
+            var past = $"AE Hidden Past {status}";
+            await AddEventAsync(factory, future, status, now.AddDays(7), 3);
+            await AddEventAsync(factory, past, status, now.AddDays(-7), 3);
+            hidden.Add(future);
+            hidden.Add(past);
+        }
+        await AddEventAsync(factory, "AE Visible Past Approved", EventStatus.Approved, now.AddDays(-7), 3);
+
+        foreach (var scope in new[] { "all", "upcoming", "past" })
+        {
+            var html = await GetHtmlAsync(client, $"/Admin/Events/Approved?scope={scope}");
+
+            Assert.DoesNotContain(DemoDataSeeder.PendingEventTitle, html);
+            foreach (var title in hidden)
+            {
+                Assert.DoesNotContain(title, html);
+            }
+        }
+
+        Assert.Contains("AE Visible Past Approved", await GetHtmlAsync(client, "/Admin/Events/Approved?scope=past"));
+    }
+
+    [Fact]
+    public async Task Returned_event_does_not_appear_in_approved_events_but_approved_event_does()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var eventId = await EventIdByTitleAsync(factory, DemoDataSeeder.PendingEventTitle);
+
+        Assert.DoesNotContain(DemoDataSeeder.PendingEventTitle, await GetHtmlAsync(client, "/Admin/Events/Approved"));
+
+        var returned = await client.PostFormAsync(
+            $"/Admin/Events/Return/{eventId}",
+            new Dictionary<string, string> { ["reason"] = "Please add a venue map." },
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, returned.StatusCode);
+        Assert.DoesNotContain(DemoDataSeeder.PendingEventTitle, await GetHtmlAsync(client, "/Admin/Events/Approved"));
+
+        var unapprovedId = await AddEventAsync(
+            factory,
+            "AE Late Approval",
+            EventStatus.PendingApproval,
+            DateTime.UtcNow.AddDays(3),
+            3
+        );
+        var approve = await client.PostFormAsync(
+            $"/Admin/Events/Approve/{unapprovedId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, approve.StatusCode);
+        Assert.Contains("AE Late Approval", await GetHtmlAsync(client, "/Admin/Events/Approved?scope=upcoming"));
+    }
+
+    [Fact]
+    public async Task Admin_dashboard_and_navigation_link_to_approved_events()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+
+        var html = await GetHtmlAsync(client, "/Admin");
+
+        Assert.Contains("href=\"/Admin/Events/Approved\"", html);
+        Assert.Contains("href=\"/Admin/Events/Pending\"", html);
+    }
+
+    [Fact]
+    public async Task Anonymous_student_and_organizer_cannot_access_approved_events()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+
+        var anonymous = factory.CreateNoRedirectClient();
+        var anonymousPage = await anonymous.GetAsync("/Admin/Events/Approved");
+        Assert.Equal(HttpStatusCode.Redirect, anonymousPage.StatusCode);
+        Assert.Contains("/Auth/Login", anonymousPage.Headers.Location!.OriginalString);
+
+        var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var studentPage = await student.GetAsync("/Admin/Events/Approved?scope=past");
+        Assert.Equal(HttpStatusCode.Redirect, studentPage.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", studentPage.Headers.Location!.OriginalString);
+
+        var organizer = factory.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        var organizerPage = await organizer.GetAsync("/Admin/Events/Approved");
+        Assert.Equal(HttpStatusCode.Redirect, organizerPage.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", organizerPage.Headers.Location!.OriginalString);
+    }
+
+    private static async Task<string> GetHtmlAsync(HttpClient client, string url)
+    {
+        var response = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    private static async Task<int> AddEventAsync(
+        CCIScoveryWebApplicationFactory factory,
+        string title,
+        EventStatus status,
+        DateTime startUtc,
+        int durationHours
+    )
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var organization = await db.Organizations.SingleAsync(o => o.ShortCode == "AWSCC");
+        var creator = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.OrganizerEmail);
+        var evt = new CCIScovery.Web.Models.Event
+        {
+            OrganizationId = organization.OrganizationId,
+            CreatedByUserId = creator.Id,
+            Title = title,
+            Description = "Event used to verify the administrator approved events view.",
+            Category = EventCategory.Workshop,
+            EventType = EventType.OnSite,
+            StartDateUtc = startUtc,
+            EndDateUtc = startUtc.AddHours(durationHours),
+            RegistrationDeadlineUtc = startUtc.AddDays(-1),
+            Venue = "Lab 1",
+            Capacity = 20,
+            Status = status,
+        };
+        db.Events.Add(evt);
+        await db.SaveChangesAsync();
+        return evt.EventId;
+    }
+
     private static async Task AddDraftEventAsync(CCIScoveryWebApplicationFactory factory, string title)
     {
         using var scope = factory.Services.CreateScope();

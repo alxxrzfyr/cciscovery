@@ -1,15 +1,41 @@
 @{
     var section = ViewContext.RouteData.Values["action"]?.ToString();
+    var inAdmin = ViewContext.RouteData.Values["controller"]?.ToString() == "Admin";
+    string? Current(string action) => inAdmin && section == action ? "page" : null;
 }
 
-<aside class="cci-admin-sidebar">
-    <nav aria-label="Administration">
-        <p class="cci-kicker">Moderation workspace</p>
-        <ul class="list-unstyled mb-0">
-            <li><a asp-controller="Admin" asp-action="Index" aria-current="@(section == "Index" ? "page" : null)">Overview</a></li>
-            <li><a asp-controller="Admin" asp-action="PendingEvents" aria-current="@(section == "PendingEvents" ? "page" : null)">Pending events</a></li>
-            <li><a asp-controller="Admin" asp-action="Organizations" aria-current="@(section == "Organizations" ? "page" : null)">Organizations</a></li>
-            <li><a asp-controller="Admin" asp-action="Users" aria-current="@(section == "Users" ? "page" : null)">Users</a></li>
-        </ul>
-    </nav>
-</aside>
+<nav class="cci-app-nav" aria-label="Administration">
+    <p class="cci-app-nav-title">Administration</p>
+    <ul class="list-unstyled mb-0">
+        <li>
+            <a asp-controller="Admin" asp-action="Index" aria-current="@Current("Index")">
+                <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="3" y="3" width="6" height="6" rx="1.5" /><rect x="11" y="3" width="6" height="6" rx="1.5" /><rect x="3" y="11" width="6" height="6" rx="1.5" /><rect x="11" y="11" width="6" height="6" rx="1.5" /></svg>
+                <span>Overview</span>
+            </a>
+        </li>
+        <li>
+            <a asp-controller="Admin" asp-action="PendingEvents" aria-current="@Current("PendingEvents")">
+                <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7" /><path d="M10 6v4l2.5 2" /></svg>
+                <span>Pending events</span>
+            </a>
+        </li>
+        <li>
+            <a asp-controller="Admin" asp-action="ApprovedEvents" aria-current="@Current("ApprovedEvents")">
+                <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7" /><path d="m6.75 10.25 2.25 2.25 4.25-4.5" /></svg>
+                <span>Approved events</span>
+            </a>
+        </li>
+        <li>
+            <a asp-controller="Admin" asp-action="Organizations" aria-current="@Current("Organizations")">
+                <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4 17V5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5V17M2.5 17h15M8 8h1M11 8h1M8 11h1M11 11h1M9 17v-3h2v3" /></svg>
+                <span>Organizations</span>
+            </a>
+        </li>
+        <li>
+            <a asp-controller="Admin" asp-action="Users" aria-current="@Current("Users")">
+                <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8" cy="7" r="3" /><path d="M2.5 16.5a5.5 5.5 0 0 1 11 0M13 4.3a3 3 0 0 1 0 5.4M15 12a5 5 0 0 1 2.5 4.5" /></svg>
+                <span>Users</span>
+            </a>
+        </li>
+    </ul>
+</nav>

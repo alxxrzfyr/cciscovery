@@ -4,71 +4,62 @@
     ViewData["Title"] = "Event participants";
 }
 
-<header class="cci-workspace-head">
-    <div>
-        <p class="cci-kicker mb-2">Organization</p>
-        <h1 class="h2 fw-semibold mb-2">Event participants</h1>
-        <p class="text-muted mb-0">Event: @Model.EventTitle</p>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-cci-gold py-2" asp-controller="Attendance" asp-action="Scan" asp-route-eventId="@Model.EventId">Attendance check-in</a>
-        <a class="btn btn-outline-secondary py-2" asp-action="Manage">Back to workspace</a>
-    </div>
-</header>
+<div class="cci-operations-panel">
+    <header class="cci-operations-head cci-operations-head-split">
+        <div>
+            <a class="cci-operations-back" asp-action="Manage">← Organizer workspace</a>
+            <h1>Event participants</h1>
+            <p>@Model.EventTitle</p>
+        </div>
+        <a class="btn btn-cci-gold" asp-controller="Attendance" asp-action="Scan" asp-route-eventId="@Model.EventId">Check in attendees</a>
+    </header>
 
-<dl class="cci-roster-stats mb-4">
-    <div class="cci-card p-3">
-        <dt class="small text-muted">Capacity</dt>
-        <dd class="h4 mb-0 cci-figure">@Model.Capacity</dd>
-    </div>
-    <div class="cci-card p-3">
-        <dt class="small text-muted">Confirmed</dt>
-        <dd class="h4 mb-0 cci-figure">@Model.ConfirmedCount</dd>
-    </div>
-    <div class="cci-card p-3">
-        <dt class="small text-muted">Seats left</dt>
-        <dd class="h4 mb-0 cci-figure">
-            @Model.RemainingSeats
-            <span class="visually-hidden">Remaining seats: @Model.RemainingSeats</span>
-        </dd>
-    </div>
-</dl>
-<p class="visually-hidden">Capacity: @Model.Capacity</p>
-<p class="visually-hidden">Confirmed registrations: @Model.ConfirmedCount</p>
+    <dl class="cci-operations-metrics cci-participant-metrics" aria-label="Registration totals">
+        <div><dt>Capacity</dt><dd>@Model.Capacity</dd></div>
+        <div><dt>Confirmed</dt><dd>@Model.ConfirmedCount</dd></div>
+        <div>
+            <dt>Seats left</dt>
+            <dd>@Model.RemainingSeats<span class="visually-hidden" aria-hidden="true">Remaining seats: @Model.RemainingSeats</span></dd>
+        </div>
+    </dl>
 
-@if (Model.Participants.Count == 0)
-{
-    <section class="cci-card p-4">
-        <h2 class="h5 mb-2">No one confirmed yet</h2>
-        <p class="mb-0">No confirmed participants yet.</p>
+    <section class="cci-operations-section" aria-labelledby="confirmed-participants">
+        <h2 id="confirmed-participants">Confirmed participants</h2>
+        @if (Model.Participants.Count == 0)
+        {
+            <div class="cci-operations-empty">
+                <p>No one has registered for this event yet.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive cci-participant-table">
+                <table class="table cci-roster mb-0" role="table" aria-labelledby="confirmed-participants">
+                    <thead>
+                        <tr>
+                            <th scope="col">Full name</th>
+                            <th scope="col">Student number</th>
+                            <th scope="col">Program</th>
+                            <th scope="col">Attendance</th>
+                            <th scope="col">Registered (PHT)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var participant in Model.Participants)
+                    {
+                        var registered = PhilippineTime.ToLocal(participant.RegisteredAtUtc);
+                        <tr>
+                            <td><span class="cci-roster-label" aria-hidden="true">Full name</span><strong>@participant.FullName</strong></td>
+                            <td><span class="cci-roster-label" aria-hidden="true">Student number</span><span>@(participant.StudentNumber ?? "—")</span></td>
+                            <td><span class="cci-roster-label" aria-hidden="true">Program</span><span>@(participant.ProgramCode ?? "—")</span></td>
+                            <td><span class="cci-roster-label" aria-hidden="true">Attendance</span><span><span class="cci-operations-tag @(participant.AttendanceStatus == AttendanceStatus.Present ? "is-positive" : null)">@participant.AttendanceStatus.Label()</span></span></td>
+                            <td><span class="cci-roster-label" aria-hidden="true">Registered (PHT)</span><time datetime="@registered.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@registered.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Participant pages", "Participants", "Organizations", new Dictionary<string, string?> { ["id"] = Model.EventId.ToString(CultureInfo.InvariantCulture) })' />
+        }
     </section>
-}
-else
-{
-    <div class="table-responsive cci-card">
-        <table class="table cci-roster mb-0" role="table" aria-label="Confirmed participants">
-            <thead>
-                <tr>
-                    <th scope="col">Full name</th>
-                    <th scope="col">Student number</th>
-                    <th scope="col">Program</th>
-                    <th scope="col">Attendance</th>
-                    <th scope="col">Registered (PHT)</th>
-                </tr>
-            </thead>
-            <tbody>
-            @foreach (var participant in Model.Participants)
-            {
-                <tr>
-                    <td class="text-break"><span class="cci-roster-label" aria-hidden="true">Full name</span><span>@participant.FullName</span></td>
-                    <td><span class="cci-roster-label" aria-hidden="true">Student number</span><span>@participant.StudentNumber</span></td>
-                    <td><span class="cci-roster-label" aria-hidden="true">Program</span><span>@participant.ProgramCode</span></td>
-                    <td><span class="cci-roster-label" aria-hidden="true">Attendance</span><span>@participant.AttendanceStatus.Label()</span></td>
-                    <td class="cci-figure"><span class="cci-roster-label" aria-hidden="true">Registered (PHT)</span><span>@PhilippineTime.ToLocal(participant.RegisteredAtUtc).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</span></td>
-                </tr>
-            }
-            </tbody>
-        </table>
-    </div>
-    <partial name="_EditorialPager" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Participant pages", "Participants", "Organizations", new Dictionary<string, string?> { ["id"] = Model.EventId.ToString(CultureInfo.InvariantCulture) })' />
-}
+</div>

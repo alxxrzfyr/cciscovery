@@ -1,48 +1,84 @@
 :root {
-  --cci-canvas: #0b1120;
-  --cci-primary: #1d4ed8;
-  --cci-primary-dark: #0b1b5e;
-  --cci-accent: #facc15;
-  --cci-accent-hover: #ffda55;
-  --cci-ink: #0f172a;
-  --cci-surface: #121a2d;
-  --cci-surface-raised: #19233b;
-  --cci-text: #f8fafc;
-  --cci-text-secondary: #cbd5e1;
-  --cci-text-muted: #9aa8be;
-  --cci-border: rgb(255 255 255 / 10%);
-  --cci-control-border: rgb(255 255 255 / 18%);
-  --cci-radius: 1rem;
-  --cci-control-radius: 0.75rem;
+  --cci-icon-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='7.25'/%3E%3Cpath d='M10 6v4.5M10 13.4h.01'/%3E%3C/svg%3E");
+  --cci-icon-success: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='7.25'/%3E%3Cpath d='m6.9 10.2 2.2 2.2 4-4.4'/%3E%3C/svg%3E");
+  --cci-icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='7.25'/%3E%3Cpath d='M10 9v4.6M10 6.6h.01'/%3E%3C/svg%3E");
+  /* Figma APPDEV-SHIBAL palette: dark-first, one yellow accent, cool off-white text. */
+  --cci-brand-blue: #000370;
+  --cci-canvas: #121212;
+  --cci-sunken: #171717;
+  --cci-primary: #eaf1ff;
+  --cci-primary-dark: #000370;
+  --cci-accent: #ffcc00;
+  --cci-accent-hover: #ffd633;
+  --cci-accent-ink: #ffcc00;
+  --cci-ink: #1e1e1e;
+  --cci-surface: #2d2c2b;
+  --cci-surface-raised: #484846;
+  --cci-surface-active: #3f4d55;
+  --cci-glass: rgb(39 72 100 / 20%);
+  --cci-glass-border: #69696c;
+  --cci-input-bg: rgb(113 132 142 / 25%);
+  --cci-input-border: rgb(213 224 242 / 40%);
+  --cci-text: #faf9f6;
+  --cci-text-strong: #ffffff;
+  --cci-text-brand: #eaf1ff;
+  --cci-text-secondary: #d3d3d3;
+  --cci-text-muted: #a3a3a8;
+  --cci-text-placeholder: rgb(234 241 255 / 50%);
+  --cci-border: #403f3e;
+  --cci-control-border: rgb(213 224 242 / 40%);
+  --cci-success-bg: #1d3125;
+  --cci-success-text: #8fd6a6;
+  --cci-warning-bg: #3a3013;
+  --cci-warning-text: #f5d36b;
+  --cci-danger-bg: #3d1b20;
+  --cci-danger-surface: #4a2224;
+  --cci-danger-text: #f4a5a9;
+  --cci-info-bg: #1b2433;
+  --cci-info-text: #a9c4ee;
+  --cci-radius: 1.25rem;
+  --cci-control-radius: 0.625rem;
+  --cci-tab-radius: 0.3125rem;
+  --cci-modal-button-radius: 0.9375rem;
+  --cci-shadow: 0 4px 4px rgb(0 0 0 / 25%);
   --cci-header-height: 3.8125rem;
-  --cci-display-font: "Mona Sans Variable", "Mona Sans Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --cci-display-font: "Satoshi", "Satoshi Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
   --cci-ease: cubic-bezier(0.2, 0.7, 0.25, 1);
 }
 
-[data-bs-theme="dark"] {
-  --bs-font-sans-serif: "Mona Sans Variable", "Mona Sans Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
+:root[data-bs-theme="dark"] {
+  color-scheme: dark;
+  --bs-font-sans-serif: "Satoshi", "Satoshi Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
   --bs-body-color: var(--cci-text);
-  --bs-body-color-rgb: 248, 250, 252;
+  --bs-body-color-rgb: 250, 249, 246;
   --bs-body-bg: var(--cci-canvas);
-  --bs-body-bg-rgb: 11, 17, 32;
+  --bs-body-bg-rgb: 18, 18, 18;
   --bs-emphasis-color: var(--cci-text);
-  --bs-emphasis-color-rgb: 248, 250, 252;
+  --bs-emphasis-color-rgb: 250, 249, 246;
   --bs-secondary-color: var(--cci-text-muted);
-  --bs-secondary-color-rgb: 154, 168, 190;
+  --bs-secondary-color-rgb: 163, 163, 168;
   --bs-secondary-bg: var(--cci-surface);
-  --bs-secondary-bg-rgb: 18, 26, 45;
+  --bs-secondary-bg-rgb: 45, 44, 43;
   --bs-tertiary-color: var(--cci-text-secondary);
+  --bs-tertiary-color-rgb: 211, 211, 211;
   --bs-tertiary-bg: var(--cci-surface-raised);
-  --bs-tertiary-bg-rgb: 25, 35, 59;
+  --bs-tertiary-bg-rgb: 72, 72, 70;
   --bs-border-color: var(--cci-border);
   --bs-border-color-translucent: var(--cci-border);
-  --bs-link-color: #a8c3ff;
-  --bs-link-color-rgb: 168, 195, 255;
-  --bs-link-hover-color: #d4e1ff;
-  --bs-link-hover-color-rgb: 212, 225, 255;
-  --bs-form-invalid-color: #ffa6a6;
-  --bs-form-invalid-border-color: #ffa6a6;
-  --bs-code-color: #a8c3ff;
+  --bs-link-color: #eaf1ff;
+  --bs-link-color-rgb: 234, 241, 255;
+  --bs-link-hover-color: #ffffff;
+  --bs-link-hover-color-rgb: 255, 255, 255;
+  --bs-heading-color: var(--cci-text-strong);
+  --bs-form-invalid-color: var(--cci-danger-text);
+  --bs-form-invalid-border-color: var(--cci-danger-text);
+  --bs-code-color: var(--cci-accent);
+  --bs-dropdown-bg: var(--cci-surface);
+  --bs-dropdown-border-color: var(--cci-border);
+  --bs-dropdown-link-color: var(--cci-text);
+  --bs-dropdown-link-hover-bg: var(--cci-surface-raised);
+  --bs-dropdown-link-active-bg: var(--cci-surface-active);
+  --bs-modal-bg: var(--cci-surface);
 }
 
 html {
@@ -57,9 +93,16 @@ body {
 
 :focus-visible,
 :is(.btn, .nav-link, .page-link, .navbar-toggler, .btn-close, .form-control, .form-select, .form-check-input):focus-visible {
-  outline: 2px solid var(--cci-accent);
+  outline: 2px solid var(--cci-accent-ink);
   outline-offset: 3px;
   box-shadow: none;
+}
+
+/* Programmatic focus targets (skip-link <main>, #discovery header reached by anchor links)
+   are not interactive, so they never draw the yellow focus ring. */
+[tabindex="-1"]:focus,
+[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 
 .cci-skip-link {
@@ -80,27 +123,30 @@ body {
 .cci-navbar {
   --bs-navbar-color: var(--cci-text-secondary);
   --bs-navbar-hover-color: var(--cci-text);
-  --bs-navbar-brand-color: #fff;
-  --bs-navbar-brand-hover-color: #fff;
-  --bs-navbar-toggler-border-color: var(--cci-control-border);
-  background: var(--cci-primary-dark);
+  --bs-navbar-active-color: var(--cci-text);
+  --bs-navbar-brand-color: var(--cci-text);
+  --bs-navbar-brand-hover-color: var(--cci-primary);
+  --bs-navbar-toggler-border-color: var(--cci-border);
+  background: var(--cci-surface);
   border-bottom: 1px solid var(--cci-border);
 }
 
-@supports (backdrop-filter: blur(12px)) {
-  .cci-navbar {
-    background: rgb(11 27 94 / 96%);
-    backdrop-filter: blur(12px);
-  }
-}
-
-.cci-navbar .navbar-brand {
+.cci-navbar :is(.navbar-brand, .cci-auth-back) {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
   min-height: 2.75rem;
-  font: 600 1.5rem var(--cci-display-font);
-  letter-spacing: -0.025em;
+  font: 750 1.25rem var(--cci-display-font);
+  letter-spacing: -0.04em;
+}
+
+.cci-navbar .cci-auth-back {
+  color: var(--cci-text);
+  text-decoration: none;
+}
+
+.cci-navbar .cci-auth-back:hover {
+  color: var(--cci-primary);
 }
 
 .cci-navbar .navbar-toggler {
@@ -127,22 +173,42 @@ body {
 
 .cci-navbar .navbar-text {
   display: block;
-  overflow-wrap: anywhere;
+  max-width: min(100%, 12rem);
+  overflow: hidden;
   color: var(--cci-text-muted);
   font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.cci-navbar .navbar-brand svg {
-  color: var(--cci-accent);
+.cci-navbar :is(.navbar-brand, .cci-auth-back) svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.25rem;
+  border-radius: 0.5rem;
+  background: var(--cci-accent);
+  color: var(--cci-ink);
 }
 
 .cci-navbar .nav-link {
+  padding-inline: 0.7rem;
   border-radius: var(--cci-control-radius);
+  font-size: 0.875rem;
 }
 
-.cci-navbar .nav-link:hover,
+.cci-navbar .nav-link:hover {
+  background: rgb(234 241 255 / 6%);
+}
+
 .cci-navbar .nav-link.active {
-  background: var(--cci-surface-raised);
+  background: var(--cci-surface-active);
+  color: var(--cci-text);
+  font-weight: 650;
+}
+
+.cci-navbar .btn {
+  padding-inline: 1rem;
+  font-size: 0.875rem;
 }
 
 @media (min-width: 992px) {
@@ -177,17 +243,13 @@ body {
 
 .cci-glass-card {
   background: var(--cci-surface);
-  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 16%);
+  box-shadow: var(--cci-shadow);
 }
 
 .card {
   --bs-card-bg: var(--cci-surface);
   --bs-card-border-color: var(--cci-border);
   --bs-card-border-radius: var(--cci-radius);
-}
-
-.event-card {
-  border-inline-start: 3px solid var(--cci-control-border);
 }
 
 .event-card .card-title a {
@@ -202,23 +264,26 @@ body {
 }
 
 .badge-org {
-  background: var(--cci-primary);
-  color: #fff;
+  background: var(--cci-surface-raised);
+  color: var(--cci-text-secondary);
 }
 
-.seat-badge-open {
-  background: #174735;
-  color: #c6f6d5;
+.seat-badge-open,
+.cci-attendance-present {
+  background: var(--cci-success-bg);
+  color: var(--cci-success-text);
 }
 
-.seat-badge-low {
-  background: #553b15;
-  color: #ffdf95;
+.seat-badge-low,
+.cci-attendance-pending {
+  background: var(--cci-warning-bg);
+  color: var(--cci-warning-text);
 }
 
-.seat-badge-full {
-  background: #383f50;
-  color: #e2e8f0;
+.seat-badge-full,
+.cci-attendance-absent {
+  background: var(--cci-surface-raised);
+  color: var(--cci-text-secondary);
 }
 
 .btn-cci-gold,
@@ -237,44 +302,41 @@ body {
   --bs-btn-disabled-bg: var(--cci-accent);
   --bs-btn-disabled-border-color: var(--cci-accent);
   --bs-btn-font-weight: 600;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 38%), 0 2px 6px rgb(0 0 0 / 28%);
-}
-
-.btn-cci-gold:hover,
-.btn-primary:hover,
-.btn-warning:hover {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 6px 16px rgb(0 0 0 / 32%);
 }
 
 .btn-outline-secondary {
   --bs-btn-color: var(--cci-text-secondary);
-  --bs-btn-bg: rgb(255 255 255 / 4%);
-  --bs-btn-border-color: rgb(255 255 255 / 14%);
-  --bs-btn-hover-color: #fff;
-  --bs-btn-hover-bg: rgb(255 255 255 / 10%);
-  --bs-btn-hover-border-color: rgb(255 255 255 / 24%);
-  --bs-btn-active-color: #fff;
-  --bs-btn-active-bg: rgb(255 255 255 / 14%);
-  --bs-btn-active-border-color: rgb(255 255 255 / 26%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
+  --bs-btn-bg: var(--cci-surface);
+  --bs-btn-border-color: var(--cci-control-border);
+  --bs-btn-hover-color: var(--cci-text);
+  --bs-btn-hover-bg: var(--cci-surface-raised);
+  --bs-btn-hover-border-color: var(--cci-text-muted);
+  --bs-btn-active-color: var(--cci-text);
+  --bs-btn-active-bg: var(--cci-surface-raised);
+  --bs-btn-active-border-color: var(--cci-text-muted);
 }
 
 .btn-outline-danger {
-  --bs-btn-color: #fda4af;
-  --bs-btn-border-color: #f87171;
-  --bs-btn-hover-color: var(--cci-ink);
-  --bs-btn-hover-bg: #fda4af;
-  --bs-btn-hover-border-color: #fda4af;
-  --bs-btn-active-color: var(--cci-ink);
-  --bs-btn-active-bg: #fb7185;
-  --bs-btn-active-border-color: #fb7185;
+  --bs-btn-color: var(--cci-danger-text);
+  --bs-btn-border-color: rgb(244 165 169 / 55%);
+  --bs-btn-hover-color: var(--cci-danger-text);
+  --bs-btn-hover-bg: var(--cci-danger-bg);
+  --bs-btn-hover-border-color: var(--cci-danger-text);
+  --bs-btn-active-color: var(--cci-danger-text);
+  --bs-btn-active-bg: var(--cci-danger-bg);
+  --bs-btn-active-border-color: var(--cci-danger-text);
 }
 
 .form-control,
-.form-select,
+.form-select {
+  background-color: var(--cci-input-bg);
+  border-color: var(--cci-input-border);
+  color: var(--cci-text);
+}
+
 .form-check-input {
-  background-color: var(--cci-surface);
-  border-color: var(--cci-control-border);
+  background-color: var(--cci-input-bg);
+  border-color: var(--cci-input-border);
 }
 
 .form-control,
@@ -284,7 +346,7 @@ body {
 }
 
 .btn {
-  --bs-btn-border-radius: 999px;
+  --bs-btn-border-radius: var(--cci-control-radius);
   padding-inline: 1.25rem;
   min-height: 44px;
   font-stretch: 100%;
@@ -310,12 +372,18 @@ body {
 
 .form-control:focus,
 .form-select:focus {
-  background-color: var(--cci-surface);
-  border-color: var(--cci-accent);
+  background-color: rgb(113 132 142 / 32%);
+  border-color: var(--cci-text-brand);
+  color: var(--cci-text);
+}
+
+.input-validation-error {
+  border-color: var(--cci-danger-text);
 }
 
 .form-control::placeholder {
-  color: var(--cci-text-muted);
+  color: var(--cci-text-placeholder);
+  opacity: 1;
 }
 
 .text-muted {
@@ -335,8 +403,12 @@ body {
   --bs-pagination-bg: var(--cci-surface);
   --bs-pagination-hover-bg: var(--cci-surface-raised);
   --bs-pagination-focus-bg: var(--cci-surface-raised);
-  --bs-pagination-active-bg: var(--cci-primary);
-  --bs-pagination-active-border-color: var(--cci-primary);
+  --bs-pagination-color: var(--cci-text-secondary);
+  --bs-pagination-border-color: var(--cci-border);
+  --bs-pagination-hover-color: var(--cci-text);
+  --bs-pagination-active-color: var(--cci-text-strong);
+  --bs-pagination-active-bg: var(--cci-surface-active);
+  --bs-pagination-active-border-color: var(--cci-surface-active);
   --bs-pagination-disabled-color: var(--cci-text-muted);
   --bs-pagination-disabled-bg: var(--cci-surface);
   flex-wrap: wrap;
@@ -353,7 +425,9 @@ body {
   --bs-table-color: var(--cci-text);
   --bs-table-bg: var(--cci-surface);
   --bs-table-striped-bg: var(--cci-surface-raised);
-  --bs-table-hover-bg: #30394b;
+  --bs-table-hover-bg: rgb(234 241 255 / 5%);
+  --bs-table-hover-color: var(--cci-text);
+  --bs-table-striped-color: var(--cci-text);
   --bs-table-border-color: var(--cci-border);
 }
 
@@ -447,7 +521,7 @@ body {
 
 .cci-footer-brand:hover,
 .cci-footer-brand:focus-visible {
-  color: var(--cci-accent);
+  color: var(--cci-primary);
 }
 
 .cci-footer-campus {
@@ -465,8 +539,6 @@ body {
   color: var(--cci-text);
   font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .cci-footer-links {
@@ -486,7 +558,7 @@ body {
 
 .cci-footer-links a:hover,
 .cci-footer-links a:focus-visible {
-  color: var(--cci-accent);
+  color: var(--cci-primary);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -513,17 +585,59 @@ body {
 }
 
 .cci-info-doc {
-  max-width: 48rem;
+  max-width: 46rem;
   margin-inline: auto;
   line-height: 1.65;
 }
 
+.cci-info-head {
+  margin-block-end: 0.5rem;
+  padding-block-end: 1.5rem;
+}
+
 .cci-info-head h1 {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.75rem;
   font-family: var(--cci-display-font);
   font-size: clamp(2rem, 4vw, 2.75rem);
   font-weight: 700;
   letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.cci-info-lede {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--cci-text-secondary);
+  font-size: 1.0625rem;
+}
+
+.cci-info-section {
+  padding-block: 1.75rem;
+  border-block-start: 1px solid var(--cci-border);
+}
+
+.cci-info-section h2,
+.cci-faq-group h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.cci-info-section p,
+.cci-info-section ul {
+  max-width: 72ch;
+  margin: 0 0 0.75rem;
+}
+
+.cci-info-section > :last-child {
+  margin-block-end: 0;
+}
+
+.cci-info-note {
+  color: var(--cci-text-muted);
+  font-size: 0.9375rem;
 }
 
 .cci-info-doc ul {
@@ -532,8 +646,26 @@ body {
   padding-inline-start: 1.25rem;
 }
 
+.cci-faq-group {
+  padding-block: 1.5rem 0;
+}
+
+.cci-faq-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
 .cci-faq-item {
   overflow: hidden;
+  border: 1px solid var(--cci-border);
+  border-radius: 1rem;
+  background: var(--cci-surface);
+  transition: border-color 0.15s ease;
+}
+
+.cci-faq-item:hover,
+.cci-faq-item[open] {
+  border-color: rgb(105 105 108 / 70%);
 }
 
 .cci-faq-summary {
@@ -566,15 +698,33 @@ body {
   content: "\2212";
 }
 
+.cci-faq-summary:focus-visible {
+  outline: 2px solid var(--cci-accent);
+  outline-offset: -2px;
+  border-radius: 1rem;
+}
+
 .cci-faq-body {
+  max-width: 64ch;
   padding: 0 1.25rem 1.25rem;
   color: var(--cci-text-secondary);
+}
+.cci-faq-body p {
+  margin: 0;
 }
 
 .cci-error-card {
   max-width: 36rem;
+  margin-block: clamp(1rem, 4vw, 4rem);
   padding: clamp(1.5rem, 7vw, 3.5rem);
   overflow-wrap: anywhere;
+}
+
+.cci-error-code {
+  color: var(--cci-accent-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .cci-error-card h1 {
@@ -583,18 +733,31 @@ body {
 }
 
 .cci-auth-notice {
+  position: relative;
   margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid rgb(255 166 166 / 38%);
-  border-left: 3px solid #ffa6a6;
+  padding: 0.75rem 1rem 0.75rem 2.5rem;
+  border: 1px solid var(--cci-border);
   border-radius: var(--cci-control-radius);
-  background: rgb(255 166 166 / 10%);
-  color: #ffd6d6;
+  background: var(--cci-surface);
+  color: var(--cci-text);
+}
+
+.cci-auth-notice::before {
+  position: absolute;
+  inset-block-start: 0.85rem;
+  inset-inline-start: 0.875rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  background-color: var(--cci-danger-text);
+  -webkit-mask: var(--cci-icon-alert) center / contain no-repeat;
+  mask: var(--cci-icon-alert) center / contain no-repeat;
+  content: "";
 }
 
 .cci-auth-notice ul {
   margin: 0;
-  padding-inline-start: 1.1rem;
+  padding: 0;
+  list-style: none;
 }
 
 .cci-rate-limit-pass {
@@ -606,7 +769,7 @@ body {
   font-size: clamp(2.25rem, 6vw, 3.25rem);
   font-weight: 700;
   line-height: 1;
-  color: var(--cci-accent);
+  color: var(--cci-accent-ink);
 }
 
 .cci-kicker {
@@ -651,53 +814,6 @@ body {
   text-decoration: underline;
 }
 
-.cci-date-stamp {
-  display: flex;
-  flex-direction: column;
-  flex: 0 0 auto;
-  align-items: center;
-  min-width: 64px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgb(250 204 21 / 12%);
-  color: var(--cci-accent);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
-
-.cci-date-stamp-day {
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.cci-date-stamp-month {
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.cci-schedule-notes p {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  margin: 8px 8px 0 0;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 6%);
-  color: var(--cci-text-secondary);
-  font-size: 0.8125rem;
-}
-
-.cci-schedule-card.has-conflict {
-  border-color: rgb(255 223 149 / 45%);
-}
-
-.cci-schedule-card.has-conflict .cci-schedule-notes p:last-child {
-  margin-top: 12px;
-  padding: 12px 16px;
-  background: #553b15;
-  color: #ffdf95;
-}
-
 .cci-icon-btn,
 .cci-bookmark-btn {
   display: inline-flex;
@@ -729,9 +845,9 @@ body {
 
 .cci-icon-btn:hover,
 .cci-bookmark-btn.is-saved {
-  color: #a8c3ff;
-  background: rgb(29 78 216 / 18%);
-  border-color: rgb(168 195 255 / 40%);
+  color: var(--cci-primary);
+  background: var(--cci-success-bg);
+  border-color: var(--cci-primary);
 }
 
 .cci-pager {
@@ -785,31 +901,11 @@ body {
 a.cci-stat:hover,
 a.cci-stat:focus-visible {
   color: inherit;
-  border-color: rgb(168 195 255 / 45%);
+  border-color: var(--cci-input-border);
 }
 
 .cci-figure-accent {
-  color: var(--cci-accent);
-}
-
-.form-control,
-.form-select {
-  color-scheme: dark;
-}
-
-.cci-attendance-present {
-  background: #174735;
-  color: #c6f6d5;
-}
-
-.cci-attendance-pending {
-  background: #553b15;
-  color: #ffdf95;
-}
-
-.cci-attendance-absent {
-  background: #383f50;
-  color: #e2e8f0;
+  color: var(--cci-accent-ink);
 }
 
 .cci-pass {
@@ -818,11 +914,10 @@ a.cci-stat:focus-visible {
   max-width: 54rem;
   margin-inline: auto;
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-top: 3px solid var(--cci-accent);
+  border: 1px solid var(--cci-border);
   border-radius: 1rem;
   background: var(--cci-surface);
-  box-shadow: 0 1.25rem 2.75rem rgb(0 0 0 / 20%);
+  box-shadow: var(--cci-shadow);
 }
 
 .cci-pass-main {
@@ -889,7 +984,7 @@ a.cci-stat:focus-visible {
   height: 1.25rem;
   border-radius: 50%;
   background: var(--cci-canvas);
-  border: 1px solid rgb(255 255 255 / 12%);
+  border: 1px solid var(--cci-border);
 }
 
 .cci-pass-divider::before {
@@ -916,10 +1011,9 @@ a.cci-stat:focus-visible {
   justify-content: center;
   max-width: 100%;
   padding: 0.875rem;
-  border: 1px solid rgb(15 23 42 / 14%);
+  border: 1px solid var(--cci-border);
   border-radius: 0.875rem;
   background: #fff;
-  box-shadow: 0 0.75rem 1.75rem rgb(0 0 0 / 28%);
 }
 
 .cci-qr-image {
@@ -930,6 +1024,7 @@ a.cci-stat:focus-visible {
 
 .cci-ticket-code {
   width: 100%;
+  margin-top: 1rem;
   padding: 0.875rem 1rem;
   border: 1px solid var(--cci-border);
   border-radius: 0.75rem;
@@ -1010,7 +1105,7 @@ a.cci-stat:focus-visible {
 }
 
 .cci-figure-present {
-  color: #86efac;
+  color: var(--cci-success-text);
 }
 
 @media (min-width: 576px) {
@@ -1064,7 +1159,7 @@ a.cci-stat:focus-visible {
   }
 }
 
-/* Hero & section display typography: Mona Sans Variable wght 700, wdth 105%. */
+/* Hero & section display typography: Satoshi wght 700. */
 .cci-display {
   font-family: var(--cci-display-font);
   font-size: clamp(2rem, 4.2vw, 3.5rem);
@@ -1072,150 +1167,7 @@ a.cci-stat:focus-visible {
   font-stretch: 105%;
   font-variation-settings: "wdth" 105, "wght" 700;
   letter-spacing: -0.025em;
-  line-height: 1.05;
-}
-
-.cci-campus-hero {
-  position: relative;
-  display: grid;
-  align-content: center;
-  gap: 2.25rem;
-  min-height: calc(100svh - var(--cci-header-height));
-  padding-block: clamp(2rem, 5vh, 3.5rem);
-  isolation: isolate;
-}
-
-.cci-campus-copy {
-  position: relative;
-  z-index: 2;
-  align-self: center;
-  justify-self: center;
-  width: min(100%, 38rem);
-  text-align: center;
-}
-
-.cci-campus-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1.125rem;
-  padding: 0.35rem 0.875rem;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 4%);
-  color: var(--cci-text-secondary);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-.cci-campus-copy .cci-campus-label {
-  justify-content: center;
-}
-
-.cci-campus-label span {
-  flex: 0 0 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
-  background: var(--cci-accent);
-}
-
-.cci-campus-title {
-  margin: 0 0 1.25rem;
-  font-family: var(--cci-display-font);
-  font-size: clamp(3rem, 7.2vw, 5.75rem);
-  font-weight: 700;
-  font-stretch: 105%;
-  font-variation-settings: "wdth" 105, "wght" 700;
-  letter-spacing: -0.025em;
-  line-height: 1.05;
-}
-
-.cci-campus-title em {
-  color: var(--cci-accent);
-  font-style: normal;
-}
-
-.cci-campus-intro {
-  max-width: 40ch;
-  margin: 0 auto 1.75rem;
-  color: var(--cci-text-secondary);
-  font-size: clamp(1rem, 1.5vw, 1.125rem);
-  line-height: 1.55;
-}
-
-.cci-campus-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-}
-
-.cci-campus-actions .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 48px;
-  padding-inline: 1.5rem;
-}
-
-.cci-campus-gallery {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: center;
-  justify-items: center;
-  gap: 0.875rem;
-  min-width: 0;
-}
-
-.cci-campus-frame {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  padding: 0.4375rem;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 1.375rem;
-  background: linear-gradient(180deg, rgb(255 255 255 / 10%), rgb(255 255 255 / 3%));
-  color: var(--cci-text);
-  text-decoration: none;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), 0 20px 44px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 32%);
-  transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
-  transition: border-color 180ms var(--cci-ease), box-shadow 180ms var(--cci-ease), transform 180ms var(--cci-ease);
-  will-change: transform;
-}
-
-.cci-campus-frame:hover {
-  color: var(--cci-text);
-  border-color: rgb(250 204 21 / 55%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 26px 54px rgb(0 0 0 / 52%), 0 4px 10px rgb(0 0 0 / 36%);
-}
-
-.cci-campus-frame .cci-event-artwork,
-.cci-campus-photo {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: 0.9375rem;
-  object-fit: cover;
-}
-
-.cci-campus-frame .cci-event-artwork > span,
-.cci-campus-decoration .cci-event-artwork > span {
-  display: none;
-}
-
-.cci-campus-location {
-  align-self: center;
-}
-
-.cci-area-public .cci-navbar {
-  background: rgb(11 17 32 / 94%);
-}
-
-.cci-area-public .cci-navbar .nav-link:hover,
-.cci-area-public .cci-navbar .nav-link.active {
-  color: var(--cci-accent);
+  line-height: 1.12;
 }
 
 .cci-poster-board {
@@ -1267,11 +1219,6 @@ a.cci-stat:focus-visible {
   outline-color: var(--cci-accent);
 }
 
-.cci-poster .cci-event-artwork {
-  aspect-ratio: 1.4;
-  border-radius: calc(var(--cci-radius) - 1px) calc(var(--cci-radius) - 1px) 0 0;
-}
-
 .cci-poster-content {
   display: flex;
   align-items: baseline;
@@ -1290,52 +1237,6 @@ a.cci-stat:focus-visible {
   color: var(--cci-accent);
 }
 
-.cci-event-artwork {
-  --paper: #ffda65;
-  --print: #192653;
-  position: relative;
-  display: grid;
-  align-items: end;
-  justify-items: start;
-  isolation: isolate;
-  overflow: hidden;
-  padding: 1rem;
-  background-color: var(--paper);
-  background-image: var(--cci-print-workshop);
-  background-position: center;
-  background-size: cover;
-  color: var(--print);
-  text-align: center;
-}
-
-.cci-event-artwork span {
-  padding: 0.375rem 0.5rem;
-  border-radius: 0.375rem;
-  background: var(--cci-primary-dark);
-  color: var(--cci-text);
-  font: 650 0.8125rem/1.1 var(--cci-display-font);
-  overflow-wrap: anywhere;
-}
-
-.cci-artwork-grid {
-  --paper: #142b7f;
-  --print: #f8f3de;
-  background-image: var(--cci-print-hackathon);
-}
-
-.cci-artwork-signal,
-.cci-artwork-arch {
-  --paper: #c5d4fc;
-  --print: #14245e;
-  background-image: var(--cci-print-talk);
-}
-
-.cci-artwork-orbit {
-  --paper: #213a86;
-  --print: #ffe58c;
-  background-image: var(--cci-print-community);
-}
-
 .cci-discovery-head {
   margin-bottom: 1.5rem;
 }
@@ -1347,9 +1248,9 @@ a.cci-stat:focus-visible {
   overflow: hidden;
   margin-bottom: 2rem;
   padding: var(--cci-discovery-padding);
-  border: 1px solid #4760ae;
-  border-radius: 1.5rem;
-  background: var(--cci-primary-dark);
+  border: 1px solid var(--cci-glass-border);
+  border-radius: var(--cci-radius);
+  background: linear-gradient(180deg, var(--cci-brand-blue) 0%, #000000 70%);
 }
 
 .cci-discovery-feature::after {
@@ -1365,8 +1266,7 @@ a.cci-stat:focus-visible {
 }
 
 .cci-search-panel {
-  background: var(--cci-primary-dark);
-  background: color-mix(in srgb, var(--cci-surface) 88%, var(--cci-primary-dark));
+  background: var(--cci-surface);
 }
 
 .cci-discovery-feature .cci-search-panel {
@@ -1413,10 +1313,6 @@ a.cci-stat:focus-visible {
   padding: clamp(1rem, 2vw, 1.5rem);
 }
 
-.cci-explore-card .cci-event-artwork {
-  padding-inline: 0.5rem;
-}
-
 .cci-card-art-wrap {
   position: relative;
   display: grid;
@@ -1453,17 +1349,17 @@ a.cci-stat:focus-visible {
 }
 
 .cci-art-stamp-registered {
-  background: rgb(11 27 94 / 92%);
+  background: rgb(0 3 112 / 92%);
   color: var(--cci-accent);
 }
 
 .cci-art-stamp-full {
-  background: rgb(15 23 42 / 90%);
-  color: #ffa6a6;
+  background: rgb(18 18 18 / 90%);
+  color: var(--cci-danger-text);
 }
 
 .cci-deadline-passed {
-  color: #ffa6a6;
+  color: var(--cci-danger-text);
   text-decoration: line-through;
 }
 
@@ -1484,17 +1380,12 @@ a.cci-stat:focus-visible {
   font-weight: 700;
 }
 
-.cci-event-story .cci-event-artwork {
-  min-height: clamp(8rem, 19vw, 13rem);
-  border-radius: var(--cci-radius) var(--cci-radius) 0 0;
-}
-
 .cci-event-story .cci-event-title {
   border-radius: 0;
 }
 
 .cci-rsvp-panel {
-  background: color-mix(in srgb, var(--cci-surface), var(--cci-primary-dark) 16%);
+  background: var(--cci-surface);
   border-color: var(--cci-control-border);
 }
 
@@ -1543,7 +1434,7 @@ a.cci-stat:focus-visible {
   padding: 1rem;
   border: 1px solid var(--cci-border);
   border-radius: var(--cci-radius);
-  background: var(--cci-primary-dark);
+  background: var(--cci-surface);
 }
 
 .cci-admin-sidebar ul {
@@ -1568,10 +1459,6 @@ a.cci-stat:focus-visible {
 .cci-admin-sidebar a[aria-current="page"] {
   background: var(--cci-surface-raised);
   color: var(--cci-text);
-}
-
-.cci-admin-sidebar a[aria-current="page"] {
-  box-shadow: inset 3px 0 var(--cci-accent);
 }
 
 .cci-admin-stats {
@@ -1604,8 +1491,8 @@ a.cci-stat:focus-visible {
 }
 
 .cci-status-returned {
-  background: #44252f;
-  color: #fecdd3;
+  background: var(--cci-danger-bg);
+  color: var(--cci-danger-text);
 }
 
 .cci-roster th,
@@ -1629,146 +1516,185 @@ a.cci-stat:focus-visible {
   display: none;
 }
 
-.cci-schedule-list {
+.cci-student-list {
   display: grid;
-  gap: 0.75rem;
-  max-width: 54rem;
+  gap: 0.625rem;
 }
 
-.cci-schedule-card {
-  border-inline-start: 3px solid var(--cci-control-border);
+.cci-student-row {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  padding: clamp(0.875rem, 2.5vw, 1.5rem);
+}
+
+.cci-student-row-content {
+  min-width: 0;
+}
+
+.cci-student-row h2 {
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.cci-student-row h2 a {
+  text-underline-offset: 0.16em;
+}
+
+.cci-student-row-actions {
+  display: grid;
+  grid-column: 2;
+  gap: 0.375rem;
+  align-self: center;
+}
+
+.cci-student-poster {
+  display: none;
+}
+
+.cci-student-empty {
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+.cci-date-stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.5rem 0.25rem;
+  border-radius: 0.5rem;
+  background: var(--cci-surface-raised);
+  color: var(--cci-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.cci-date-stamp-day {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.cci-date-stamp-month,
+.cci-date-stamp-year {
+  color: var(--cci-text-secondary);
+  font-size: 0.75rem;
+}
+
+.cci-date-stamp-month {
+  font-weight: 600;
+}
+
+.cci-schedule-state {
+  display: inline-block;
+  width: fit-content;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--cci-surface-raised);
+  color: var(--cci-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.cci-schedule-state.is-registered {
+  background: var(--cci-success-bg);
+  color: var(--cci-success-text);
+}
+
+.cci-schedule-state p {
+  margin: 0;
+}
+
+.cci-schedule-conflict {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-control-radius);
+  background: var(--cci-surface-raised);
+  color: var(--cci-text);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.cci-schedule-conflict::before {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  background-color: var(--cci-warning-text);
+  -webkit-mask: var(--cci-icon-alert) center / contain no-repeat;
+  mask: var(--cci-icon-alert) center / contain no-repeat;
+  content: "";
+}
+
+@media (min-width: 768px) {
+  .cci-student-row {
+    grid-template-columns: 4rem 5rem minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .cci-student-poster {
+    display: grid;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 0.5rem;
+  }
+
+  .cci-student-poster > * {
+    width: 100%;
+    min-height: 0;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .cci-student-row-actions {
+    grid-column: 4;
+  }
+}
+
+.cci-ticket-head {
+  max-width: 54rem;
+  margin-inline: auto;
+}
+
+.cci-area-attendance .cci-pass-meta {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem 1rem;
+}
+
+.cci-area-attendance .cci-pass-meta-item:first-child {
+  grid-column: 1 / -1;
+}
+
+.cci-scan-head > .d-flex .btn {
+  flex: 1 1 auto;
 }
 
 .cci-auth-main {
-  position: relative;
-  display: flex;
-  flex-direction: column;
   width: 100%;
-  min-height: 100svh;
+  padding: clamp(1.125rem, 5vw, 4.5rem) 0.75rem;
 }
 
 .cci-auth-flash {
-  position: fixed;
-  z-index: 1040;
-  inset-block-start: 1rem;
-  inset-inline: 1rem;
   max-width: 32rem;
   margin-inline: auto;
 }
 
-.cci-auth-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  width: 100%;
-  height: 100svh;
-  min-height: 100svh;
-  overflow: hidden;
-  background: var(--cci-canvas);
-}
-
-.cci-auth-visual {
-  display: none;
-}
-
-.cci-auth-visual .cci-event-artwork {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 1.25rem;
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 12%);
-  box-shadow: 0 24px 48px rgb(0 0 0 / 42%);
-}
-
-.cci-auth-visual .cci-event-artwork::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: rgb(11 17 32 / 22%);
-  pointer-events: none;
-}
-
-.cci-auth-visual .cci-event-artwork > span {
-  display: none;
-}
-
-.cci-auth-content {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  min-width: 0;
-  padding: clamp(0.75rem, 2.2vh, 1.75rem) 1.25rem;
-  overflow: hidden;
-}
-
-.cci-auth-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  align-self: flex-start;
-  min-height: 2rem;
-  margin-bottom: 0.5rem;
-  color: var(--cci-text-muted);
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color 150ms var(--cci-ease);
-}
-
-@media (max-width: 991.98px) {
-  .cci-auth-card-register header {
-    margin-bottom: 0.875rem !important;
-  }
-
-  .cci-auth-card-register .mb-3 {
-    margin-bottom: 0.625rem !important;
-  }
-
-  .cci-auth-card-register .mb-2 {
-    margin-bottom: 0.5rem !important;
-  }
-
-  .cci-auth-card-register .form-label {
-    margin-bottom: 0.2rem;
-  }
-
-  .cci-auth-card-register .cci-auth-input,
-  .cci-auth-card-register .cci-auth-submit {
-    min-height: 2.5rem;
-  }
-
-  .cci-auth-card-register .cci-password-match {
-    min-height: 0;
-    margin-top: 0.125rem !important;
-  }
-
-  .cci-auth-card-register .mt-3 {
-    margin-top: 0.625rem !important;
-  }
-}
-
-.cci-auth-back:hover,
-.cci-auth-back:focus-visible {
-  color: var(--cci-text);
-  text-decoration: none;
-}
-
 .cci-auth-card {
-  width: 100%;
-  max-width: 24rem;
+  max-width: 28rem;
   margin-inline: auto;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  padding: clamp(1.125rem, 4vw, 2.5rem);
+  border: 1px solid var(--cci-border);
+  border-radius: var(--cci-radius);
+  background: var(--cci-surface);
 }
 
 .cci-auth-card-register {
-  max-width: 26rem;
+  max-width: 35rem;
 }
 
 .cci-auth-heading {
@@ -1779,25 +1705,6 @@ a.cci-stat:focus-visible {
   line-height: 1.15;
 }
 
-.cci-auth-home-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 2.5rem;
-  color: var(--cci-text-secondary);
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color 150ms var(--cci-ease);
-}
-
-.cci-auth-home-link:hover,
-.cci-auth-home-link:focus-visible {
-  color: var(--cci-accent);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .cci-auth-input,
 .cci-auth-submit {
   min-height: 2.75rem;
@@ -1805,13 +1712,7 @@ a.cci-stat:focus-visible {
 }
 
 .cci-auth-input {
-  background-color: #161d2e;
-  border-color: rgb(255 255 255 / 12%);
-}
-
-.cci-auth-input:focus {
-  background-color: #161d2e;
-  border-color: var(--cci-accent);
+  background-color: var(--cci-surface);
 }
 
 .cci-password-field {
@@ -1867,12 +1768,12 @@ a.cci-stat:focus-visible {
 }
 
 .cci-password-rule.is-met {
-  color: #86efac;
+  color: var(--cci-success-text);
 }
 
 .cci-password-rule.is-met::before {
   content: "\2713";
-  color: #86efac;
+  color: var(--cci-success-text);
   font-weight: 600;
 }
 
@@ -1882,86 +1783,15 @@ a.cci-stat:focus-visible {
 }
 
 .cci-password-match.is-match {
-  color: #86efac;
+  color: var(--cci-success-text);
 }
 
 .cci-password-match.is-mismatch {
   color: var(--bs-form-invalid-color);
 }
 
-.cci-navbar {
-  --bs-navbar-brand-color: var(--cci-text);
-  --bs-navbar-brand-hover-color: var(--cci-accent);
-  background: #111827;
-}
-
-.cci-navbar .nav-link.active {
-  background: #293652;
-  color: #fce29d;
-}
-
-.cci-footer-card {
-  border-top-color: #303a55;
-}
-
 .cci-footer-brand {
   letter-spacing: -0.04em;
-}
-
-.cci-area-student .cci-workspace-head,
-.cci-area-organizer .cci-workspace-head,
-.cci-area-attendance .cci-workspace-head {
-  padding: clamp(1rem, 3vw, 2rem);
-  border: 1px solid #394662;
-  border-radius: 1.25rem;
-}
-
-.cci-area-student .cci-workspace-head {
-  background: #182544;
-}
-
-.cci-area-organizer .cci-workspace-head {
-  background: #1d2535;
-  border-inline-start: 4px solid #8299eb;
-}
-
-.cci-area-attendance .cci-workspace-head {
-  background: #1d2432;
-  border-inline-start: 4px solid var(--cci-accent);
-}
-
-.cci-area-admin .cci-admin-sidebar {
-  background: #141c2c;
-  border-color: #34415c;
-}
-
-.cci-area-admin .cci-stat {
-  background: #1b2436;
-  border-color: #34415c;
-}
-
-.cci-area-auth .cci-error-card,
-.cci-area-public .cci-error-card {
-  border-top: 3px solid var(--cci-accent);
-  background: #18213a;
-}
-
-.cci-area-student .cci-date-stamp {
-  background: #382e1a;
-  color: #ffe393;
-}
-
-.cci-area-student .cci-schedule-card,
-.cci-area-student .cci-workspace-card {
-  background: #1a2334;
-}
-
-.cci-area-attendance .cci-pass-stub {
-  background: #182542;
-}
-
-.cci-area-attendance .cci-pass-main {
-  background: #1b2436;
 }
 
 @media (min-width: 768px) {
@@ -1979,29 +1809,9 @@ a.cci-stat:focus-visible {
 }
 
 @media (max-width: 575.98px) {
-  .cci-campus-title {
-    letter-spacing: -0.04em;
-  }
-
-  .cci-campus-actions .btn {
-    flex: 1 1 100%;
-  }
-
-  .cci-campus-gallery > :nth-child(n + 4) {
-    display: none;
-  }
 
   .cci-explore-card {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .cci-explore-card .cci-event-artwork {
-    min-height: 5rem;
-    justify-items: start;
-  }
-
-  .cci-event-story .cci-event-artwork {
-    min-height: 5.5rem;
   }
 
   .cci-role-form {
@@ -2049,97 +1859,6 @@ a.cci-stat:focus-visible {
 }
 
 @media (min-width: 992px) {
-  .cci-campus-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: center;
-    justify-items: center;
-    min-height: calc(100svh - var(--cci-header-height));
-  }
-
-  .cci-campus-copy {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .cci-campus-gallery {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    display: block;
-    pointer-events: none;
-  }
-
-  .cci-campus-frame {
-    position: absolute;
-    pointer-events: auto;
-  }
-
-  .cci-campus-frame:nth-child(1) {
-    top: 7%;
-    left: 10%;
-    width: 8.75rem;
-  }
-
-  .cci-campus-frame:nth-child(2) {
-    top: 5%;
-    right: 11%;
-    width: 10rem;
-  }
-
-  .cci-campus-frame:nth-child(3) {
-    top: 39%;
-    left: 1%;
-    width: 10.5rem;
-  }
-
-  .cci-campus-frame:nth-child(4) {
-    top: 35%;
-    right: 2%;
-    width: 8.25rem;
-  }
-
-  .cci-campus-frame:nth-child(5) {
-    bottom: 6%;
-    left: 12%;
-    width: 8.5rem;
-  }
-
-  .cci-campus-frame:nth-child(6) {
-    bottom: 8%;
-    right: 10%;
-    width: 9.75rem;
-  }
-
-  .cci-auth-shell {
-    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
-    height: 100svh;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .cci-auth-visual {
-    position: relative;
-    display: block;
-    height: 100%;
-    min-height: 0;
-    padding: 1rem;
-    overflow: hidden;
-    background: var(--cci-canvas);
-  }
-
-  .cci-auth-content {
-    height: 100%;
-    padding: 1.5rem clamp(2rem, 4vw, 3.5rem);
-    overflow: hidden;
-  }
-
-  .cci-auth-back {
-    position: absolute;
-    inset-block-start: 1.5rem;
-    inset-inline-start: 2rem;
-    margin-bottom: 0;
-  }
 
   .cci-event-detail {
     grid-template-columns: minmax(0, 1fr) minmax(20rem, 0.54fr);
@@ -2169,101 +1888,39 @@ a.cci-stat:focus-visible {
 
 @media (hover: hover) and (pointer: fine) {
   .event-card,
-  .cci-schedule-card,
   a.cci-stat {
     transition: transform 180ms var(--cci-ease), border-color 180ms var(--cci-ease),
       box-shadow 180ms var(--cci-ease);
   }
 
   .event-card:hover,
-  .cci-schedule-card:hover,
   a.cci-stat:hover,
   .cci-poster:hover {
     transform: translateY(-2px);
     border-color: var(--cci-control-border);
     box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 18%);
   }
-
-  a.cci-campus-frame:hover {
-    transform: translate3d(var(--px, 0px), calc(var(--py, 0px) - 3px), 0);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .cci-campus-hero[data-enter] .cci-campus-copy {
-    animation: cci-campus-enter 440ms var(--cci-ease) both;
-  }
-
-  .cci-campus-hero[data-enter] .cci-campus-frame {
-    animation: cci-frame-enter 520ms var(--cci-ease) both;
-  }
-
-  .cci-campus-hero[data-enter] .cci-campus-frame:nth-child(2) {
-    animation-delay: 60ms;
-  }
-
-  .cci-campus-hero[data-enter] .cci-campus-frame:nth-child(3) {
-    animation-delay: 110ms;
-  }
-
-  .cci-campus-hero[data-enter] .cci-campus-frame:nth-child(4) {
-    animation-delay: 160ms;
-  }
-
-  .cci-campus-hero[data-enter] .cci-campus-frame:nth-child(5) {
-    animation-delay: 210ms;
-  }
-
-  .cci-campus-hero[data-enter] .cci-campus-frame:nth-child(6) {
-    animation-delay: 260ms;
-  }
-
-  @keyframes cci-campus-enter {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-  }
-
-  @keyframes cci-frame-enter {
-    from {
-      opacity: 0;
-      transform: translate3d(0, 14px, 0) scale(0.96);
-    }
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .btn,
   .event-card,
-  .cci-schedule-card,
   a.cci-stat,
-  .cci-poster,
-  .cci-campus-frame {
+  .cci-poster {
     transition: none;
   }
 
   .btn:active:not(:disabled),
   .event-card:hover,
-  .cci-schedule-card:hover,
   a.cci-stat:hover,
-  .cci-poster:hover,
-  a.cci-campus-frame:hover {
+  .cci-poster:hover {
     transform: none;
   }
 }
 
-/* Original CCIS category prints, served as cached static WebP assets. */
-:root {
-  --cci-print-workshop: url("../img/poster-workshop.webp");
-  --cci-print-talk: url("../img/poster-talk.webp");
-  --cci-print-hackathon: url("../img/poster-hackathon.webp");
-  --cci-print-community: url("../img/poster-community.webp");
-}
-
-/* Size-adjusted local fallback to prevent layout shift while Mona Sans Variable loads. */
+/* Size-adjusted local fallback to prevent layout shift while Satoshi loads. */
 @font-face {
-  font-family: "Mona Sans Fallback";
+  font-family: "Satoshi Fallback";
   src: local("Segoe UI"), local("Arial");
   size-adjust: 101%;
   ascent-override: 96%;
@@ -2271,23 +1928,227 @@ a.cci-stat:focus-visible {
   line-gap-override: 0%;
 }
 
-/* Mona Sans Variable (SIL Open Font License 1.1, GitHub) — instanced to used axes (wght 400-750, wdth 100-110). */
+/* Satoshi Variable (Fontshare / Indian Type Foundry, free for commercial use) — variable wght axis 300-900. */
 @font-face {
-  font-family: "Mona Sans Variable";
+  font-family: "Satoshi";
   font-style: normal;
   font-display: swap;
-  font-weight: 400 750;
-  font-stretch: 100% 110%;
-  src: url("../fonts/mona-sans-latin-ext-wdth-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+  font-weight: 300 900;
+  src: url("../fonts/satoshi-variable.woff2") format("woff2");
 }
 
-@font-face {
-  font-family: "Mona Sans Variable";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400 750;
-  font-stretch: 100% 110%;
-  src: url("../fonts/mona-sans-latin-wdth-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+/* ==========================================================================
+   Figma design system (APPDEV-SHIBAL): type, logo and component skin.
+   Layout, page structure and flows stay CCIScovery's own; only the palette,
+   logo and visual style come from Figma. Chrome stays quiet: no colored
+   accent bars, no colored nav underlines, active states are a neutral step.
+   ========================================================================== */
+
+body {
+  background-color: var(--cci-canvas);
+  color: var(--cci-text);
+}
+
+h1,
+h2,
+h3,
+h4,
+.h1,
+.h2,
+.h3,
+.h4 {
+  color: var(--cci-text-strong);
+}
+
+/* Logo: the Figma lockup (mark + outlined wordmark paths), never stretched. */
+.cci-brand-logo {
+  display: block;
+  inline-size: auto;
+  block-size: 2rem;
+  max-inline-size: 100%;
+}
+
+.cci-app-brand .cci-brand-logo {
+  block-size: 1.875rem;
+}
+
+.cci-auth-back .cci-brand-logo {
+  block-size: 2.125rem;
+}
+
+.cci-app-topbar-brand .cci-brand-mark {
+  display: block;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+}
+
+.cci-navbar .navbar-brand,
+.cci-app-brand .navbar-brand,
+.cci-auth-back {
+  line-height: 0;
+}
+
+/* Surfaces */
+.cci-navbar {
+  background: rgb(18 18 18 / 88%);
+  backdrop-filter: blur(10px);
+}
+
+.card,
+.cci-card,
+.cci-glass-card {
+  --bs-card-color: var(--cci-text);
+  --bs-card-cap-bg: var(--cci-surface-raised);
+}
+
+.modal {
+  --bs-modal-bg: var(--cci-surface);
+  --bs-modal-color: var(--cci-text);
+  --bs-modal-border-color: var(--cci-border);
+  --bs-modal-border-radius: var(--cci-radius);
+  --bs-modal-inner-border-radius: calc(var(--cci-radius) - 1px);
+  --bs-modal-header-border-color: var(--cci-border);
+  --bs-modal-footer-border-color: var(--cci-border);
+  --bs-modal-box-shadow: var(--cci-shadow);
+}
+
+.modal .btn {
+  --bs-btn-border-radius: var(--cci-modal-button-radius);
+}
+
+.dropdown-menu {
+  --bs-dropdown-bg: var(--cci-surface);
+  --bs-dropdown-color: var(--cci-text);
+  --bs-dropdown-border-color: var(--cci-border);
+  --bs-dropdown-border-radius: var(--cci-control-radius);
+  --bs-dropdown-link-color: var(--cci-text);
+  --bs-dropdown-link-hover-color: var(--cci-text-strong);
+  --bs-dropdown-link-hover-bg: var(--cci-surface-raised);
+  --bs-dropdown-link-active-color: var(--cci-text-strong);
+  --bs-dropdown-link-active-bg: var(--cci-surface-active);
+  --bs-dropdown-box-shadow: var(--cci-shadow);
+}
+
+.list-group {
+  --bs-list-group-bg: var(--cci-surface);
+  --bs-list-group-color: var(--cci-text);
+  --bs-list-group-border-color: var(--cci-border);
+  --bs-list-group-action-hover-bg: var(--cci-surface-raised);
+  --bs-list-group-active-bg: var(--cci-surface-active);
+  --bs-list-group-active-border-color: var(--cci-surface-active);
+}
+
+.table {
+  --bs-table-striped-bg: rgb(234 241 255 / 3%);
+}
+
+.table > thead {
+  --bs-table-bg: var(--cci-surface-raised);
+  --bs-table-color: var(--cci-text-secondary);
+}
+
+/* Buttons: yellow carries the primary action only. */
+.btn-cci-gold,
+.btn-primary,
+.btn-warning {
+  --bs-btn-disabled-opacity: 0.45;
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--cci-text-brand);
+  --bs-btn-bg: var(--cci-input-bg);
+  --bs-btn-border-color: var(--cci-input-border);
+  --bs-btn-hover-color: var(--cci-text-strong);
+  --bs-btn-hover-bg: rgb(113 132 142 / 40%);
+  --bs-btn-hover-border-color: rgb(213 224 242 / 55%);
+  --bs-btn-active-color: var(--cci-text-strong);
+  --bs-btn-active-bg: var(--cci-surface-active);
+  --bs-btn-active-border-color: rgb(213 224 242 / 55%);
+  --bs-btn-disabled-color: var(--cci-text-muted);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--cci-border);
+}
+
+.btn-light,
+.btn-cci-light {
+  --bs-btn-color: var(--cci-ink);
+  --bs-btn-bg: var(--cci-text);
+  --bs-btn-border-color: var(--cci-text);
+  --bs-btn-hover-color: var(--cci-ink);
+  --bs-btn-hover-bg: #ffffff;
+  --bs-btn-hover-border-color: #ffffff;
+  --bs-btn-active-color: var(--cci-ink);
+  --bs-btn-active-bg: #e8e7e3;
+  --bs-btn-active-border-color: #e8e7e3;
+}
+
+/* Inputs: Figma glass fields. */
+.form-select option,
+.form-select optgroup {
+  background-color: var(--cci-surface);
+  color: var(--cci-text);
+}
+
+.form-control:disabled,
+.form-select:disabled,
+.form-control[readonly] {
+  background-color: rgb(113 132 142 / 12%);
+  color: var(--cci-text-muted);
+}
+
+.form-label,
+.col-form-label {
+  color: var(--cci-text-brand);
+}
+
+.form-text {
+  color: var(--cci-text-muted);
+}
+
+.form-check-input:checked {
+  border-color: var(--cci-accent);
+  background-color: var(--cci-accent);
+  --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%231e1e1e' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+}
+
+.form-check-input[type="radio"]:checked {
+  --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%231e1e1e'/%3e%3c/svg%3e");
+}
+
+.form-switch .form-check-input:checked {
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%231e1e1e'/%3e%3c/svg%3e");
+}
+
+.form-check-input:focus {
+  border-color: var(--cci-text-brand);
+}
+
+.is-invalid,
+.input-validation-error,
+.form-control.is-invalid,
+.form-select.is-invalid {
+  border-color: rgb(198 47 47 / 75%);
+  background-color: var(--cci-danger-surface);
+}
+
+/* Status */
+.alert-success::before {
+  background-color: var(--cci-success-text);
+}
+
+.alert-info::before {
+  background-color: var(--cci-info-text);
+}
+
+.badge.bg-body-tertiary {
+  background-color: var(--cci-surface-raised) !important;
+}
+
+.cci-qr-plate {
+  border-color: var(--cci-glass-border);
+}
+
+::selection {
+  background: rgb(255 204 0 / 32%);
+  color: var(--cci-text-strong);
 }

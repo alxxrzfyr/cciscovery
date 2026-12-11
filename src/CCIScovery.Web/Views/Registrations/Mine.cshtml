@@ -1,66 +1,75 @@
 @using System.Globalization
 @model CCIScovery.Web.Models.ViewModels.MyRegistrationsViewModel
+@inject TimeProvider Clock
 @{
     ViewData["Title"] = "My registrations";
     var page = (int)ViewData["Page"]!;
     var totalPages = (int)ViewData["TotalPages"]!;
+    var nowUtc = Clock.GetUtcNow().UtcDateTime;
 }
 
 <header class="cci-workspace-head">
     <div>
-        <p class="cci-kicker mb-2">Student workspace</p>
         <h1 class="h2 fw-semibold mb-2">My registrations</h1>
-        <p class="text-muted mb-0">Confirmed seats and attendance for events you joined. Times are Philippine time (UTC+8).</p>
+        <p class="text-muted mb-0">Find your confirmed seats and check-in tickets. Times are in Philippine time (UTC+8).</p>
     </div>
     <a class="btn btn-outline-secondary py-2" href="~/Events">Browse events</a>
 </header>
 
 @if (Model.Registrations.Count == 0)
 {
-    <section class="cci-card p-4">
-        <h2 class="h5 mb-2">No registrations yet</h2>
-        <p class="mb-0">You have no registrations.</p>
+    <section class="cci-card cci-student-empty">
+        <h2 class="h5 mb-2">You have no registrations.</h2>
+        <p class="text-muted mb-0">When you register for an event, your ticket will appear here.</p>
     </section>
 }
 else
 {
-    <ul class="list-unstyled vstack gap-3 mb-4">
+    <ul class="list-unstyled cci-student-list mb-4">
         @foreach (var registration in Model.Registrations)
         {
             var starts = PhilippineTime.ToLocal(registration.StartDateUtc);
             var ends = PhilippineTime.ToLocal(registration.EndDateUtc);
             var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+            var endFormat = starts.Date == ends.Date ? "h:mm tt" : "ddd, MMM d, h:mm tt";
             var confirmed = registration.Status == RegistrationStatus.Confirmed;
-            <li class="cci-card cci-workspace-card p-3 p-md-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                    <div class="min-w-0">
-                        <div class="d-flex flex-wrap gap-2 mb-2">
-                            <span class="badge badge-org">@registration.OrganizationShortCode</span>
-                            <span class="badge @(confirmed ? "seat-badge-open" : "seat-badge-full")">@registration.Status.Label()</span>
-                            <span class="badge bg-body-tertiary text-body-tertiary border">@registration.AttendanceStatus.Label()</span>
-                        </div>
-                        <h2 class="h5 mb-2 text-break">
-                            <a asp-controller="Events" asp-action="Details" asp-route-id="@registration.EventId">@registration.EventTitle</a>
-                        </h2>
-                        <p class="small text-body-tertiary mb-1">
-                            <time datetime="@startStamp">@starts.ToString("ddd, dd MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time>
-                            to @ends.ToString("h:mm tt", CultureInfo.InvariantCulture)
-                        </p>
-                        <p class="small text-muted text-break mb-0">@registration.Venue</p>
+            <li class="cci-card cci-student-row cci-workspace-card">
+                <time class="cci-date-stamp" datetime="@startStamp">
+                    <span class="cci-date-stamp-month">@starts.ToString("MMM", CultureInfo.InvariantCulture)</span>
+                    <span class="cci-date-stamp-day">@starts.ToString("dd", CultureInfo.InvariantCulture)</span>
+                    <span class="cci-date-stamp-year">@starts.ToString("yyyy", CultureInfo.InvariantCulture)</span>
+                </time>
+                <div class="cci-student-poster">
+                    <partial name="_EventPoster" model="(registration.EventId, registration.EventTitle)" />
+                </div>
+                <div class="cci-student-row-content">
+                    <p class="small text-muted mb-1 text-break">@registration.OrganizationShortCode · @registration.Venue</p>
+                    <h2 class="h5 mb-1 text-break">
+                        <a asp-controller="Events" asp-action="Details" asp-route-id="@registration.EventId">@registration.EventTitle</a>
+                    </h2>
+                    <p class="small text-muted mb-2">
+                        @starts.ToString("ddd · h:mm tt", CultureInfo.InvariantCulture) to @ends.ToString(endFormat, CultureInfo.InvariantCulture)
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <span class="badge @(confirmed ? "seat-badge-open" : "seat-badge-full")">@registration.Status.Label()</span>
+                        <span class="badge bg-body-tertiary text-body-tertiary">Attendance: @registration.AttendanceStatus.Label()</span>
                     </div>
-                    <div class="d-flex flex-column align-items-stretch gap-2">
-                        @if (confirmed)
+                </div>
+                @if (confirmed)
+                {
+                    <div class="cci-student-row-actions">
+                        <a class="btn btn-cci-gold py-2" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@registration.RegistrationId">View attendance ticket</a>
+                        @if (registration.EndDateUtc > nowUtc && registration.AttendanceStatus != AttendanceStatus.Present)
                         {
-                            <a class="btn btn-outline-secondary py-2" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@registration.RegistrationId">View attendance ticket</a>
                             <form asp-action="Cancel" asp-route-id="@registration.RegistrationId" method="post" class="m-0">
                                 <button type="submit" class="btn btn-outline-danger w-100 py-2">Cancel registration</button>
                             </form>
                         }
                     </div>
-                </div>
+                }
             </li>
         }
     </ul>
 }
 
-<partial name="_EditorialPager" model='new PaginationViewModel(page, totalPages, "Registration pages", "Mine", "Registrations")' />
+<partial name="_Pagination" model='new PaginationViewModel(page, totalPages, "Registration pages", "Mine", "Registrations")' />

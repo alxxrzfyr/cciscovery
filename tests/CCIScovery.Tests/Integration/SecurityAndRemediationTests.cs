@@ -295,7 +295,7 @@ public sealed class SecurityAndRemediationTests
                 "/css/site.css",
                 "/js/site.js",
                 "/img/pup-campus.webp",
-                "/fonts/mona-sans-latin-wdth-normal.woff2",
+                "/fonts/satoshi-variable.woff2",
             }
         )
         {

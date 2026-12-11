@@ -5,11 +5,11 @@
     var isStudent = User.IsInRole(AppRoles.Student);
 }
 
-<div class="cci-glass-card cci-error-card text-center mx-auto">
-    <span class="badge badge-org mb-3">403</span>
-    <h1>You do not have access to this page</h1>
-    <p class="text-muted">Your account role does not allow this action. If this was unexpected, contact a CCIS administrator.</p>
-    <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+<section class="cci-card cci-error-card mx-auto" aria-labelledby="access-denied-title">
+    <p class="cci-error-code">403</p>
+    <h1 id="access-denied-title">Access denied</h1>
+    <p class="text-muted">Your account does not have permission to open this page. Contact a CCIS administrator if you need access.</p>
+    <div class="d-flex flex-wrap gap-2 mt-4">
         @if (isAdmin)
         {
             <a class="btn btn-cci-gold" asp-controller="Admin" asp-action="Index">Admin dashboard</a>
@@ -29,4 +29,4 @@
             <a class="btn btn-outline-secondary" href="~/">Back to home</a>
         }
     </div>
-</div>
+</section>

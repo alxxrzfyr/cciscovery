@@ -1,51 +1,58 @@
 @model CCIScovery.Web.Models.ViewModels.OrganizationProfileInputModel
 @{
     ViewData["Title"] = "Organization profile";
+    var statusClass = Model.Status switch
+    {
+        OrganizationStatus.Verified => "is-positive",
+        OrganizationStatus.Pending => "is-pending",
+        _ => "is-attention"
+    };
 }
 
-<div class="row justify-content-center">
-    <div class="col-lg-8">
-        <section class="cci-card p-3 p-md-4">
-            <header class="cci-workspace-head">
-                <div>
-                    <p class="cci-kicker mb-2">Organization</p>
-                    <h1 class="h2 fw-semibold mb-2">Organization profile</h1>
-                    <p class="mb-0">Status: @Model.Status</p>
-                </div>
-                <a class="btn btn-outline-secondary py-2" asp-action="Manage">Back to workspace</a>
-            </header>
+<section class="cci-operations-panel cci-operations-editor">
+    <header class="cci-operations-head">
+        <a class="cci-operations-back" asp-action="Manage">← Organizer workspace</a>
+        <h1>Organization profile</h1>
+        <p><span class="cci-operations-tag @statusClass">Status: @Model.Status.Label()</span></p>
+    </header>
 
-            <form asp-action="Profile" method="post">
-                @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
-                {
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small text-break" role="alert"></div>
-                }
-                <input asp-for="OrganizationId" type="hidden" />
-                <div class="mb-3">
-                    <label asp-for="Name" class="form-label fw-semibold"></label>
-                    <input asp-for="Name" class="form-control py-2" />
+    <form asp-action="Profile" method="post">
+        @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+        {
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger small text-break" role="alert"></div>
+        }
+        <input asp-for="OrganizationId" type="hidden" />
+        <fieldset class="cci-operations-fields">
+            <legend>Organization details</legend>
+            <div class="cci-operations-field-grid">
+                <div>
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" />
                     <span asp-validation-for="Name" class="text-danger small"></span>
                 </div>
-                <div class="mb-3">
-                    <label asp-for="ShortCode" class="form-label fw-semibold"></label>
-                    <input asp-for="ShortCode" class="form-control py-2" />
+                <div>
+                    <label asp-for="ShortCode" class="form-label">Short code</label>
+                    <input asp-for="ShortCode" class="form-control" />
                     <span asp-validation-for="ShortCode" class="text-danger small"></span>
                 </div>
-                <div class="mb-3">
-                    <label asp-for="Description" class="form-label fw-semibold"></label>
+                <div class="cci-operations-field-wide">
+                    <label asp-for="Description" class="form-label"></label>
                     <textarea asp-for="Description" class="form-control" rows="4"></textarea>
                     <span asp-validation-for="Description" class="text-danger small"></span>
                 </div>
-                <div class="mb-4">
-                    <label asp-for="ContactEmail" class="form-label fw-semibold"></label>
-                    <input asp-for="ContactEmail" class="form-control py-2" type="email" />
-                    <span asp-validation-for="ContactEmail" class="text-danger small"></span>
-                </div>
-                <button type="submit" class="btn btn-cci-gold py-2 px-4">Save profile</button>
-            </form>
-        </section>
-    </div>
-</div>
+            </div>
+        </fieldset>
+        <fieldset class="cci-operations-fields">
+            <legend>Contact</legend>
+            <label asp-for="ContactEmail" class="form-label">Contact email <span class="cci-operations-caption">(optional)</span></label>
+            <input asp-for="ContactEmail" class="form-control" type="email" />
+            <span asp-validation-for="ContactEmail" class="text-danger small"></span>
+        </fieldset>
+        <div class="cci-operations-form-actions">
+            <button type="submit" class="btn btn-cci-gold">Save profile</button>
+        </div>
+    </form>
+</section>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

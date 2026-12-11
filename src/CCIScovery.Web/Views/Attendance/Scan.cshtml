@@ -8,11 +8,10 @@
     var progressMax = Math.Max(1, Model.ConfirmedCount);
 }
 
-<header class="cci-workspace-head">
+<header class="cci-workspace-head cci-scan-head">
     <div class="min-w-0">
-        <p class="cci-kicker mb-2">Check-in desk</p>
-        <h1 class="h2 fw-semibold mb-1">Attendance check-in</h1>
-        <h2 class="h5 text-body-tertiary fw-normal mb-0 text-break">@Model.EventTitle</h2>
+        <h1 class="h2 fw-semibold mb-2">Attendance check-in</h1>
+        <p class="text-muted mb-0 text-break">@Model.EventTitle</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-secondary py-2" asp-controller="Organizations" asp-action="Participants" asp-route-id="@Model.EventId">Event participants</a>
@@ -22,14 +21,14 @@
 
 <div class="row g-4 align-items-start">
     <section class="col-12 col-lg-7" aria-labelledby="scan-form-heading">
-        <div class="cci-glass-card p-3 p-md-4">
-            <h3 id="scan-form-heading" class="h5 fw-semibold mb-2">Scan or enter pass code</h3>
-            <p class="small text-body-tertiary mb-4">Use a handheld QR scanner or paste the student's manual entry code to record attendance.</p>
+        <div class="cci-card p-3 p-md-4">
+            <h2 id="scan-form-heading" class="h5 fw-semibold mb-2">Record attendance</h2>
+            <p id="scan-help" class="small text-muted mb-4">Scan the student's QR ticket with a handheld reader or enter the code printed below it.</p>
 
             <form asp-action="CheckIn" method="post" class="cci-scan-form">
                 <input type="hidden" name="eventId" value="@Model.EventId" />
                 <div class="mb-3">
-                    <label for="token" class="form-label fw-semibold">Scan or enter the check-in token</label>
+                    <label for="token" class="form-label fw-semibold">Check-in code</label>
                     <div class="cci-scan-input-row">
                         <input id="token"
                                name="token"
@@ -38,6 +37,7 @@
                                autocomplete="off"
                                autocapitalize="characters"
                                spellcheck="false"
+                               aria-describedby="scan-help"
                                required
                                class="form-control form-control-lg cci-token-input"
                                placeholder="Scan or enter code"
@@ -52,16 +52,8 @@
 
     <aside class="col-12 col-lg-5" aria-label="Attendance progress">
         <div class="cci-card p-3 p-md-4">
-            <div class="d-flex justify-content-between align-items-baseline gap-2 mb-2">
-                <p class="cci-kicker">Live check-in progress</p>
-                <span class="badge @(percent == 100 && Model.ConfirmedCount > 0 ? "cci-attendance-present" : "badge-org") cci-figure">@percent%</span>
-            </div>
-
-            <p class="display-6 fw-semibold mb-1 cci-figure">
-                @Model.PresentCount
-                <span class="fs-5 fw-normal text-muted">/ @Model.ConfirmedCount</span>
-            </p>
-            <p class="small text-body-tertiary mb-3">Checked in: @Model.PresentCount of @Model.ConfirmedCount confirmed registrations</p>
+            <h2 class="h5 fw-semibold mb-2">Check-in progress</h2>
+            <p class="small text-muted mb-3">Checked in: @Model.PresentCount of @Model.ConfirmedCount confirmed registrations</p>
 
             <progress class="cci-progress mb-4"
                       value="@Model.PresentCount"
