@@ -524,6 +524,30 @@ public sealed class SecurityAndRemediationTests
         Assert.Equal("/", logout.Headers.Location!.OriginalString);
     }
 
+    [Fact]
+    public async Task Pages_load_only_required_feature_stylesheets_and_handle_empty_search_cleanly()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var guest = factory.CreateNoRedirectClient();
+
+        using var landingResp = await guest.GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, landingResp.StatusCode);
+        var landingHtml = await landingResp.Content.ReadAsStringAsync();
+        Assert.Contains("/css/events.css", landingHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("/css/operations.css", landingHtml, StringComparison.OrdinalIgnoreCase);
+
+        using var emptySearchResp = await guest.GetAsync("/Events?Search=__no_matching_event_xyz__");
+        Assert.Equal(HttpStatusCode.OK, emptySearchResp.StatusCode);
+
+        using var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        using var adminResp = await admin.GetAsync("/Admin");
+        Assert.Equal(HttpStatusCode.OK, adminResp.StatusCode);
+        var adminHtml = await adminResp.Content.ReadAsStringAsync();
+        Assert.Contains("/css/operations.css", adminHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("/css/events.css", adminHtml, StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class StagingHostEnvironment(string contentRootPath) : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = Environments.Staging;
