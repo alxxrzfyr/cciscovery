@@ -62,6 +62,12 @@ public sealed partial class DatabaseInitializer(
             LogBootstrapAdminIncomplete(logger);
         }
 
+        if (settings.SeedSampleEvents)
+        {
+            LogSeedingSampleEvents(logger);
+            await DemoDataSeeder.EnsureSampleEventsAsync(services, cancellationToken);
+        }
+
         if (settings.SeedDemoData)
         {
             if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
@@ -100,6 +106,9 @@ public sealed partial class DatabaseInitializer(
         Message = "Database:SeedDemoData is ignored outside Development and Testing"
     )]
     private static partial void LogSeedIgnoredOutsideDevAndTesting(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Ensuring sample showcase events exist")]
+    private static partial void LogSeedingSampleEvents(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Seeding demo data")]
     private static partial void LogSeedingDemoData(ILogger logger);
