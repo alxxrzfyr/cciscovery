@@ -49,6 +49,8 @@
     var accountRole = isAdmin ? "Administrator" : isOrg ? "Organization" : isStudent ? "Student" : "Signed in";
     var todayLabel = PhilippineTime.ToLocal(Clock.GetUtcNow().UtcDateTime).ToString("ddd, d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
     var inHelp = currentController == "Info";
+    var needsEventsCss = currentController is "Events" or "Bookmarks" or "Registrations";
+    var needsOperationsCss = currentController is "Admin" or "Organizations" or "Attendance";
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark" data-type="software">
@@ -76,8 +78,14 @@
     <link rel="preload" as="font" type="font/woff2" href="~/fonts/satoshi-variable.woff2" crossorigin />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/events.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+    @if (needsEventsCss)
+    {
+        <link rel="stylesheet" href="~/css/events.css" asp-append-version="true" />
+    }
+    @if (needsOperationsCss)
+    {
+        <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+    }
     <link rel="stylesheet" href="~/css/app-shell.css" asp-append-version="true" />
 </head>
 <body class="d-flex flex-column min-vh-100 @area @shellClass @(isHome ? "cci-area-home" : null)">

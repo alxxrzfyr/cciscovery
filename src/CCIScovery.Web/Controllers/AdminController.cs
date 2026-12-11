@@ -60,23 +60,26 @@ public sealed partial class AdminController(
         var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)PageSize));
         page = Math.Clamp(page, 1, totalPages);
 
-        var events = await query
-            .OrderBy(e => e.StartDateUtc)
-            .ThenBy(e => e.EventId)
-            .Skip((page - 1) * PageSize)
-            .Take(PageSize)
-            .Select(e => new PendingEventModerationItemViewModel(
-                e.EventId,
-                e.Title,
-                e.Organization.Name,
-                e.Organization.ShortCode,
-                e.Category,
-                e.StartDateUtc,
-                e.EndDateUtc,
-                e.Capacity,
-                e.Venue
-            ))
-            .ToListAsync(cancellationToken);
+        var events =
+            count == 0
+                ? []
+                : await query
+                    .OrderBy(e => e.StartDateUtc)
+                    .ThenBy(e => e.EventId)
+                    .Skip((page - 1) * PageSize)
+                    .Take(PageSize)
+                    .Select(e => new PendingEventModerationItemViewModel(
+                        e.EventId,
+                        e.Title,
+                        e.Organization.Name,
+                        e.Organization.ShortCode,
+                        e.Category,
+                        e.StartDateUtc,
+                        e.EndDateUtc,
+                        e.Capacity,
+                        e.Venue
+                    ))
+                    .ToListAsync(cancellationToken);
 
         return View(
             new AdminPendingEventsViewModel
@@ -102,9 +105,13 @@ public sealed partial class AdminController(
         // (rejected), cancelled and completed events are excluded for every scope, past or future.
         var approved = db.Events.AsNoTracking().Where(e => e.Status == EventStatus.Approved);
 
-        var allCount = await approved.CountAsync(cancellationToken);
-        var upcomingCount = await approved.CountAsync(e => e.EndDateUtc >= nowUtc, cancellationToken);
-        var pastCount = allCount - upcomingCount;
+        var scopeCounts = await approved
+            .GroupBy(e => e.EndDateUtc >= nowUtc)
+            .Select(g => new { IsUpcoming = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        var upcomingCount = scopeCounts.Where(x => x.IsUpcoming).Sum(x => x.Count);
+        var pastCount = scopeCounts.Where(x => !x.IsUpcoming).Sum(x => x.Count);
+        var allCount = upcomingCount + pastCount;
 
         var scopedCount = normalizedScope switch
         {
@@ -115,41 +122,49 @@ public sealed partial class AdminController(
         var totalPages = Math.Max(1, (int)Math.Ceiling(scopedCount / (double)PageSize));
         page = Math.Clamp(page, 1, totalPages);
 
-        var ordered = normalizedScope switch
+        List<ApprovedEventItemViewModel> events;
+        if (scopedCount == 0)
         {
-            ApprovedEventScopes.Upcoming => approved
-                .Where(e => e.EndDateUtc >= nowUtc)
-                .OrderBy(e => e.StartDateUtc)
-                .ThenBy(e => e.EventId),
-            ApprovedEventScopes.Past => approved
-                .Where(e => e.EndDateUtc < nowUtc)
-                .OrderByDescending(e => e.EndDateUtc)
-                .ThenByDescending(e => e.StartDateUtc)
-                .ThenBy(e => e.EventId),
-            _ => approved
-                .OrderBy(e => e.EndDateUtc >= nowUtc ? 0 : 1)
-                .ThenBy(e => e.EndDateUtc >= nowUtc ? e.StartDateUtc : (DateTime?)null)
-                .ThenByDescending(e => e.EndDateUtc < nowUtc ? e.EndDateUtc : (DateTime?)null)
-                .ThenBy(e => e.EventId),
-        };
+            events = [];
+        }
+        else
+        {
+            var ordered = normalizedScope switch
+            {
+                ApprovedEventScopes.Upcoming => approved
+                    .Where(e => e.EndDateUtc >= nowUtc)
+                    .OrderBy(e => e.StartDateUtc)
+                    .ThenBy(e => e.EventId),
+                ApprovedEventScopes.Past => approved
+                    .Where(e => e.EndDateUtc < nowUtc)
+                    .OrderByDescending(e => e.EndDateUtc)
+                    .ThenByDescending(e => e.StartDateUtc)
+                    .ThenBy(e => e.EventId),
+                _ => approved
+                    .OrderBy(e => e.EndDateUtc >= nowUtc ? 0 : 1)
+                    .ThenBy(e => e.EndDateUtc >= nowUtc ? e.StartDateUtc : (DateTime?)null)
+                    .ThenByDescending(e => e.EndDateUtc < nowUtc ? e.EndDateUtc : (DateTime?)null)
+                    .ThenBy(e => e.EventId),
+            };
 
-        var events = await ordered
-            .Skip((page - 1) * PageSize)
-            .Take(PageSize)
-            .Select(e => new ApprovedEventItemViewModel(
-                e.EventId,
-                e.Title,
-                e.Organization.Name,
-                e.Organization.ShortCode,
-                e.Category,
-                e.StartDateUtc,
-                e.EndDateUtc,
-                e.Venue,
-                e.Capacity,
-                e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
-                e.EndDateUtc < nowUtc
-            ))
-            .ToListAsync(cancellationToken);
+            events = await ordered
+                .Skip((page - 1) * PageSize)
+                .Take(PageSize)
+                .Select(e => new ApprovedEventItemViewModel(
+                    e.EventId,
+                    e.Title,
+                    e.Organization.Name,
+                    e.Organization.ShortCode,
+                    e.Category,
+                    e.StartDateUtc,
+                    e.EndDateUtc,
+                    e.Venue,
+                    e.Capacity,
+                    e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
+                    e.EndDateUtc < nowUtc
+                ))
+                .ToListAsync(cancellationToken);
+        }
 
         return View(
             new AdminApprovedEventsViewModel

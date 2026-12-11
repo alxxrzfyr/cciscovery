@@ -63,10 +63,16 @@ if (!builder.Environment.IsEnvironment("Testing"))
 {
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
         ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
-    builder.Services.AddDbContext<AppDbContext>(options =>
-        options.UseSqlServer(connectionString, sql =>
-            sql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(15), errorNumbersToAdd: null)
-        )
+    builder.Services.AddDbContextPool<AppDbContext>(
+        options =>
+            options.UseSqlServer(connectionString, sql =>
+                sql.EnableRetryOnFailure(
+                    maxRetryCount: 5,
+                    maxRetryDelay: TimeSpan.FromSeconds(15),
+                    errorNumbersToAdd: null
+                )
+            ),
+        poolSize: 128
     );
 }
 
@@ -306,8 +312,11 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddOutputCache(options =>
-    options.AddPolicy("PublicAnonymous", new AnonymousPublicOutputCachePolicy())
-);
+{
+    options.SizeLimit = 16 * 1024 * 1024;
+    options.MaximumBodySize = 256 * 1024;
+    options.AddPolicy("PublicAnonymous", new AnonymousPublicOutputCachePolicy());
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddControllersWithViews(options => options.Filters.Add<NoStoreAuthenticatedFilter>());
 
