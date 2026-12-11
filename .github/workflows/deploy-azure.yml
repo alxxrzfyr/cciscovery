@@ -137,7 +137,7 @@ jobs:
           health_body=$(curl --fail --silent --show-error --retry 8 --retry-delay 10 --retry-all-errors --max-time 25 "${BASE_URL}/health")
           echo "$health_body"
           echo "$health_body" | grep -q '"status":"Healthy"'
-          echo "$health_body" | grep -q '"database":"Healthy"'
+          echo "$health_body" | grep -q '"name":"database","status":"Healthy"'
 
           home_headers=$(curl --fail --silent --show-error --dump-header - --output /dev/null "${BASE_URL}/")
           echo "$home_headers" | grep -qi '^x-content-type-options:[[:space:]]*nosniff'

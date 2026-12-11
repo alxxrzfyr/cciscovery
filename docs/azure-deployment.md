@@ -68,6 +68,7 @@ In the [Azure Portal](https://portal.azure.com/) under your **Azure for Students
 | --- | --- | --- |
 | `Database__AutoMigrate` | `true` | Automatically applies EF Core migrations to Azure SQL on startup |
 | `Database__SeedOrganizations` | `true` | Populates the 8 canonical PUP CCIS organizations (`AWSCC`, `GDG`, `ASCII`, `IBITS`, `TPG`, `MCC`, `JBECP`, `CNCP`) without demo passwords |
+| `Database__SeedSampleEvents` | `true` *(optional)* | Seeds 6 PUP CCIS showcase events (5 approved + 1 pending review) on an empty database using your bootstrap Administrator account (no demo credentials) |
 | `Database__BootstrapAdminEmail` | `<your-admin-email>` | Creates your initial `Administrator` account on first boot |
 | `Database__BootstrapAdminPassword` | `<strong-password>` | Initial password (min 8 chars, upper, lower, digit, symbol) |
 | `Database__BootstrapAdminFullName` | `CCIScovery Administrator` | Display name for the initial Administrator account |

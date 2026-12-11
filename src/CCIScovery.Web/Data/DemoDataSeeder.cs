@@ -121,6 +121,130 @@ public static class DemoDataSeeder
         }
     }
 
+    /// <summary>Idempotently seeds approved showcase events without creating demo accounts or passwords.</summary>
+    public static async Task EnsureSampleEventsAsync(
+        IServiceProvider services,
+        CancellationToken cancellationToken = default
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await EnsureOrganizationsAsync(services, cancellationToken);
+
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await db.Events.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var creator = (await users.GetUsersInRoleAsync(AppRoles.Administrator)).OrderBy(u => u.Id).FirstOrDefault();
+        if (creator is null)
+        {
+            return;
+        }
+
+        var byCode = await db.Organizations.ToDictionaryAsync(o => o.ShortCode, cancellationToken);
+        if (
+            !byCode.TryGetValue("AWSCC", out var awscc)
+            || !byCode.TryGetValue("GDG", out var gdg)
+            || !byCode.TryGetValue("ASCII", out var ascii)
+            || !byCode.TryGetValue("TPG", out var tpg)
+            || !byCode.TryGetValue("IBITS", out var ibits)
+            || !byCode.TryGetValue("MCC", out var mcc)
+        )
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        const string map =
+            "https://www.google.com/maps/search/?api=1&query=Polytechnic+University+of+the+Philippines+Sta.+Mesa";
+
+        db.Events.AddRange(
+            Evt(
+                awscc,
+                creator,
+                "AWS Cloud Practitioner Study Jam",
+                "Hands-on review session for the AWS Cloud Practitioner exam, with practice questions and a guided console lab.",
+                EventCategory.Workshop,
+                EventType.OnSite,
+                now.AddDays(5),
+                "PUP Main Campus, CCIS Computer Laboratory 1",
+                map,
+                40,
+                EventStatus.Approved
+            ),
+            Evt(
+                gdg,
+                creator,
+                "Build with AI Workshop",
+                "Learn to prototype a small assistant with Google's AI tooling. Bring a laptop and a Google account.",
+                EventCategory.Workshop,
+                EventType.Hybrid,
+                now.AddDays(9),
+                "CCIS Audio-Visual Room and Google Meet",
+                map,
+                60,
+                EventStatus.Approved
+            ),
+            Evt(
+                ascii,
+                creator,
+                "Intro to Competitive Programming",
+                "A beginner seminar covering contest formats, common patterns and how to practice effectively.",
+                EventCategory.Seminar,
+                EventType.OnSite,
+                now.AddDays(12),
+                "PUP Main Campus, CCIS Seminar Room",
+                map,
+                50,
+                EventStatus.Approved
+            ),
+            Evt(
+                tpg,
+                creator,
+                FullEventTitle,
+                "A short build-a-thon where teams ship a campus-themed web app in one afternoon.",
+                EventCategory.Hackathon,
+                EventType.OnSite,
+                now.AddDays(14),
+                "PUP Main Campus, CCIS Innovation Hub",
+                map,
+                50,
+                EventStatus.Approved
+            ),
+            Evt(
+                ibits,
+                creator,
+                "Web Security Tech Talk",
+                "An online talk on the most common web vulnerabilities and how students can avoid them.",
+                EventCategory.TechTalk,
+                EventType.Online,
+                now.AddDays(20),
+                "Google Meet (link sent after registration)",
+                null,
+                100,
+                EventStatus.Approved
+            ),
+            Evt(
+                mcc,
+                creator,
+                PendingEventTitle,
+                "Submitted by the organization and waiting for administrator approval; it must not appear in discovery.",
+                EventCategory.CommunityEvent,
+                EventType.OnSite,
+                now.AddDays(25),
+                "PUP Main Campus, CCIS Lounge",
+                map,
+                30,
+                EventStatus.PendingApproval
+            )
+        );
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await EnsureRolesAsync(services, cancellationToken);
