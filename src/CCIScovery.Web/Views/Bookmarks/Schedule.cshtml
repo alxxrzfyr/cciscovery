@@ -38,7 +38,7 @@ else
                         <span class="cci-date-stamp-year">@starts.ToString("yyyy", CultureInfo.InvariantCulture)</span>
                     </time>
                     <div class="cci-student-poster">
-                        <partial name="_EventPoster" model="(item.EventId, item.Title)" />
+                        <partial name="_EventPoster" model="(item.EventId, item.Title, item.PosterPath)" />
                     </div>
                     <div class="cci-student-row-content">
                         <p class="small text-muted mb-1 text-break">@item.OrganizationShortCode · @item.Venue</p>

@@ -414,3 +414,446 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+
+// App essentials: navigation progress, loading skeletons, pending submit buttons,
+// toast feedback and the live poster preview. All CSP-safe (no inline script or style).
+document.addEventListener("DOMContentLoaded", () => {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const main = document.getElementById("main-content");
+
+  const bar = document.createElement("div");
+  bar.className = "cci-nav-progress";
+  bar.setAttribute("aria-hidden", "true");
+  document.body.appendChild(bar);
+
+  let skeletonTimer = 0;
+  let pendingTimer = 0;
+
+  const clearSkeleton = () => {
+    window.clearTimeout(skeletonTimer);
+    if (!main) {
+      return;
+    }
+    main.classList.remove("cci-is-navigating");
+    main.removeAttribute("aria-busy");
+    main.querySelectorAll(":scope > .cci-skeleton-host").forEach((node) => node.remove());
+  };
+
+  const clearPending = () => {
+    document.querySelectorAll("form[data-submitting]").forEach((form) => form.removeAttribute("data-submitting"));
+    document.querySelectorAll("[data-pending]").forEach((button) => {
+      button.removeAttribute("data-pending");
+      button.removeAttribute("aria-busy");
+      button.classList.remove("is-pending");
+    });
+  };
+
+  const resetNavigation = () => {
+    window.clearTimeout(pendingTimer);
+    bar.classList.remove("is-active");
+    clearSkeleton();
+    clearPending();
+  };
+
+  // A page restored from the back/forward cache must never keep a loading state.
+  window.addEventListener("pageshow", resetNavigation);
+
+  const skeletonFor = (url) => {
+    if (url.origin !== window.location.origin) {
+      return null;
+    }
+    if (/^\/Events\/Details\/\d+\/?$/i.test(url.pathname)) {
+      return "cci-skeleton-details";
+    }
+    if (/^\/Events\/?$/i.test(url.pathname)) {
+      return "cci-skeleton-list";
+    }
+    return null;
+  };
+
+  const startNavigation = (skeletonId) => {
+    bar.classList.add("is-active");
+    // Safety net: a download or a cancelled navigation never leaves the page stuck.
+    window.clearTimeout(pendingTimer);
+    pendingTimer = window.setTimeout(resetNavigation, 12000);
+
+    const template = skeletonId ? document.getElementById(skeletonId) : null;
+    if (!main || !(template instanceof HTMLTemplateElement)) {
+      return;
+    }
+    window.clearTimeout(skeletonTimer);
+    // A short delay keeps fast page loads from flashing a skeleton.
+    skeletonTimer = window.setTimeout(() => {
+      clearSkeleton();
+      const host = document.createElement("div");
+      host.className = "cci-skeleton-host";
+      host.setAttribute("role", "status");
+      host.setAttribute("aria-label", "Loading");
+      host.appendChild(template.content.cloneNode(true));
+      main.appendChild(host);
+      main.classList.add("cci-is-navigating");
+      main.setAttribute("aria-busy", "true");
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }, 140);
+  };
+
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!(link instanceof HTMLAnchorElement)) {
+      return;
+    }
+    const href = link.getAttribute("href") || "";
+    if (href.startsWith("#") || link.hasAttribute("download") || (link.target && link.target !== "_self")) {
+      return;
+    }
+    if (link.closest("[data-bs-toggle], [data-no-progress]")) {
+      return;
+    }
+    const url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin || !/^https?:$/.test(url.protocol)) {
+      return;
+    }
+    // Same document with a different fragment: the browser only scrolls.
+    if (url.pathname === window.location.pathname && url.search === window.location.search) {
+      return;
+    }
+    startNavigation(skeletonFor(url));
+  });
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) {
+      return;
+    }
+    if (form.hasAttribute("data-submitting")) {
+      event.preventDefault();
+      return;
+    }
+    if (event.defaultPrevented || (form.target && form.target !== "_self")) {
+      return;
+    }
+    if (!form.noValidate && !form.checkValidity()) {
+      return;
+    }
+    form.setAttribute("data-submitting", "");
+    const submitter = event.submitter instanceof HTMLElement ? event.submitter : form.querySelector('[type="submit"]');
+    if (submitter instanceof HTMLElement) {
+      submitter.setAttribute("data-pending", "");
+      submitter.setAttribute("aria-busy", "true");
+      submitter.classList.add("is-pending");
+    }
+    const method = (form.getAttribute("method") || "get").toLowerCase();
+    startNavigation(method === "get" ? skeletonFor(new URL(form.action || window.location.href, window.location.href)) : null);
+  });
+
+  document.querySelectorAll("[data-toast]").forEach((toast) => {
+    let timer = 0;
+    const close = () => {
+      window.clearTimeout(timer);
+      toast.classList.add("is-leaving");
+      window.setTimeout(() => toast.remove(), reduceMotion ? 0 : 220);
+    };
+    const dismiss = toast.querySelector("[data-toast-dismiss]");
+    if (dismiss) {
+      dismiss.addEventListener("click", close);
+    }
+    toast.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        close();
+      }
+    });
+    let remaining = Number.parseInt(toast.getAttribute("data-toast-autodismiss") || "0", 10);
+    if (!Number.isFinite(remaining) || remaining <= 0) {
+      return;
+    }
+    let startedAt = Date.now();
+    const resume = () => {
+      window.clearTimeout(timer);
+      startedAt = Date.now();
+      timer = window.setTimeout(close, Math.max(remaining, 1500));
+    };
+    const pause = () => {
+      window.clearTimeout(timer);
+      remaining -= Date.now() - startedAt;
+    };
+    toast.addEventListener("mouseenter", pause);
+    toast.addEventListener("mouseleave", resume);
+    toast.addEventListener("focusin", pause);
+    toast.addEventListener("focusout", resume);
+    resume();
+  });
+
+  document.querySelectorAll("[data-poster-studio]").forEach((form) => {
+    const preview = form.querySelector("[data-poster-preview]");
+    if (!(form instanceof HTMLFormElement) || !(preview instanceof HTMLElement)) {
+      return;
+    }
+    const posterTitle = preview.querySelector(".cci-poster-title");
+    const field = (name) => form.elements.namedItem(name);
+    const set = (key, value) => {
+      preview.querySelectorAll(`[data-preview="${key}"]`).forEach((node) => {
+        node.textContent = value;
+      });
+    };
+    const text = (name, fallback) => {
+      const input = field(name);
+      return input instanceof HTMLInputElement && input.value.trim() ? input.value.trim() : fallback;
+    };
+    const option = (name, fallback) => {
+      const select = field(name);
+      return select instanceof HTMLSelectElement && select.value ? select.options[select.selectedIndex].text : fallback;
+    };
+    const day = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+    const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+
+    const sync = () => {
+      const title = text("Title", "Your event title");
+      set("title", title);
+      if (posterTitle) {
+        posterTitle.textContent = title;
+        posterTitle.classList.toggle("cci-poster-title-small", title.length > 85);
+        posterTitle.classList.toggle("cci-poster-title-medium", title.length > 48 && title.length <= 85);
+      }
+      set("category", option("Category", "Category"));
+      set("type", option("EventType", "Event type"));
+      set("venue", text("Venue", "Venue"));
+      const start = field("StartDateLocal");
+      let schedule = "Date and time";
+      if (start instanceof HTMLInputElement && start.value) {
+        const date = new Date(start.value);
+        if (!Number.isNaN(date.getTime())) {
+          schedule = `${day.format(date)} at ${time.format(date)}`;
+        }
+      }
+      set("schedule", schedule);
+    };
+
+    form.addEventListener("input", sync);
+    form.addEventListener("change", sync);
+
+    // Poster upload: instant local preview of a PNG, JPG or WebP file (blob: URL), drag and drop onto the frame,
+    // and a quiet Remove that returns to the saved poster or the generated artwork. The server re-validates everything.
+    const frame = preview.querySelector("[data-poster-frame]");
+    const photo = preview.querySelector("[data-poster-photo]");
+    const upload = preview.querySelector("[data-poster-upload]");
+    const fileInput = preview.querySelector("[data-poster-input]");
+    if (
+      !(frame instanceof HTMLElement) ||
+      !(photo instanceof HTMLImageElement) ||
+      !(upload instanceof HTMLElement) ||
+      !(fileInput instanceof HTMLInputElement)
+    ) {
+      return;
+    }
+
+    const removeButton = upload.querySelector("[data-poster-remove]");
+    const removeFlag = upload.querySelector("[data-poster-remove-flag]");
+    const pickLabel = upload.querySelector("[data-poster-pick-label]");
+    const titleNode = upload.querySelector("[data-poster-upload-title]");
+    const hintNode = upload.querySelector("[data-poster-upload-hint]");
+    const dot = upload.querySelector("[data-poster-dot]");
+    const message = preview.querySelector("[data-poster-message]");
+    const serverError = preview.querySelector('[data-valmsg-for="PosterFile"]');
+    const savedSrc = upload.dataset.savedSrc || "";
+    const defaultHint = hintNode ? hintNode.textContent : "";
+    const maxBytes = 5 * 1024 * 1024;
+    const types = { "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"] };
+    let objectUrl = "";
+    let lastGoodFiles = null;
+
+    const revoke = () => {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = "";
+      }
+    };
+    const say = (text, tone) => {
+      if (!message) {
+        return;
+      }
+      message.textContent = text;
+      if (tone) {
+        message.dataset.tone = tone;
+      } else {
+        delete message.dataset.tone;
+      }
+    };
+    const clearServerError = () => {
+      if (serverError) {
+        serverError.textContent = "";
+      }
+    };
+    const size = (bytes) =>
+      bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    const removingSaved = () => removeFlag instanceof HTMLInputElement && removeFlag.value === "true";
+
+    const render = (src, title, hint) => {
+      const hasPhoto = Boolean(src);
+      if (hasPhoto) {
+        photo.src = src;
+      } else {
+        photo.removeAttribute("src");
+      }
+      photo.hidden = !hasPhoto;
+      frame.classList.toggle("has-photo", hasPhoto);
+      if (!reduceMotion) {
+        frame.classList.remove("is-revealing");
+        void frame.offsetWidth;
+        frame.classList.add("is-revealing");
+      }
+      if (removeButton instanceof HTMLElement) {
+        removeButton.hidden = !hasPhoto;
+      }
+      if (pickLabel) {
+        pickLabel.textContent = hasPhoto ? "Change poster" : "Upload poster";
+      }
+      if (titleNode) {
+        titleNode.textContent = title;
+      }
+      if (hintNode) {
+        hintNode.textContent = hint;
+      }
+      if (dot) {
+        dot.classList.toggle("has-photo", hasPhoto);
+      }
+    };
+    const renderFallback = () => {
+      if (savedSrc && !removingSaved()) {
+        render(savedSrc, "Custom poster", defaultHint);
+      } else {
+        render("", "Generated artwork", defaultHint);
+      }
+    };
+
+    const problemWith = (file) => {
+      const name = file.name.toLowerCase();
+      const extension = name.includes(".") ? name.slice(name.lastIndexOf(".")) : "";
+      const allowedExtension = Object.values(types).some((list) => list.includes(extension));
+      if (!allowedExtension || (file.type && !(file.type in types))) {
+        return "Choose a PNG, JPG, or WebP image.";
+      }
+      if (file.size === 0) {
+        return "That file is empty. Choose another image.";
+      }
+      if (file.size > maxBytes) {
+        return `That image is ${size(file.size)}. Posters can be up to 5 MB.`;
+      }
+      return "";
+    };
+
+    const usePoster = (file) => {
+      revoke();
+      objectUrl = URL.createObjectURL(file);
+      if (removeFlag instanceof HTMLInputElement) {
+        removeFlag.value = "false";
+      }
+      clearServerError();
+      say("", "");
+      render(objectUrl, file.name, `${size(file.size)} · ready to save`);
+    };
+
+    const restoreInput = () => {
+      try {
+        if (lastGoodFiles) {
+          fileInput.files = lastGoodFiles;
+        } else {
+          fileInput.value = "";
+        }
+      } catch {
+        fileInput.value = "";
+      }
+    };
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        lastGoodFiles = null;
+        revoke();
+        renderFallback();
+        return;
+      }
+      const problem = problemWith(file);
+      if (problem) {
+        restoreInput();
+        say(problem, "error");
+        return;
+      }
+      lastGoodFiles = fileInput.files;
+      usePoster(file);
+    });
+
+    if (removeButton instanceof HTMLButtonElement) {
+      removeButton.addEventListener("click", () => {
+        const hadSelection = Boolean(fileInput.files && fileInput.files.length);
+        fileInput.value = "";
+        lastGoodFiles = null;
+        revoke();
+        clearServerError();
+        if (hadSelection && savedSrc && !removingSaved()) {
+          render(savedSrc, "Custom poster", defaultHint);
+          say("", "");
+        } else {
+          if (savedSrc && removeFlag instanceof HTMLInputElement) {
+            removeFlag.value = "true";
+          }
+          render("", "Generated artwork", defaultHint);
+          say(savedSrc ? "The saved poster will be removed when you save." : "", "");
+        }
+        fileInput.focus({ preventScroll: true });
+      });
+    }
+
+    frame.addEventListener("click", () => fileInput.click());
+
+    const hasFiles = (event) =>
+      Boolean(event.dataTransfer && Array.from(event.dataTransfer.types || []).includes("Files"));
+    ["dragenter", "dragover"].forEach((type) => {
+      frame.addEventListener(type, (event) => {
+        if (!hasFiles(event)) {
+          return;
+        }
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        frame.classList.add("is-dragging");
+      });
+    });
+    ["dragleave", "dragend"].forEach((type) => {
+      frame.addEventListener(type, (event) => {
+        if (!(event.relatedTarget instanceof Node) || !frame.contains(event.relatedTarget)) {
+          frame.classList.remove("is-dragging");
+        }
+      });
+    });
+    frame.addEventListener("drop", (event) => {
+      if (!hasFiles(event)) {
+        return;
+      }
+      event.preventDefault();
+      frame.classList.remove("is-dragging");
+      const file = event.dataTransfer.files[0];
+      if (!file) {
+        return;
+      }
+      const problem = problemWith(file);
+      if (problem) {
+        say(problem, "error");
+        return;
+      }
+      try {
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        fileInput.files = transfer.files;
+      } catch {
+        say("Drag and drop isn't supported here. Use Upload poster instead.", "error");
+        return;
+      }
+      lastGoodFiles = fileInput.files;
+      usePoster(file);
+    });
+
+    window.addEventListener("pagehide", revoke);
+  });
+});

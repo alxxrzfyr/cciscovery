@@ -1,0 +1,29 @@
+@model string
+@* Line icons for the Admin console: 20px grid, 1.5 stroke, colour inherited from the text role. *@
+<svg class="cci-admin-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    @switch (Model)
+    {
+        case "calendar":
+            <rect x="3" y="4.5" width="14" height="12.5" rx="2" />
+            <path d="M3 8.5h14M7 2.75v3.5M13 2.75v3.5" />
+            break;
+        case "pin":
+            <path d="M10 17.5s5.5-4.9 5.5-9.25a5.5 5.5 0 0 0-11 0c0 4.35 5.5 9.25 5.5 9.25Z" />
+            <circle cx="10" cy="8.25" r="2" />
+            break;
+        case "people":
+            <circle cx="8" cy="7" r="3" />
+            <path d="M2.5 16.5a5.5 5.5 0 0 1 11 0M13 4.3a3 3 0 0 1 0 5.4M15 12a5 5 0 0 1 2.5 4.5" />
+            break;
+        case "mail":
+            <rect x="2.75" y="4.5" width="14.5" height="11" rx="2" />
+            <path d="m3.5 5.75 6.5 4.75 6.5-4.75" />
+            break;
+        case "arrow":
+            <path d="M6.5 13.5l7-7M8 6.5h5.5V12" />
+            break;
+        case "chevron":
+            <path d="m7.5 5 5 5-5 5" />
+            break;
+    }
+</svg>

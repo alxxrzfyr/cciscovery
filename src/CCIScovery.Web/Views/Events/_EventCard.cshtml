@@ -1,0 +1,62 @@
+@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.EventCardViewModel
+@{
+    // One row inside a day sheet: time | title + meta + description over a seats/actions footer | big square poster.
+    // The body and footer wrappers are display:contents everywhere except the desktop /Events layout, where they
+    // become the middle editorial column; the campus landing and phones keep their original grid placement.
+    var e = Model;
+    var starts = PhilippineTime.ToLocal(e.StartDateUtc);
+    var ends = PhilippineTime.ToLocal(e.EndDateUtc);
+    string Stamp(DateTime local) => new DateTimeOffset(local.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+    var endFormat = starts.Date == ends.Date ? "h:mm tt" : "MMM d, h:mm tt";
+    var seats = e.RemainingSeats;
+    var isFull = seats == 0;
+    var isLow = !isFull && seats <= 10;
+    var isStudent = User.IsInRole(AppRoles.Student);
+    var closed = !e.IsRegistered && !e.RegistrationOpen && !isFull;
+    var state = isFull ? " is-full" : closed ? " is-closed" : isLow ? " is-low" : null;
+    var seatText = closed ? "Closed" : isLow ? $"{seats} left" : $"{seats} {(seats == 1 ? "seat" : "seats")}";
+}
+<article class="cci-sheet-row@(isFull ? " is-full" : "")@(isStudent ? " has-actions" : "")">
+    <p class="cci-sheet-time">
+        <time class="cci-sheet-start" datetime="@Stamp(starts)">@starts.ToString("h:mm tt", CultureInfo.InvariantCulture)</time>
+        <span class="cci-sheet-end">to <time datetime="@Stamp(ends)">@ends.ToString(endFormat, CultureInfo.InvariantCulture)</time></span>
+    </p>
+    <div class="cci-sheet-body">
+        <div class="cci-sheet-main">
+            <h3 class="cci-sheet-title"><a class="cci-ev-link" asp-controller="Events" asp-action="Details" asp-route-id="@e.EventId">@e.Title</a></h3>
+            <p class="cci-sheet-meta"><span title="@e.OrganizationName">@e.OrganizationShortCode</span> <span aria-hidden="true">&middot;</span> @e.Venue<span class="cci-sheet-meta-extra"> <span aria-hidden="true">&middot;</span> @e.Category.Label() <span aria-hidden="true">&middot;</span> @e.EventType.Label()</span></p>
+            @if (!string.IsNullOrWhiteSpace(e.Description))
+            {
+                <p class="cci-sheet-desc">@e.Description</p>
+            }
+        </div>
+        <div class="cci-sheet-foot">
+    <p class="cci-sheet-seats@(state)">
+        <span class="cci-sheet-dot" aria-hidden="true"></span>
+        @if (isFull)
+        {
+            <span>Full</span>
+        }
+        else
+        {
+            <span class="visually-hidden">@seats of @e.Capacity seats left</span>
+            <span aria-hidden="true">@seatText</span>
+            @if (closed)
+            {
+                <span class="visually-hidden">Registration closed</span>
+            }
+        }
+    </p>
+    @if (isStudent)
+    {
+        <div class="cci-sheet-actions">
+            <partial name="_EventCardActions" model="e" />
+        </div>
+    }
+        </div>
+    </div>
+    <div class="cci-sheet-poster">
+        <partial name="_EventPoster" model="(e.EventId, e.Title, e.PosterPath)" />
+    </div>
+</article>

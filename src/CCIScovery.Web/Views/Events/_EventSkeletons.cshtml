@@ -1,0 +1,97 @@
+@* Loading skeletons. site.js clones one of these into <main> while the next Events page loads,
+   so the layout appears at once in the exact geometry of the grouped day sheets and details page. *@
+<template id="cci-skeleton-list">
+    <div class="cci-discover cci-sheet-page" aria-hidden="true">
+        <div class="cci-skeleton-head">
+            <div class="cci-skeleton cci-skeleton-line is-display"></div>
+            <div class="cci-skeleton cci-skeleton-line is-short"></div>
+            <div class="cci-skeleton cci-sheet-skel-search"></div>
+            <div class="cci-sheet-skel-cats">
+                @for (var i = 0; i < 5; i++)
+                {
+                    <div class="cci-skeleton cci-sheet-skel-cat"></div>
+                }
+            </div>
+        </div>
+        <div class="cci-sheet-feed">
+            @for (var day = 0; day < 2; day++)
+            {
+                <div class="cci-sheet">
+                    <div class="cci-sheet-head">
+                        <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-day"></div>
+                        <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-count"></div>
+                    </div>
+                    @for (var i = 0; i < (day == 0 ? 2 : 1); i++)
+                    {
+                        <div class="cci-sheet-row">
+                            <div class="cci-sheet-time">
+                                <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-start"></div>
+                                <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-end"></div>
+                            </div>
+                            <div class="cci-sheet-body">
+                                <div class="cci-sheet-main">
+                                    <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-title"></div>
+                                    <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-meta"></div>
+                                    <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-desc"></div>
+                                </div>
+                                <div class="cci-sheet-foot">
+                                    <div class="cci-sheet-seats">
+                                        <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-seats"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="cci-sheet-poster">
+                                <div class="cci-skeleton cci-sheet-skel-poster"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</template>
+<template id="cci-skeleton-details">
+    <div class="cci-evd" aria-hidden="true">
+        <div class="cci-evd-back">
+            <div class="cci-skeleton cci-skeleton-line cci-evd-skel-back"></div>
+        </div>
+        <div class="cci-evd-twin">
+            <div class="cci-evd-main">
+                <div class="cci-evd-head">
+                    <div class="cci-skeleton cci-skeleton-line cci-evd-skel-eyebrow"></div>
+                    <div class="cci-skeleton cci-evd-skel-title"></div>
+                    <div class="cci-skeleton cci-skeleton-line cci-evd-skel-host"></div>
+                    <div class="cci-evd-skel-about">
+                        <div class="cci-skeleton cci-skeleton-line"></div>
+                        <div class="cci-skeleton cci-skeleton-line is-mid"></div>
+                    </div>
+                </div>
+                <div class="cci-evd-sheet">
+                    @for (var i = 0; i < 4; i++)
+                    {
+                        <div class="cci-evd-row">
+                            <div class="cci-skeleton cci-skeleton-line cci-evd-skel-label"></div>
+                            <div class="cci-evd-value">
+                                <div class="cci-skeleton cci-skeleton-line cci-evd-skel-value"></div>
+                                @if (i < 3)
+                                {
+                                    <div class="cci-skeleton cci-skeleton-line cci-evd-skel-sub"></div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="cci-evd-side">
+                <div class="cci-evd-poster">
+                    <div class="cci-skeleton cci-evd-skel-poster"></div>
+                </div>
+                <div class="cci-evd-action">
+                    <div class="cci-skeleton cci-skeleton-line cci-evd-skel-status"></div>
+                    <div class="cci-skeleton cci-evd-skel-cta"></div>
+                    <div class="cci-skeleton cci-skeleton-line cci-evd-skel-more"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>

@@ -44,120 +44,142 @@
     var timeFormat = "h:mm tt";
     var endFormat = starts.Date == ends.Date ? timeFormat : "ddd, MMM d, h:mm tt";
     var isStudent = User.IsInRole(AppRoles.Student);
+    var isFull = Model.RemainingSeats == 0;
 }
 
-<div class="cci-event-page">
-    <a class="cci-event-back" href="~/Events#discovery"><span aria-hidden="true">&larr;</span> Discover events</a>
+<div class="cci-evd">
+    <a class="cci-evd-back" href="~/Events#discovery"><partial name="_EventIcon" model="@("back")" /> All events</a>
 
-    <article class="cci-event-profile" aria-labelledby="event-title">
-        <div class="cci-event-cover">
-            <partial name="_EventPoster" model="(Model.EventId, Model.Title)" />
-        </div>
+    <article class="cci-evd-twin" aria-labelledby="event-title">
+        <div class="cci-evd-main">
+            <div class="cci-evd-head">
+                <p class="cci-evd-eyebrow">@Model.OrganizationShortCode <span aria-hidden="true">&middot;</span> @Model.Category.Label() <span aria-hidden="true">&middot;</span> @Model.EventType.Label()</p>
+                <h1 id="event-title" class="cci-display cci-evd-title">@Model.Title</h1>
+                <p class="cci-evd-host">Hosted by <strong>@Model.OrganizationName</strong></p>
+                <section class="cci-evd-about" aria-labelledby="event-about-title">
+                    <h2 id="event-about-title" class="visually-hidden">About this event</h2>
+                    <p>@Model.Description</p>
+                </section>
+            </div>
 
-        <div class="cci-event-profile-content">
-            <header class="cci-event-profile-head">
-                <p class="cci-event-profile-category">@Model.Category.Label() <span aria-hidden="true">&middot;</span> @Model.EventType.Label()</p>
-                <h1 id="event-title" class="cci-display">@Model.Title</h1>
-                <p class="cci-event-profile-host">Hosted by <strong>@Model.OrganizationName</strong></p>
-            </header>
-
-            <dl class="cci-event-facts">
-                <div class="cci-event-fact cci-event-fact-time">
-                    <dt class="visually-hidden">Schedule</dt>
-                    <dd>
+            <dl class="cci-evd-sheet">
+                <div class="cci-evd-row">
+                    <dt class="cci-evd-label">When</dt>
+                    <dd class="cci-evd-value">
                         <strong>@starts.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)</strong>
-                        <span>
+                        <span class="cci-evd-sub">
                             <time datetime="@Stamp(starts)">@starts.ToString(timeFormat, CultureInfo.InvariantCulture)</time>
                             &ndash;
                             <time datetime="@Stamp(ends)">@ends.ToString(endFormat, CultureInfo.InvariantCulture)</time>
-                            <span class="cci-event-timezone">Philippine time</span>
+                            <span aria-hidden="true">&middot;</span> Philippine time
                         </span>
                     </dd>
                 </div>
-                <div class="cci-event-fact cci-event-fact-venue">
-                    <dt class="visually-hidden">Venue</dt>
-                    <dd>
+                <div class="cci-evd-row">
+                    <dt class="cci-evd-label">Where</dt>
+                    <dd class="cci-evd-value">
                         <strong>@Model.Venue</strong>
-                        @if (safeMapUrl is not null)
-                        {
-                            <a href="@safeMapUrl" target="_blank" rel="noopener noreferrer">Open in maps <span aria-hidden="true">&#8599;</span></a>
-                        }
+                        <span class="cci-evd-sub">
+                            @Model.EventType.Label()
+                            @if (safeMapUrl is not null)
+                            {
+                                <span aria-hidden="true">&middot;</span>
+                                <a href="@safeMapUrl" target="_blank" rel="noopener noreferrer">Open in maps <span aria-hidden="true">&#8599;</span></a>
+                            }
+                        </span>
+                    </dd>
+                </div>
+                <div class="cci-evd-row">
+                    <dt class="cci-evd-label">Seats</dt>
+                    <dd class="cci-evd-value">
+                        <strong class="cci-evd-seats@(isFull ? " is-full" : "")">@(isFull ? "Full" : $"{Model.RemainingSeats} of {Model.Capacity} seats left")</strong>
+                        <span class="cci-evd-sub">@Model.ConfirmedRegistrations of @Model.Capacity registered</span>
+                    </dd>
+                </div>
+                <div class="cci-evd-row">
+                    <dt class="cci-evd-label">Register by</dt>
+                    <dd class="cci-evd-value">
+                        <strong><time datetime="@Stamp(deadline)">@deadline.ToString("ddd, MMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)</time></strong>
                     </dd>
                 </div>
             </dl>
+        </div>
 
-            <section class="cci-event-registration" aria-labelledby="event-registration-title">
-                <header class="cci-event-registration-head">
-                    <h2 id="event-registration-title">Registration</h2>
-                    <span class="cci-event-seats">@(Model.RemainingSeats == 0 ? "Full" : $"{Model.RemainingSeats} of {Model.Capacity} seats left")</span>
-                </header>
-                <p class="cci-event-deadline">Register by <time datetime="@Stamp(deadline)">@deadline.ToString("ddd, MMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)</time></p>
+        <div class="cci-evd-side">
+            <div class="cci-evd-poster">
+                <partial name="_EventPoster" model="(Model.EventId, Model.Title, Model.PosterPath)" />
+            </div>
 
+            <section class="cci-evd-action" aria-labelledby="event-registration-title">
+                <h2 id="event-registration-title" class="visually-hidden">Registration</h2>
                 @if (isStudent && Model.IsRegistered && Model.CurrentRegistrationId is { } registrationId)
                 {
-                    <p class="cci-event-confirmation">You are registered for this event.</p>
-                    <a class="btn btn-cci-gold w-100" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@registrationId">View attendance ticket</a>
-                    <div class="cci-event-secondary">
-                        <form asp-controller="Registrations" asp-action="Cancel" asp-route-id="@registrationId" method="post">
-                            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-                            <button type="submit" class="btn btn-outline-danger w-100">Cancel registration</button>
-                        </form>
+                    <p class="cci-evd-status is-registered" role="status"><strong>You're registered</strong> <span aria-hidden="true">&middot;</span> @starts.ToString("ddd, MMM d", CultureInfo.InvariantCulture)</p>
+                    <a class="btn btn-cci-gold cci-evd-cta" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@registrationId">View ticket</a>
+                    <div class="cci-evd-more">
                         <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
                             <input type="hidden" name="eventId" value="@Model.EventId" />
                             <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-                            <button type="submit" class="btn btn-outline-secondary w-100 @(Model.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(Model.IsBookmarked ? "true" : "false")">
-                                @(Model.IsBookmarked ? "Remove bookmark" : "Bookmark this event")
-                            </button>
+                            <button type="submit" class="cci-evd-quiet @(Model.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(Model.IsBookmarked ? "true" : "false")">@(Model.IsBookmarked ? "Bookmarked" : "Bookmark")</button>
+                        </form>
+                        <a class="cci-evd-quiet" asp-controller="Registrations" asp-action="Mine">My registrations</a>
+                        <form asp-controller="Registrations" asp-action="Cancel" asp-route-id="@registrationId" method="post">
+                            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                            <button type="submit" class="cci-evd-quiet is-danger">Cancel registration</button>
                         </form>
                     </div>
-                    <a class="cci-event-registration-link" asp-controller="Registrations" asp-action="Mine">View my registrations</a>
                 }
                 else if (!Model.RegistrationOpen)
                 {
-                    <p class="cci-event-closed" role="status">Registration closed</p>
+                    <p class="cci-evd-status is-closed" role="status"><strong>Registration closed</strong>@(isFull ? " · All seats are taken" : null)</p>
                     @if (isStudent)
                     {
                         <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
                             <input type="hidden" name="eventId" value="@Model.EventId" />
                             <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-                            <button type="submit" class="btn btn-outline-secondary w-100 @(Model.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(Model.IsBookmarked ? "true" : "false")">
+                            <button type="submit" class="btn cci-evd-pill @(Model.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(Model.IsBookmarked ? "true" : "false")">
                                 @(Model.IsBookmarked ? "Remove bookmark" : "Bookmark this event")
                             </button>
                         </form>
                     }
-                }
-                else if (isStudent)
-                {
-                    <form asp-controller="Registrations" asp-action="Create" method="post">
-                        <input type="hidden" name="eventId" value="@Model.EventId" />
-                        <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-                        <button type="submit" class="btn btn-cci-gold w-100">Register for this event</button>
-                    </form>
-                    <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
-                        <input type="hidden" name="eventId" value="@Model.EventId" />
-                        <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-                        <button type="submit" class="btn btn-outline-secondary w-100 @(Model.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(Model.IsBookmarked ? "true" : "false")">
-                            @(Model.IsBookmarked ? "Remove bookmark" : "Bookmark this event")
-                        </button>
-                    </form>
-                }
-                else if (User.Identity?.IsAuthenticated == true)
-                {
-                    <p class="mb-0">Only student accounts can register for events.</p>
+                    else
+                    {
+                        <a class="btn cci-evd-pill" href="~/Events#discovery">Browse other events</a>
+                    }
                 }
                 else
                 {
-                    <a class="btn btn-cci-gold w-100" asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@Context.Request.Path">Sign in to register</a>
-                    <a class="cci-event-registration-link" asp-controller="Auth" asp-action="Register" asp-route-returnUrl="@Context.Request.Path">Create a student account</a>
+                    <p class="cci-evd-status"><strong>@Model.RemainingSeats @(Model.RemainingSeats == 1 ? "seat" : "seats") available</strong> <span aria-hidden="true">&middot;</span> Closes @deadline.ToString("ddd, MMM d", CultureInfo.InvariantCulture)</p>
+                    @if (isStudent)
+                    {
+                        <form asp-controller="Registrations" asp-action="Create" method="post">
+                            <input type="hidden" name="eventId" value="@Model.EventId" />
+                            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                            <button type="submit" class="btn btn-cci-gold cci-evd-cta">Register for this event</button>
+                        </form>
+                        <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
+                            <input type="hidden" name="eventId" value="@Model.EventId" />
+                            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                            <button type="submit" class="cci-evd-quiet @(Model.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(Model.IsBookmarked ? "true" : "false")">
+                                @(Model.IsBookmarked ? "Remove bookmark" : "Bookmark this event")
+                            </button>
+                        </form>
+                    }
+                    else if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <p class="cci-evd-note">Only student accounts can register for events.</p>
+                    }
+                    else
+                    {
+                        <a class="btn btn-cci-gold cci-evd-cta" asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@Context.Request.Path">Sign in to register</a>
+                        <a class="cci-evd-quiet" asp-controller="Auth" asp-action="Register" asp-route-returnUrl="@Context.Request.Path">Create a student account</a>
+                    }
                 }
             </section>
         </div>
-
-        <section class="cci-event-about" aria-labelledby="event-about-title">
-            <h2 id="event-about-title">About this event</h2>
-            <p>@Model.Description</p>
-        </section>
     </article>
 </div>
+
+<partial name="_EventSkeletons" />
 
 <!script type="application/ld+json">@Html.Raw(jsonLd)</!script>

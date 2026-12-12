@@ -1,0 +1,16 @@
+@using System.Globalization
+@model (DateTime StartUtc, DateTime EndUtc)
+@{
+    var starts = PhilippineTime.ToLocal(Model.StartUtc);
+    var ends = PhilippineTime.ToLocal(Model.EndUtc);
+    var culture = CultureInfo.InvariantCulture;
+    const string machine = "yyyy-MM-dd'T'HH:mm";
+}
+@if (starts.Date == ends.Date)
+{
+    <span><time datetime="@starts.ToString(machine, culture)">@starts.ToString("ddd, d MMM yyyy", culture) · @starts.ToString("h:mm tt", culture)</time> – <time datetime="@ends.ToString(machine, culture)">@ends.ToString("h:mm tt", culture)</time></span>
+}
+else
+{
+    <span><time datetime="@starts.ToString(machine, culture)">@starts.ToString("d MMM yyyy, h:mm tt", culture)</time> – <time datetime="@ends.ToString(machine, culture)">@ends.ToString("d MMM yyyy, h:mm tt", culture)</time></span>
+}
