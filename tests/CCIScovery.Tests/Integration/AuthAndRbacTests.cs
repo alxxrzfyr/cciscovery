@@ -18,6 +18,7 @@ public sealed class AuthAndRbacTests(CCIScoveryWebApplicationFactory factory)
             ["Email"] = email,
             ["Password"] = password,
             ["ConfirmPassword"] = password,
+            ["AcceptTerms"] = "true",
         };
 
     [Fact]
@@ -220,5 +221,26 @@ public sealed class AuthAndRbacTests(CCIScoveryWebApplicationFactory factory)
         var user = await users.FindByEmailAsync("prod.student@example.test");
         Assert.NotNull(user);
         Assert.True(await users.IsInRoleAsync(user, AppRoles.Student));
+    }
+
+    [Fact]
+    public async Task Register_requires_accepting_terms_and_privacy()
+    {
+        var client = factory.CreateNoRedirectClient();
+        var fields = RegistrationFields("no.terms@example.test");
+        fields.Remove("AcceptTerms");
+
+        var response = await client.PostFormAsync("/Auth/Register", fields, tokenFromPage: "/Auth/Register");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(response.IssuedAuthCookie());
+        Assert.Contains(
+            "You must agree to the Terms of Service and Privacy Notice.",
+            await response.Content.ReadAsStringAsync()
+        );
+
+        using var scope = factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert.Null(await users.FindByEmailAsync("no.terms@example.test"));
     }
 }

@@ -62,6 +62,7 @@ public sealed class AttendanceTests(CCIScoveryWebApplicationFactory factory)
                 ["Email"] = "attendance.student@example.test",
                 ["Password"] = "Valid@Pass1",
                 ["ConfirmPassword"] = "Valid@Pass1",
+                ["AcceptTerms"] = "true",
             },
             "/Auth/Register"
         );

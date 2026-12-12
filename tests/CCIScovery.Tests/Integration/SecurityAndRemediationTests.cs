@@ -338,6 +338,7 @@ public sealed class SecurityAndRemediationTests
                 ["Email"] = "return.student@example.test",
                 ["Password"] = "Valid@Pass1",
                 ["ConfirmPassword"] = "Valid@Pass1",
+                ["AcceptTerms"] = "true",
                 ["ReturnUrl"] = "/Schedule",
             },
             tokenFromPage: "/Auth/Register?returnUrl=%2FSchedule"
@@ -354,6 +355,7 @@ public sealed class SecurityAndRemediationTests
                 ["Email"] = "safe.student@example.test",
                 ["Password"] = "Valid@Pass1",
                 ["ConfirmPassword"] = "Valid@Pass1",
+                ["AcceptTerms"] = "true",
                 ["ReturnUrl"] = "https://evil.example/phish",
             },
             tokenFromPage: "/Auth/Register"
@@ -698,6 +700,7 @@ public sealed class SecurityAndRemediationTests
                     ["Email"] = targetEmail,
                     ["Password"] = "Attacker@Pass123!",
                     ["ConfirmPassword"] = "Attacker@Pass123!",
+                    ["AcceptTerms"] = "true",
                 },
                 "/Auth/Register"
             );

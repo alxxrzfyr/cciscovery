@@ -38,5 +38,16 @@ public sealed class RegisterViewModel
     ]
     public string ConfirmPassword { get; set; } = string.Empty;
 
+    [
+        Range(
+            typeof(bool),
+            "true",
+            "true",
+            ErrorMessage = "You must agree to the Terms of Service and Privacy Notice."
+        ),
+        Display(Name = "I agree to the Terms of Service and Privacy Notice")
+    ]
+    public bool AcceptTerms { get; set; }
+
     public string? ReturnUrl { get; set; }
 }

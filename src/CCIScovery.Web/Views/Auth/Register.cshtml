@@ -64,11 +64,15 @@
             <span asp-validation-for="ConfirmPassword" id="register-confirm-password-error" class="text-danger small" aria-live="polite"></span>
         </div>
 
-        <button type="submit" class="btn btn-cci-gold w-100 cci-auth-submit">Create account</button>
+        <div class="form-check mb-3">
+            <input asp-for="AcceptTerms" class="form-check-input" aria-describedby="register-terms-error" />
+            <label asp-for="AcceptTerms" class="form-check-label small text-muted">
+                I agree to the <a asp-controller="Info" asp-action="Terms">Terms of Service</a> and <a asp-controller="Info" asp-action="Privacy">Privacy Notice</a>.
+            </label>
+            <span asp-validation-for="AcceptTerms" id="register-terms-error" class="text-danger small d-block" aria-live="polite"></span>
+        </div>
 
-        <p class="small text-muted text-center mt-3 mb-0">
-            By creating an account, you agree to the <a asp-controller="Info" asp-action="Terms">Terms of Service</a> and <a asp-controller="Info" asp-action="Privacy">Privacy Notice</a>.
-        </p>
+        <button type="submit" class="btn btn-cci-gold w-100 cci-auth-submit">Create account</button>
     </form>
 
     <p class="small text-muted text-center mt-3 mb-0">
