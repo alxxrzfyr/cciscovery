@@ -64,6 +64,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
                 ["Email"] = "another.student@example.test",
                 ["Password"] = "Valid@Pass1",
                 ["ConfirmPassword"] = "Valid@Pass1",
+                ["AcceptTerms"] = "true",
             },
             "/Auth/Register"
         );

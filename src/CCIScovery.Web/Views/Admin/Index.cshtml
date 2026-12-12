@@ -17,25 +17,25 @@
 
 <section class="cci-operations-section" aria-labelledby="moderation-actions">
     <h2 id="moderation-actions">Moderation queues</h2>
-    <ul class="cci-operations-list">
-        <li class="cci-operations-row">
+    <ul class="cci-admin-grid cci-admin-grid-queues">
+        <li class="cci-admin-card cci-admin-queue">
             <div>
-                <h3>Event submissions</h3>
-                <p>@Model.PendingEvents awaiting review</p>
+                <h3 class="cci-admin-card-title">Event submissions</h3>
+                <p class="cci-admin-subtitle"><span class="cci-figure">@Model.PendingEvents</span> awaiting review</p>
             </div>
             <a class="btn btn-cci-gold" asp-action="PendingEvents">Review pending events</a>
         </li>
-        <li class="cci-operations-row">
+        <li class="cci-admin-card cci-admin-queue">
             <div>
-                <h3>Approved events</h3>
-                <p>@Model.ApprovedEvents approved, upcoming and past</p>
+                <h3 class="cci-admin-card-title">Approved events</h3>
+                <p class="cci-admin-subtitle"><span class="cci-figure">@Model.ApprovedEvents</span> approved, upcoming and past</p>
             </div>
             <a class="btn btn-outline-secondary" asp-action="ApprovedEvents">View approved events</a>
         </li>
-        <li class="cci-operations-row">
+        <li class="cci-admin-card cci-admin-queue">
             <div>
-                <h3>Organization verification</h3>
-                <p>@Model.PendingOrganizations pending verification</p>
+                <h3 class="cci-admin-card-title">Organization verification</h3>
+                <p class="cci-admin-subtitle"><span class="cci-figure">@Model.PendingOrganizations</span> pending verification</p>
             </div>
             <a class="btn btn-outline-secondary" asp-action="Organizations">View organizations</a>
         </li>

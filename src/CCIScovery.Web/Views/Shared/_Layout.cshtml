@@ -28,13 +28,6 @@
         _ => "cci-area-public",
     };
     var isHome = currentController == "Events" && currentAction == "Index" && Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
-    var flashMessages = new[]
-    {
-        (Text: TempData["SuccessMessage"] as string, Style: "alert-success", Role: "status"),
-        (Text: TempData["ErrorMessage"] as string, Style: "alert-danger", Role: "alert"),
-        (Text: TempData["InfoMessage"] as string, Style: "alert-info", Role: "status")
-    };
-    var hasFlash = flashMessages.Any(m => !string.IsNullOrWhiteSpace(m.Text));
     var mainClass = isHome
         ? "flex-grow-1 cci-home-main pb-4"
         : "container flex-grow-1 py-4 py-lg-5";
@@ -49,7 +42,7 @@
     var accountRole = isAdmin ? "Administrator" : isOrg ? "Organization" : isStudent ? "Student" : "Signed in";
     var todayLabel = PhilippineTime.ToLocal(Clock.GetUtcNow().UtcDateTime).ToString("ddd, d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
     var inHelp = currentController == "Info";
-    var needsEventsCss = currentController is "Events" or "Bookmarks" or "Registrations";
+    var needsEventsCss = currentController is "Events" or "Bookmarks" or "Registrations" || ViewData["NeedsEventsCss"] is true;
     var needsOperationsCss = currentController is "Admin" or "Organizations" or "Attendance";
 }
 <!DOCTYPE html>
@@ -150,21 +143,7 @@
             </header>
 
             <main id="main-content" class="cci-app-content" tabindex="-1">
-                @if (hasFlash)
-                {
-                    <div class="cci-flash-stack">
-                        @foreach (var flash in flashMessages)
-                        {
-                            if (!string.IsNullOrWhiteSpace(flash.Text))
-                            {
-                                <div class="alert @flash.Style alert-dismissible fade show" role="@flash.Role">
-                                    @flash.Text
-                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
-                                </div>
-                            }
-                        }
-                    </div>
-                }
+                <partial name="_FlashToasts" />
                 @if (currentController == "Admin")
                 {
                     <div class="cci-admin-content">
@@ -200,21 +179,7 @@ else if (isAccountForm)
                 <a class="cci-auth-topline-link" href="~/Events">Explore events</a>
             </header>
             <main id="main-content" class="cci-auth-main" tabindex="-1">
-                @if (hasFlash)
-                {
-                    <div class="cci-flash-stack cci-auth-flash">
-                        @foreach (var flash in flashMessages)
-                        {
-                            if (!string.IsNullOrWhiteSpace(flash.Text))
-                            {
-                                <div class="alert @flash.Style alert-dismissible fade show" role="@flash.Role">
-                                    @flash.Text
-                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
-                                </div>
-                            }
-                        }
-                    </div>
-                }
+                <partial name="_FlashToasts" />
                 @RenderBody()
             </main>
             <nav class="cci-auth-legal" aria-label="Help and legal">
@@ -255,21 +220,7 @@ else
     </header>
 
     <main id="main-content" class="@mainClass" tabindex="-1">
-        @if (hasFlash)
-        {
-            <div class="cci-flash-stack">
-                @foreach (var flash in flashMessages)
-                {
-                    if (!string.IsNullOrWhiteSpace(flash.Text))
-                    {
-                        <div class="alert @flash.Style alert-dismissible fade show" role="@flash.Role">
-                            @flash.Text
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss message"></button>
-                        </div>
-                    }
-                }
-            </div>
-        }
+        <partial name="_FlashToasts" />
         @RenderBody()
     </main>
 

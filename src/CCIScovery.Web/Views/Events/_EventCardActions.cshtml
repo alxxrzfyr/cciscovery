@@ -1,0 +1,27 @@
+@model CCIScovery.Web.Models.ViewModels.EventCardViewModel
+@{
+    var e = Model;
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+}
+<div class="cci-ev-actions">
+    <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
+        <input type="hidden" name="eventId" value="@e.EventId" />
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+        <button type="submit" class="btn cci-ev-save @(e.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(e.IsBookmarked ? "true" : "false")" aria-label="@(e.IsBookmarked ? $"Remove bookmark for {e.Title}" : $"Bookmark {e.Title}")">
+            <partial name="_EventIcon" model="@("bookmark")" />
+            <span class="visually-hidden">@(e.IsBookmarked ? "Saved" : "Bookmark")</span>
+        </button>
+    </form>
+    @if (e.IsRegistered && e.CurrentRegistrationId is { } registrationId)
+    {
+        <a class="btn btn-cci-gold cci-ev-cta" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@registrationId">View ticket</a>
+    }
+    else if (e.RegistrationOpen)
+    {
+        <form asp-controller="Registrations" asp-action="Create" method="post">
+            <input type="hidden" name="eventId" value="@e.EventId" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <button type="submit" class="btn btn-cci-gold cci-ev-cta">Register</button>
+        </form>
+    }
+</div>

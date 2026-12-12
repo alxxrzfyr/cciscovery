@@ -49,6 +49,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(e => e.Description).IsRequired().HasMaxLength(4000);
             entity.Property(e => e.Venue).IsRequired().HasMaxLength(250);
             entity.Property(e => e.VenueMapUrl).HasMaxLength(500);
+            entity.Property(e => e.PosterPath).HasMaxLength(300);
             entity.Property(e => e.Category).HasConversion<string>().HasMaxLength(32);
             entity.Property(e => e.EventType).HasConversion<string>().HasMaxLength(32);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(32);

@@ -10,7 +10,7 @@ namespace CCIScovery.Web.Data;
 /// Ensures required RBAC roles always exist and optionally seeds idempotent local-development data
 /// (sample organizations, three demo accounts, and sample events). Demo data is never enabled in Production.
 /// </summary>
-public static class DemoDataSeeder
+public static partial class DemoDataSeeder
 {
     public const string AdminEmail = "admin@cciscovery.local";
     public const string AdminPassword = "Admin@123!";
@@ -98,7 +98,11 @@ public static class DemoDataSeeder
         {
             if (!await users.IsInRoleAsync(existing, AppRoles.Administrator))
             {
-                Ensure(await users.AddToRoleAsync(existing, AppRoles.Administrator));
+                var logger = scope.ServiceProvider.GetService<ILoggerFactory>()?.CreateLogger(typeof(DemoDataSeeder));
+                if (logger is not null)
+                {
+                    LogBootstrapAdminMissingRole(logger);
+                }
             }
             return;
         }
@@ -467,4 +471,10 @@ public static class DemoDataSeeder
             );
         }
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Bootstrap administrator account already exists without Administrator role; skipping role assignment."
+    )]
+    private static partial void LogBootstrapAdminMissingRole(ILogger logger);
 }

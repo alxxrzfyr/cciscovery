@@ -391,11 +391,6 @@
   letter-spacing: -0.04em;
 }
 
-.cci-shell-app .cci-event-feed,
-.cci-shell-app .cci-event-page {
-  margin-inline: 0;
-}
-
 .cci-shell-app .cci-info-doc {
   margin-inline: 0;
 }
@@ -1374,73 +1369,7 @@
   padding: clamp(1rem, 3vw, 1.5rem);
 }
 
-/* Discovery */
-.cci-shell-app .cci-event-feed,
-.cci-shell-app .cci-event-page {
-  max-inline-size: 64rem;
-}
-
-.cci-event-feed-head {
-  margin-block-end: 0.875rem;
-}
-
-.cci-event-filter-details {
-  margin-block-start: 0;
-}
-
-.cci-event-feed-meta {
-  min-block-size: 2rem;
-  margin-block: 0.375rem 0.625rem;
-}
-
-.cci-event-day + .cci-event-day {
-  margin-block-start: 0.875rem;
-}
-
-.cci-feed-event {
-  row-gap: 0.25rem;
-}
-
-.cci-feed-event-actions {
-  margin-block-start: 0.25rem;
-}
-
-@media (min-width: 768px) {
-  .cci-feed-event:has(.cci-feed-event-actions) {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
-  }
-
-  .cci-feed-event:has(.cci-feed-event-actions) .cci-feed-event-actions {
-    grid-column: 2;
-    grid-row: 1;
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    margin-block-start: 0;
-    min-inline-size: 6.5rem;
-  }
-
-  .cci-feed-event:has(.cci-feed-event-actions) .cci-feed-event-actions .btn {
-    inline-size: 100%;
-  }
-
-  .cci-feed-event:has(.cci-feed-event-actions) .cci-feed-event-thumb {
-    grid-column: 3;
-    grid-row: 1;
-    inline-size: 5.5rem;
-  }
-}
-
-.cci-shell-app .cci-event-feed-head h1,
-.cci-shell-app .cci-event-page h1.cci-display {
-  font-size: clamp(2rem, 3.4vw, 2.75rem);
-}
-
 /* ---------- Content width: full content area, single-column cards (landing feed stays centered) ---------- */
-.cci-event-feed:not(.cci-event-feed-landing),
-.cci-shell-app .cci-event-feed:not(.cci-event-feed-landing),
-.cci-shell-app .cci-event-page,
 .cci-shell-app .cci-operations-editor {
   max-inline-size: none;
 }
@@ -1554,85 +1483,31 @@
   }
 }
 
-/* ---------- Discover filters: always visible, compact inline bar (all roles) ---------- */
-.cci-event-filter-panel {
-  margin-block-start: 0.5rem;
-}
-
-.cci-event-filter-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 0.85fr) auto;
-  align-items: end;
-  gap: 0.5rem 0.625rem;
-  padding: 0.5rem 0.625rem 0.625rem;
-  border: 1px solid var(--cci-border);
-  border-radius: var(--cci-control-radius);
-  background: var(--cci-glass);
-  font-size: 0.8125rem;
-}
-
-.cci-event-filter-fields .form-label {
-  margin-block-end: 0.2rem;
-  color: var(--cci-text-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 1.2;
-}
-
-.cci-event-filter-fields :is(.form-select, .form-control) {
-  min-block-size: 2.25rem;
-  block-size: 2.25rem;
-  padding-block: 0.25rem;
-  padding-inline: 0.625rem;
-  border-color: rgb(213 224 242 / 22%);
-  background-color: var(--cci-input-bg);
-  color: var(--cci-text);
-  font-size: 0.8125rem;
-  line-height: 1.3;
-}
-
-.cci-event-filter-fields .form-select {
-  padding-inline-end: 1.75rem;
-  background-position: right 0.5rem center;
-  background-size: 0.75rem;
-}
-
-.cci-event-filter-fields .btn {
-  min-block-size: 2.25rem;
-  block-size: 2.25rem;
-  padding: 0.25rem 0.875rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  justify-self: start;
-}
-
-@media (max-width: 767.98px) {
-  .cci-event-filter-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    padding: 0.5rem;
-  }
-
-  .cci-event-filter-fields > div:nth-child(-n + 2) {
-    grid-column: 1 / -1;
-  }
-
-  .cci-event-filter-fields .btn {
-    grid-column: 1 / -1;
-    inline-size: 100%;
-  }
-}
-
-/* ---------- Footer: calm surface, hairline top edge, architectural link grid ---------- */
+/* ---------- Footer: seamless blend from Upcoming Events canvas into card surface ---------- */
 .cci-site-footer {
-  padding: 3.5rem 0 2.25rem;
-  border-top: 1px solid rgb(255 255 255 / 8%);
-  background: #0d0d0f;
-  color: #a3a3a8;
+  position: relative;
+  margin-block-start: 4.5rem;
+  padding: 4rem 0 2.5rem;
+  background:
+    radial-gradient(65% 90% at 50% 0%, rgb(255 255 255 / 2.5%), transparent 70%),
+    linear-gradient(180deg, var(--cci-canvas) 0%, #161618 38%, #171717 100%);
+  color: rgb(255 255 255 / 62%);
   font-size: 0.875rem;
+}
+
+.cci-site-footer::before {
+  position: absolute;
+  inset: 0 0 auto;
+  block-size: 1px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 8%) 20%, rgb(255 255 255 / 8%) 80%, transparent);
+  pointer-events: none;
+  content: "";
+}
+
+.cci-site-footer > .container {
+  inline-size: min(100% - 2rem, 74rem);
+  max-inline-size: none;
+  padding-inline: 0;
 }
 
 .cci-site-footer-grid {
@@ -1655,6 +1530,7 @@
 .cci-site-footer-about p {
   max-inline-size: 30ch;
   margin: 1rem 0 0;
+  color: rgb(255 255 255 / 62%);
   line-height: 1.55;
   text-wrap: balance;
 }
@@ -1667,9 +1543,9 @@
 
 .cci-site-footer-nav h2 {
   margin: 0 0 0.875rem;
-  color: rgb(234 241 255 / 90%);
-  font-size: 0.75rem;
-  font-weight: 600;
+  color: rgb(255 255 255 / 92%);
+  font-size: 0.8125rem;
+  font-weight: 700;
   letter-spacing: 0.01em;
   line-height: 1.2;
 }
@@ -1685,8 +1561,8 @@
 .cci-site-footer-nav a {
   display: inline-flex;
   align-items: center;
-  min-block-size: 2rem;
-  color: #a3a3a8;
+  min-block-size: 2.125rem;
+  color: rgb(255 255 255 / 62%);
   text-decoration: none;
   transition: color 150ms var(--cci-ease);
 }
@@ -1700,10 +1576,10 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem 2rem;
-  margin-block-start: 3rem;
+  margin-block-start: 3.25rem;
   padding-block-start: 1.5rem;
   border-top: 1px solid rgb(255 255 255 / 7%);
-  color: #8a8a90;
+  color: rgb(255 255 255 / 48%);
   font-size: 0.75rem;
   line-height: 1.6;
 }
@@ -1715,7 +1591,7 @@
 .cci-site-footer-legal a {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: rgb(138 138 144 / 45%);
+  text-decoration-color: rgb(255 255 255 / 28%);
   text-underline-offset: 0.2em;
   transition: color 150ms var(--cci-ease);
 }
@@ -1733,7 +1609,8 @@
 
 @media (max-width: 575.98px) {
   .cci-site-footer {
-    padding-block: 2.75rem 2rem;
+    margin-block-start: 3rem;
+    padding-block: 3rem 2rem;
   }
 
   .cci-site-footer-nav {

@@ -51,7 +51,8 @@ public sealed class RegistrationsController(
                 r.Event.EndDateUtc,
                 r.Event.Venue,
                 r.Status,
-                r.AttendanceStatus
+                r.AttendanceStatus,
+                r.Event.PosterPath
             ))
             .ToListAsync(cancellationToken);
 
@@ -188,6 +189,7 @@ public sealed class RegistrationsController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("registration-write")]
     public async Task<IActionResult> Cancel(int id, string? returnUrl, CancellationToken cancellationToken)
     {
         if (!int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId))
@@ -217,10 +219,29 @@ public sealed class RegistrationsController(
         }
         else
         {
-            registration.Status = RegistrationStatus.Cancelled;
-            await db.SaveChangesAsync(cancellationToken);
-            await outputCache.EvictByTagAsync("public-events", cancellationToken);
-            TempData["SuccessMessage"] = "Registration cancelled.";
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            var cancelled = await db
+                .Registrations.Where(r =>
+                    r.RegistrationId == id
+                    && r.UserId == userId
+                    && r.Status == RegistrationStatus.Confirmed
+                    && r.AttendanceStatus != AttendanceStatus.Present
+                    && r.Event.EndDateUtc > nowUtc
+                )
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(r => r.Status, RegistrationStatus.Cancelled),
+                    cancellationToken
+                );
+
+            if (cancelled > 0)
+            {
+                await outputCache.EvictByTagAsync("public-events", cancellationToken);
+                TempData["SuccessMessage"] = "Registration cancelled.";
+            }
+            else
+            {
+                TempData["ErrorMessage"] = "This registration can no longer be cancelled.";
+            }
         }
 
         return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction("Mine", "Registrations");

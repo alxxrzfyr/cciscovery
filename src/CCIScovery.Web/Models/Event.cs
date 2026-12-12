@@ -29,6 +29,9 @@ public sealed class Event
 
     public string Venue { get; set; } = string.Empty;
     public string? VenueMapUrl { get; set; }
+
+    /// <summary>Optional organizer-uploaded poster, e.g. <c>/uploads/posters/&lt;guid&gt;.png</c>. Null uses the generated artwork.</summary>
+    public string? PosterPath { get; set; }
     public int Capacity { get; set; }
     public EventStatus Status { get; set; } = EventStatus.Draft;
 

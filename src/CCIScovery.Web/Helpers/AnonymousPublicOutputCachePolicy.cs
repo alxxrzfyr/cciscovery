@@ -18,7 +18,9 @@ public sealed class AnonymousPublicOutputCachePolicy : IOutputCachePolicy
         var hasAuthCookie =
             request.Cookies.ContainsKey(".CCIScovery.Auth") || request.Cookies.ContainsKey("__Host-CCIScovery.Auth");
 
-        var attempt = isCacheableMethod && !isAuthenticated && !hasAuthCookie;
+        var hasTempDataCookie = request.Cookies.ContainsKey(".AspNetCore.Mvc.CookieTempDataProvider");
+
+        var attempt = isCacheableMethod && !isAuthenticated && !hasAuthCookie && !hasTempDataCookie;
         context.EnableOutputCaching = attempt;
         context.AllowCacheLookup = attempt;
         context.AllowCacheStorage = attempt;
@@ -71,6 +73,11 @@ public sealed class AnonymousPublicOutputCachePolicy : IOutputCachePolicy
             {
                 response.Headers.Remove("Set-Cookie");
             }
+        }
+
+        if (response.Headers.SetCookie.Count > 0)
+        {
+            context.AllowCacheStorage = false;
         }
 
         return ValueTask.CompletedTask;

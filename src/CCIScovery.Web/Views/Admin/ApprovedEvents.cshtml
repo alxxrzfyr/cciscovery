@@ -1,4 +1,3 @@
-@using System.Globalization
 @model CCIScovery.Web.Models.ViewModels.AdminApprovedEventsViewModel
 @{
     ViewData["Title"] = "Approved events";
@@ -33,33 +32,44 @@
 }
 else
 {
-    <ul class="cci-operations-list">
+    <ul class="cci-admin-grid cci-admin-grid-events">
         @foreach (var item in Model.Events)
         {
-            var starts = PhilippineTime.ToLocal(item.StartDateUtc);
-            var ends = PhilippineTime.ToLocal(item.EndDateUtc);
-            <li class="cci-operations-row cci-approved-row">
-                <div>
-                    <div class="cci-operations-tags">
-                        <span class="cci-operations-tag">@item.OrganizationShortCode</span>
-                        <span class="cci-operations-tag">@item.Category.Label()</span>
-                        <span class="cci-operations-tag @(item.IsPast ? "" : "is-positive")">@(item.IsPast ? "Past" : "Upcoming")</span>
-                    </div>
-                    <h2><a asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId">@item.Title</a></h2>
-                    <p>@item.OrganizationName</p>
-                    <dl class="cci-review-facts">
-                        <div>
-                            <dt>Starts</dt>
-                            <dd><time datetime="@starts.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@starts.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></dd>
-                        </div>
-                        <div>
-                            <dt>Ends</dt>
-                            <dd><time datetime="@ends.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@ends.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></dd>
-                        </div>
-                        <div><dt>Venue</dt><dd>@item.Venue</dd></div>
-                        <div><dt>Registered</dt><dd class="cci-figure">@item.ConfirmedRegistrations / @item.Capacity</dd></div>
-                    </dl>
+            <li class="cci-admin-card cci-admin-event @(item.IsPast ? "is-past" : null)">
+                <partial name="_AdminDateTile" model="item.StartDateUtc" />
+                <div class="cci-admin-event-body">
+                    <p class="cci-admin-eyebrow">
+                        <span class="cci-admin-code">@item.OrganizationShortCode</span>
+                        <span>@item.Category.Label()</span>
+                    </p>
+                    <h2 class="cci-admin-card-title">
+                        <a asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId">
+                            <span>@item.Title</span>
+                            <partial name="_AdminIcon" model='"arrow"' />
+                        </a>
+                    </h2>
+                    <p class="cci-admin-subtitle">@item.OrganizationName</p>
+                    <ul class="cci-admin-facts">
+                        <li>
+                            <partial name="_AdminIcon" model='"calendar"' />
+                            <span class="visually-hidden">Schedule</span>
+                            <partial name="_AdminSchedule" model="(item.StartDateUtc, item.EndDateUtc)" />
+                        </li>
+                        <li>
+                            <partial name="_AdminIcon" model='"pin"' />
+                            <span class="visually-hidden">Venue</span>
+                            <span>@item.Venue</span>
+                        </li>
+                    </ul>
                 </div>
+                <footer class="cci-admin-card-foot">
+                    <div class="cci-admin-meter">
+                        <span class="cci-admin-meter-label">Registered</span>
+                        <progress class="cci-admin-meter-track" max="@Math.Max(item.Capacity, 1)" value="@Math.Min(item.ConfirmedRegistrations, Math.Max(item.Capacity, 1))" aria-hidden="true"></progress>
+                        <span class="cci-admin-meter-value cci-figure">@item.ConfirmedRegistrations / @item.Capacity</span>
+                    </div>
+                    <span class="cci-admin-status @(item.IsPast ? "is-muted" : "is-positive")">@(item.IsPast ? "Past" : "Upcoming")</span>
+                </footer>
             </li>
         }
     </ul>

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using CCIScovery.Web.Models.ViewModels;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -16,8 +17,19 @@ public sealed class ErrorController : Controller
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Status(int statusCode)
     {
-        var model = Build(statusCode);
-        return statusCode == StatusCodes.Status429TooManyRequests ? View("RateLimited", model) : View("Error", model);
+        var clampedStatusCode = statusCode is >= 400 and <= 599 ? statusCode : StatusCodes.Status404NotFound;
+        if (
+            HttpContext.Features.Get<IStatusCodeReExecuteFeature>() is null
+            && HttpContext.Features.Get<IExceptionHandlerFeature>() is null
+        )
+        {
+            Response.StatusCode = clampedStatusCode;
+        }
+
+        var model = Build(clampedStatusCode);
+        return clampedStatusCode == StatusCodes.Status429TooManyRequests
+            ? View("RateLimited", model)
+            : View("Error", model);
     }
 
     private ErrorViewModel Build(int statusCode) =>

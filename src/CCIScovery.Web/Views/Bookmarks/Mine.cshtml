@@ -40,7 +40,7 @@ else
                     <span class="cci-date-stamp-year">@starts.ToString("yyyy", CultureInfo.InvariantCulture)</span>
                 </time>
                 <div class="cci-student-poster">
-                    <partial name="_EventPoster" model="(bookmark.EventId, bookmark.Title)" />
+                    <partial name="_EventPoster" model="(bookmark.EventId, bookmark.Title, bookmark.PosterPath)" />
                 </div>
                 <div class="cci-student-row-content">
                     <p class="small text-muted mb-1 text-break">@bookmark.OrganizationShortCode · @bookmark.Venue</p>

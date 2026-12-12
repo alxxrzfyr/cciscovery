@@ -138,6 +138,8 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                     e.RegistrationDeadlineUtc,
                     e.Venue,
                     e.Capacity,
+                    e.PosterPath,
+                    e.Description,
                     ConfirmedRegistrations = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
                 })
                 .ToListAsync(cancellationToken);
@@ -206,7 +208,9 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                             e.Capacity,
                             e.ConfirmedRegistrations,
                             nowUtc
-                        )
+                        ),
+                        e.PosterPath,
+                        e.Description
                     );
                 })
                 .ToList();
@@ -274,6 +278,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                 e.RegistrationDeadlineUtc,
                 e.Venue,
                 e.VenueMapUrl,
+                e.PosterPath,
                 e.Capacity,
                 e.Status,
                 Confirmed = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
@@ -307,6 +312,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                 RegistrationDeadlineUtc = row.RegistrationDeadlineUtc,
                 Venue = row.Venue,
                 VenueMapUrl = row.VenueMapUrl,
+                PosterPath = row.PosterPath,
                 Capacity = row.Capacity,
                 ConfirmedRegistrations = row.Confirmed,
                 IsRegistered = row.RegistrationId.HasValue,

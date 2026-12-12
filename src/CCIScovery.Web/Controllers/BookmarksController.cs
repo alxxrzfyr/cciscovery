@@ -7,6 +7,7 @@ using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
@@ -46,7 +47,8 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
                 b.Event.Venue,
                 b.Event.Capacity,
                 b.Event.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
-                b.CreatedAtUtc
+                b.CreatedAtUtc,
+                b.Event.PosterPath
             ))
             .ToListAsync(cancellationToken);
 
@@ -73,6 +75,9 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
                 && r.Event.Status == EventStatus.Approved
                 && r.Event.StartDateUtc >= nowUtc
             )
+            .OrderBy(r => r.Event.StartDateUtc)
+            .ThenBy(r => r.EventId)
+            .Take(200)
             .Select(r => new
             {
                 r.EventId,
@@ -81,12 +86,16 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
                 r.Event.StartDateUtc,
                 r.Event.EndDateUtc,
                 r.Event.Venue,
+                r.Event.PosterPath,
             })
             .ToListAsync(cancellationToken);
 
         var bookmarkedRows = await db
             .Bookmarks.AsNoTracking()
             .Where(b => b.UserId == userId && b.Event.Status == EventStatus.Approved && b.Event.StartDateUtc >= nowUtc)
+            .OrderBy(b => b.Event.StartDateUtc)
+            .ThenBy(b => b.EventId)
+            .Take(200)
             .Select(b => new
             {
                 b.EventId,
@@ -95,6 +104,7 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
                 b.Event.StartDateUtc,
                 b.Event.EndDateUtc,
                 b.Event.Venue,
+                b.Event.PosterPath,
             })
             .ToListAsync(cancellationToken);
 
@@ -117,7 +127,8 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
                 registeredIds.Contains(e.EventId),
                 bookmarkedIds.Contains(e.EventId),
                 false,
-                Array.Empty<string>()
+                Array.Empty<string>(),
+                e.PosterPath
             ))
             .ToList();
 
@@ -141,6 +152,7 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("registration-write")]
     public async Task<IActionResult> Toggle(int eventId, string? returnUrl, CancellationToken cancellationToken)
     {
         if (!int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId))

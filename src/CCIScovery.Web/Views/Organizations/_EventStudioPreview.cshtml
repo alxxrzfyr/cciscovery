@@ -1,0 +1,51 @@
+@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.OrganizationEventInputModel
+@{
+    // Live poster preview. The artwork is generated from the event title unless the organizer uploads a PNG, JPG or WebP
+    // poster; site.js keeps the text lines and the chosen image in sync (no inline script or style).
+    var title = string.IsNullOrWhiteSpace(Model.Title) ? "Your event title" : Model.Title;
+    var category = Model.Category?.Label() ?? "Category";
+    var eventType = Model.EventType?.Label() ?? "Event type";
+    var schedule = Model.StartDateLocal?.ToString("ddd, MMM d 'at' h:mm tt", CultureInfo.InvariantCulture) ?? "Date and time";
+    var venue = string.IsNullOrWhiteSpace(Model.Venue) ? "Venue" : Model.Venue;
+    var savedPoster = PosterStorage.IsManagedPath(Model.ExistingPosterPath) ? Model.ExistingPosterPath : null;
+    var shownPoster = Model.RemovePoster ? null : savedPoster;
+    var hasPhoto = shownPoster is not null;
+}
+<figure class="cci-studio-preview" aria-label="Poster preview" data-poster-preview>
+    <div class="cci-studio-poster@(hasPhoto ? " has-photo" : "")" data-poster-frame>
+        <partial name="_EventPoster" model="(Model.EventId ?? 0, title, (string?)null)" />
+        <img class="cci-studio-photo" src="@shownPoster" alt="" hidden="@(!hasPhoto)" data-poster-photo />
+        <span class="cci-studio-drop" aria-hidden="true">
+            <partial name="_EventIcon" model="@("upload")" />
+            <span>Drop to use as poster</span>
+        </span>
+    </div>
+
+    <div class="cci-studio-upload" data-poster-upload data-saved-src="@savedPoster">
+        <span class="cci-studio-upload-dot@(hasPhoto ? " has-photo" : "")" aria-hidden="true" data-poster-dot></span>
+        <span class="cci-studio-upload-copy">
+            <span class="cci-studio-upload-title" data-poster-upload-title>@(hasPhoto ? "Custom poster" : "Generated artwork")</span>
+            <span class="cci-studio-upload-hint" data-poster-upload-hint>PNG, JPG, or WebP &middot; max 5 MB</span>
+        </span>
+        <span class="cci-studio-upload-actions">
+            <button type="button" class="cci-studio-remove" hidden="@(!hasPhoto)" data-poster-remove>Remove</button>
+            <label class="cci-studio-pick" for="PosterFile">
+                <partial name="_EventIcon" model="@("upload")" />
+                <span data-poster-pick-label>@(hasPhoto ? "Change poster" : "Upload poster")</span>
+            </label>
+            <input asp-for="PosterFile" type="file" class="cci-studio-file" accept="@PosterStorage.AcceptAttribute" aria-describedby="poster-upload-hint poster-upload-message" data-poster-input />
+        </span>
+        <input type="hidden" name="RemovePoster" value="@(Model.RemovePoster ? "true" : "false")" data-poster-remove-flag />
+    </div>
+    <p id="poster-upload-message" class="cci-studio-upload-message" role="status" aria-live="polite" data-poster-message></p>
+    <span id="poster-upload-hint" class="visually-hidden">Accepted formats: PNG, JPG, or WebP, up to 5 MB.</span>
+    <span asp-validation-for="PosterFile" class="cci-studio-upload-error"></span>
+
+    <figcaption class="cci-studio-summary">
+        <span class="cci-studio-summary-eyebrow"><span data-preview="category">@category</span> <span aria-hidden="true">&middot;</span> <span data-preview="type">@eventType</span></span>
+        <strong class="cci-studio-summary-title" data-preview="title">@title</strong>
+        <span class="cci-studio-summary-line"><partial name="_EventIcon" model="@("calendar")" /><span data-preview="schedule">@schedule</span></span>
+        <span class="cci-studio-summary-line"><partial name="_EventIcon" model="@("pin")" /><span data-preview="venue">@venue</span></span>
+    </figcaption>
+</figure>

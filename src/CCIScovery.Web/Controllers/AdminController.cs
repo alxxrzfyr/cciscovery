@@ -196,12 +196,32 @@ public sealed partial class AdminController(
             return RedirectToAction(nameof(PendingEvents));
         }
 
-        evt.Status = EventStatus.Approved;
-        evt.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
-        await db.SaveChangesAsync(cancellationToken);
+        var updatedAtUtc = clock.GetUtcNow().UtcDateTime;
+        var updated = await db
+            .Events.Where(e => e.EventId == id && e.Status == EventStatus.PendingApproval)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(e => e.Status, EventStatus.Approved)
+                        .SetProperty(e => e.UpdatedAtUtc, updatedAtUtc),
+                cancellationToken
+            );
+
+        if (updated == 0)
+        {
+            TempData["ErrorMessage"] = "Only events awaiting approval can be approved.";
+            return RedirectToAction(nameof(PendingEvents));
+        }
+
         await outputCache.EvictByTagAsync("public-events", cancellationToken);
 
-        LogEventApproved(logger, id);
+        _ = int.TryParse(
+            users.GetUserId(User),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out var adminUserId
+        );
+        LogEventApproved(logger, adminUserId, id);
         TempData["SuccessMessage"] = "Event approved.";
         return RedirectToAction(nameof(PendingEvents));
     }
@@ -235,11 +255,33 @@ public sealed partial class AdminController(
             return RedirectToAction(nameof(PendingEvents));
         }
 
-        evt.Status = EventStatus.Rejected;
-        evt.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
-        await db.SaveChangesAsync(cancellationToken);
+        var updatedAtUtc = clock.GetUtcNow().UtcDateTime;
+        var updated = await db
+            .Events.Where(e => e.EventId == id && e.Status == EventStatus.PendingApproval)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(e => e.Status, EventStatus.Rejected)
+                        .SetProperty(e => e.UpdatedAtUtc, updatedAtUtc),
+                cancellationToken
+            );
 
-        LogEventReturned(logger, id, trimmedReason);
+        if (updated == 0)
+        {
+            TempData["ErrorMessage"] = "Only events awaiting approval can be returned.";
+            return RedirectToAction(nameof(PendingEvents));
+        }
+
+        _ = int.TryParse(
+            users.GetUserId(User),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out var adminUserId
+        );
+        var sanitizedReason = new string(
+            trimmedReason.Select(c => c == '\r' || c == '\n' || char.IsControl(c) ? ' ' : c).ToArray()
+        );
+        LogEventReturned(logger, adminUserId, id, sanitizedReason);
         TempData["InfoMessage"] = "Event returned to the organization.";
         return RedirectToAction(nameof(PendingEvents));
     }
@@ -300,7 +342,13 @@ public sealed partial class AdminController(
         cache.Remove(CacheKeys.VerifiedOrganizations);
         await outputCache.EvictByTagAsync("public-events", cancellationToken);
 
-        LogOrganizationVerified(logger, id);
+        _ = int.TryParse(
+            users.GetUserId(User),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out var adminUserId
+        );
+        LogOrganizationVerified(logger, adminUserId, id);
         TempData["SuccessMessage"] = "Organization verified.";
         return RedirectToAction(nameof(Organizations));
     }
@@ -405,6 +453,9 @@ public sealed partial class AdminController(
             selectedOrganizationId = organizationId.Value;
         }
 
+        var existingRoles = await users.GetRolesAsync(target);
+        var previousRoleSummary = string.Join(",", existingRoles);
+
         var errorMessage = await db
             .Database.CreateExecutionStrategy()
             .ExecuteAsync(async () =>
@@ -455,23 +506,39 @@ public sealed partial class AdminController(
         }
 
         revocationTracker.MarkRevoked(target.Id);
-        LogUserRoleUpdated(logger, target.Id);
+        LogUserRoleUpdated(logger, currentUserId, target.Id, previousRoleSummary, selectedRole, selectedOrganizationId);
         TempData["SuccessMessage"] = "User role updated.";
         return RedirectToAction(nameof(Users));
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Event {ModeratedEventId} approved by administrator")]
-    private static partial void LogEventApproved(ILogger logger, int moderatedEventId);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Event {ModeratedEventId} approved by administrator {AdminUserId}"
+    )]
+    private static partial void LogEventApproved(ILogger logger, int adminUserId, int moderatedEventId);
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "Event {ModeratedEventId} returned by administrator with reason: {Reason}"
+        Message = "Event {ModeratedEventId} returned by administrator {AdminUserId} with reason: {Reason}"
     )]
-    private static partial void LogEventReturned(ILogger logger, int moderatedEventId, string reason);
+    private static partial void LogEventReturned(ILogger logger, int adminUserId, int moderatedEventId, string reason);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Organization {OrganizationId} verified by administrator")]
-    private static partial void LogOrganizationVerified(ILogger logger, int organizationId);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Organization {OrganizationId} verified by administrator {AdminUserId}"
+    )]
+    private static partial void LogOrganizationVerified(ILogger logger, int adminUserId, int organizationId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "User {TargetUserId} role updated by administrator")]
-    private static partial void LogUserRoleUpdated(ILogger logger, int targetUserId);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "User {TargetUserId} role updated by administrator {AdminUserId} from [{PreviousRoles}] to {NewRole} (org {OrganizationId})"
+    )]
+    private static partial void LogUserRoleUpdated(
+        ILogger logger,
+        int adminUserId,
+        int targetUserId,
+        string previousRoles,
+        string newRole,
+        int? organizationId
+    );
 }

@@ -1,10 +1,12 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using CCIScovery.Web.Models.Enums;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace CCIScovery.Web.Models.ViewModels;
 
 public sealed class OrganizationEventInputModel
 {
+    [BindNever]
     public int? EventId { get; set; }
 
     [Required]
@@ -44,6 +46,16 @@ public sealed class OrganizationEventInputModel
 
     [Range(1, 10000)]
     public int Capacity { get; set; } = 1;
+
+    /// <summary>Optional PNG, JPG or WebP poster (max 5 MB); validated server-side by PosterStorage.</summary>
+    [Display(Name = "Poster image")]
+    public IFormFile? PosterFile { get; set; }
+
+    /// <summary>Edit only: clears the saved poster and returns the event to its generated artwork.</summary>
+    public bool RemovePoster { get; set; }
+
+    [BindNever]
+    public string? ExistingPosterPath { get; set; }
 }
 
 public sealed record EventParticipantRowViewModel(
@@ -68,6 +80,7 @@ public sealed record EventParticipantsViewModel(
 
 public sealed class OrganizationProfileInputModel
 {
+    [BindNever]
     public int OrganizationId { get; set; }
 
     [Required]
@@ -86,5 +99,6 @@ public sealed class OrganizationProfileInputModel
     [StringLength(256)]
     public string? ContactEmail { get; set; }
 
+    [BindNever]
     public OrganizationStatus Status { get; set; }
 }
