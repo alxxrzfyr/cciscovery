@@ -1,6 +1,6 @@
 @model CCIScovery.Web.Models.ViewModels.EventListViewModel
 @{
-    // The poster wall: ten curated event posters around the headline, in the original tile positions.
+    // The poster wall: ten curated event posters around the headline.
     // The list is fixed, so draft or pending events never appear. Nothing here is interactive.
     (int Slot, int Seed, string Title)[] posters =
     [
@@ -15,25 +15,108 @@
         (9, 5, "Web Security Tech Talk"),
         (10, 9, "Community nights"),
     ];
+    // Only link featured clubs that are in the verified directory.
+    string[] featuredCodes = ["AWSCC", "GDG", "MCC", "ASCII", "IBITS"];
+    var hosts = featuredCodes
+        .Join(Model.Organizations, code => code, org => org.ShortCode, (_, org) => org)
+        .ToArray();
 }
 <section class="cci-campus-hero" aria-labelledby="campus-title" data-enter>
     <div class="cci-campus-field" aria-hidden="true"></div>
     <div class="cci-campus-copy">
-        <p class="cci-campus-label"><span aria-hidden="true"></span> PUP CCIS &middot; Sta. Mesa</p>
-        <h1 id="campus-title" class="cci-campus-title">Campus has<br /><em>plans.</em></h1>
+        <p class="cci-campus-label"><partial name="_EventIcon" model="@("pin")" /> PUP CCIS &middot; Sta. Mesa</p>
+        <h1 id="campus-title" class="cci-campus-title">
+            Campus has<br />
+            <em>plans.<svg viewBox="0 0 252 22" aria-hidden="true" focusable="false">
+                <path fill="currentColor" d="M6 17C55 1 189 -7 247 12Q251 14 244 15C185 6 86 10 20 19Q-3 23 6 17Z" />
+            </svg></em>
+        </h1>
         <p class="cci-campus-intro">Find a tech talk, build something at a workshop, or meet the people making things happen at CCIS.</p>
         <div class="cci-campus-actions">
-            <a class="btn btn-cci-gold" href="#discovery">Explore events <span aria-hidden="true">&#8595;</span></a>
+            <a class="btn btn-cci-gold" href="#discovery">Explore events <svg class="cci-ev-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6" /></svg></a>
             <a class="btn cci-campus-account" asp-controller="Auth" asp-action="Register">Create an account</a>
         </div>
     </div>
     <div class="cci-campus-gallery" data-visual aria-hidden="true">
+        <svg class="cci-campus-stars" focusable="false">
+            <defs>
+                <path id="campus-spark" d="M0-11Q1.5-1.5 10 0Q1.5 1.5 0 11Q-1.5 1.5-10 0Q-1.5-1.5 0-11Z" />
+            </defs>
+            @for (var star = 0; star < 12; star++)
+            {
+                <use href="#campus-spark" />
+            }
+        </svg>
         @for (var i = 0; i < posters.Length; i++)
         {
             var poster = posters[i];
-            <div class="cci-tile cci-slot-@poster.Slot" style="--i:@i">
-                <span class="cci-tile-face"><partial name="_EventPoster" model="(poster.Seed, poster.Title)" /></span>
+            <div class="cci-tile cci-slot-@poster.Slot cci-tile-delay-@i">
+                <span class="cci-tile-face"><partial name="_EventPoster" model="(poster.Seed, poster.Title, (string?)null)" /></span>
             </div>
         }
     </div>
 </section>
+@if (hosts.Length > 0)
+{
+    <nav class="cci-campus-hosts" aria-labelledby="campus-hosts-label">
+        <p id="campus-hosts-label">Built for orgs like</p>
+        @foreach (var host in hosts)
+        {
+            <a class="cci-host-@host.ShortCode" asp-controller="Events" asp-action="Index" asp-route-OrganizationId="@host.OrganizationId"
+               asp-fragment="discovery" title="Filter events by @host.Name">
+                <svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true" focusable="false">
+                    @switch (host.ShortCode)
+                    {
+                        case "AWSCC":
+                            <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="4" />
+                            <path d="M13 27Q10 11 23 14L27 20ZM51 27Q54 11 41 14L37 20Z" opacity=".7" />
+                            <path d="M12 38Q10 30 16 24Q13 16 23 15Q27 8 34 14Q43 10 45 19Q54 18 51 29L55 32L50 38Q32 45 12 38Z" />
+                            <path d="M14 32Q22 31 23 23Q29 27 34 22Q39 29 44 26L50 34L50 40Q31 45 13 40Z" fill="var(--cci-canvas)" />
+                            <circle cx="24" cy="33" r="2.1" />
+                            <circle cx="40" cy="33" r="2.1" />
+                            <path d="M29 35q3 5 6 0m-5-2h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M11 40Q21 43 31 43V55Q18 54 11 40M53 40Q43 43 33 43V55Q46 54 53 40" />
+                            break;
+                        case "GDG":
+                            <g fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round">
+                                <path d="M8 32 24 20M40 44 56 32" opacity=".55" />
+                                <path d="M8 32 24 44M40 20 56 32" />
+                            </g>
+                            break;
+                        case "MCC":
+                            @* Keep the former MSC shield with the current MCC name. *@
+                            <path d="M1 23V10Q1 4 7 4H25L30 15Q31 19 27 19H17L6 26Q1 28 1 23Z" />
+                            <path d="M37 4H57Q63 4 63 10V38Q63 43 58 46L44 38Q49 34 48 27V20H42Q40 20 39 17L34 8Q33 4 37 4Z" opacity=".78" />
+                            <path d="M1 33Q1 30 4 29L14 24Q17 23 17 26Q17 34 26 39L32 43L20 52L6 43Q1 40 1 33Z" opacity=".65" />
+                            <path d="M20 52L36 41Q39 39 42 41L51 46Q54 48 51 51L36 61Q32 64 28 61L16 53Z" />
+                            <path d="M32 20 35 26 42 27 37 32 38 39 32 35 26 39 27 32 22 27 29 26Z" />
+                            <path d="M17 19V10Q17 4 23 4H17ZM48 20H56Q63 20 63 27V20ZM20 52L32 43 27 40Z" fill="var(--cci-canvas)" opacity=".3" />
+                            break;
+                        case "ASCII":
+                            <path d="M7 4H57V42L32 58 7 42ZM7 41Q20 34 32 41 44 34 57 41M14 46Q25 41 32 47 39 41 50 46" stroke="currentColor" stroke-width="3" fill="none" />
+                            <path d="M7 14 21 5 32 12 43 5 57 14M7 27 20 18M7 27 19 35M57 27 44 18M57 27 45 35" fill="none" stroke="currentColor" stroke-width="2" opacity=".72" />
+                            <path d="M22 11 32 14 42 11 46 37Q39 35 32 40 25 35 18 37Z" />
+                            <g fill="var(--cci-canvas)">
+                                <path d="M31 36V20H29L32 14 35 20H33V36ZM24 22H26V27L29 30V33L24 29ZM40 21H38V27L35 30V33L40 29Z" />
+                                <circle cx="25" cy="22" r="2.3" />
+                                <path d="M37 18h4v5h-4Z" />
+                            </g>
+                            <path d="M4 42 28 58 25 62 1 46ZM60 42 36 58 39 62 63 46Z" />
+                            break;
+                        case "IBITS":
+                            <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="4" />
+                            <path d="M9 46Q13 43 14 42V37Q10 35 10 27Q10 19 17 19Q24 19 24 27L26 31L23 32V36Q23 38 19 38V42L29 49 24 54Q13 51 9 46Z" />
+                            <path d="M9 17Q27 8 31 32M24 12Q32 6 44 10M29 18Q38 11 50 15M32 24Q40 18 50 21" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".8" />
+                            <path d="M36 27 52 23 54 39H50L49 28 36 31ZM32 32H49V45H32ZM34 34V43H47V34ZM25 46H49L45 51H31Z" fill-rule="evenodd" />
+                            break;
+                    }
+                </svg>
+                <span>@(host.ShortCode == "GDG" ? "GDG on Campus" : host.Name) <span class="cci-host-campus">PUP</span></span>
+            </a>
+            @if (host.ShortCode == "MCC")
+            {
+                <span class="cci-hosts-break" aria-hidden="true"></span>
+            }
+        }
+    </nav>
+}

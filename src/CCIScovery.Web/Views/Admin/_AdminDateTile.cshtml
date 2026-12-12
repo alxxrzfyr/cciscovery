@@ -1,0 +1,9 @@
+@using System.Globalization
+@model DateTime
+@{
+    var local = PhilippineTime.ToLocal(Model);
+}
+<div class="cci-admin-date" aria-hidden="true">
+    <span>@local.ToString("MMM", CultureInfo.InvariantCulture)</span>
+    <strong>@local.ToString("%d", CultureInfo.InvariantCulture)</strong>
+</div>

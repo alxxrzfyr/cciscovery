@@ -5,10 +5,16 @@
     var dateFrom = c.DateFrom?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var dateTo = c.DateTo?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var hasFilters = !string.IsNullOrWhiteSpace(c.Search) || c.Category.HasValue || c.OrganizationId.HasValue || c.EventType.HasValue || c.DateFrom.HasValue || c.DateTo.HasValue;
-    var eventDates = Model.Events.GroupBy(e => PhilippineTime.ToLocal(e.StartDateUtc).Date);
-    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
-    var isStudent = User.IsInRole(AppRoles.Student);
+    var refineCount = (c.OrganizationId.HasValue ? 1 : 0) + (c.EventType.HasValue ? 1 : 0) + (c.DateFrom.HasValue ? 1 : 0) + (c.DateTo.HasValue ? 1 : 0);
     var isLanding = Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
+    var today = PhilippineTime.ToLocal(DateTime.UtcNow).Date;
+    // Grouped day sheets: the page's events grouped by month, then by calendar day, in Philippine time.
+    var months = Model
+        .Events.Select(e => (Event: e, Local: PhilippineTime.ToLocal(e.StartDateUtc)))
+        .GroupBy(x => new DateTime(x.Local.Year, x.Local.Month, 1))
+        .Select(m => (Month: m.Key, Days: m.GroupBy(x => x.Local.Date).Select(d => (Date: d.Key, Events: d.Select(x => x.Event).ToList())).ToList()))
+        .ToList();
+    var showMonths = months.Count > 1 || (months.Count == 1 && months[0].Month != new DateTime(today.Year, today.Month, 1));
     ViewData["Title"] = isLanding ? "PUP CCIS campus events" : "Discover events";
 }
 
@@ -17,31 +23,48 @@
     <partial name="_CampusLanding" model="Model" />
 }
 
-<section class="cci-event-feed@(isLanding ? " cci-event-feed-landing" : "")" aria-labelledby="discovery-title">
-    <header id="discovery" class="cci-event-feed-head" tabindex="-1">
-        @if (isLanding)
+<section class="cci-discover cci-sheet-page@(isLanding ? " cci-discover-landing" : "")" aria-labelledby="discovery-title">
+    <header id="discovery" class="cci-discover-head" tabindex="-1">
+        <div class="cci-discover-heading">
+            @if (isLanding)
+            {
+                <h2 id="discovery-title" class="cci-display cci-discover-title">Upcoming events</h2>
+            }
+            else
+            {
+                <h1 id="discovery-title" class="cci-display cci-discover-title">Discover events</h1>
+            }
+            <p class="cci-discover-count">@Model.TotalCount upcoming @(Model.TotalCount == 1 ? "event" : "events") <span aria-hidden="true">&middot;</span> Philippine time</p>
+        </div>
+        @if (hasFilters)
         {
-            <h2 id="discovery-title" class="cci-display">Upcoming events</h2>
-        }
-        else
-        {
-            <h1 id="discovery-title" class="cci-display">Discover events</h1>
+            <a class="cci-discover-clear" href="~/Events#discovery">Clear filters</a>
         }
     </header>
 
-    <form method="get" action="@Url.Content("~/Events")" class="cci-event-filter" role="search" aria-label="Find events">
-        <div class="cci-event-search">
+    <form method="get" action="@Url.Content("~/Events")" class="cci-sheet-finder" role="search" aria-label="Find events">
+        <div class="cci-sheet-search">
             <label class="visually-hidden" for="Search">Search events</label>
-            <input class="form-control" type="search" id="Search" name="Search" value="@c.Search" maxlength="100" placeholder="Search events, venues or hosts" />
-            <button type="submit" class="btn btn-cci-gold">Search</button>
+            <partial name="_EventIcon" model="@("search")" />
+            <input class="cci-sheet-search-input" type="search" id="Search" name="Search" value="@c.Search" maxlength="100" placeholder="Search events, venues or hosts" autocomplete="off" />
+            <button type="submit" class="visually-hidden-focusable cci-sheet-search-go">Search</button>
         </div>
         @if (c.Category is { } selectedCategory)
         {
             <input type="hidden" name="Category" value="@selectedCategory" />
         }
-        <div class="cci-event-filter-panel" role="group" aria-label="Filters">
-            <div class="cci-event-filter-fields">
-                <div>
+        @* Collapsed by default; opens on its own whenever an organization, type or date filter is applied. *@
+        <details class="cci-sheet-filters" open="@(refineCount > 0)">
+            <summary class="cci-sheet-filters-toggle">
+                <partial name="_EventIcon" model="@("filters")" />
+                <span>Filters</span>
+                @if (refineCount > 0)
+                {
+                    <span class="cci-sheet-filters-count">@refineCount<span class="visually-hidden"> active</span></span>
+                }
+            </summary>
+            <div class="cci-sheet-refine" role="group" aria-label="Filters">
+                <div class="cci-sheet-field">
                     <label class="form-label" for="OrganizationId">Organization</label>
                     <select class="form-select" id="OrganizationId" name="OrganizationId">
                         <option value="">All organizations</option>
@@ -51,7 +74,7 @@
                         }
                     </select>
                 </div>
-                <div>
+                <div class="cci-sheet-field">
                     <label class="form-label" for="EventType">Event type</label>
                     <select class="form-select" id="EventType" name="EventType">
                         <option value="">All types</option>
@@ -61,27 +84,27 @@
                         }
                     </select>
                 </div>
-                <div>
+                <div class="cci-sheet-field">
                     <label class="form-label" for="DateFrom">From date</label>
                     <input class="form-control" type="date" id="DateFrom" name="DateFrom" value="@dateFrom" />
                 </div>
-                <div>
+                <div class="cci-sheet-field">
                     <label class="form-label" for="DateTo">To date</label>
                     <input class="form-control" type="date" id="DateTo" name="DateTo" value="@dateTo" />
                 </div>
-                <button type="submit" class="btn btn-outline-secondary">Apply filters</button>
+                <button type="submit" class="btn cci-sheet-apply">Apply filters</button>
             </div>
-        </div>
+        </details>
     </form>
 
-    <nav class="cci-interest-nav" aria-label="Filter by event category">
-        <a class="cci-interest-link" aria-current="@(!c.Category.HasValue ? "true" : null)"
+    <nav class="cci-sheet-cats" aria-label="Filter by event category">
+        <a class="cci-sheet-cat" aria-current="@(!c.Category.HasValue ? "true" : null)"
            asp-controller="Events" asp-action="Index" asp-fragment="discovery"
            asp-route-Search="@c.Search" asp-route-OrganizationId="@c.OrganizationId"
-           asp-route-EventType="@c.EventType" asp-route-DateFrom="@dateFrom" asp-route-DateTo="@dateTo">All interests</a>
+           asp-route-EventType="@c.EventType" asp-route-DateFrom="@dateFrom" asp-route-DateTo="@dateTo">All</a>
         @foreach (var category in Enum.GetValues<EventCategory>())
         {
-            <a class="cci-interest-link" aria-current="@(c.Category == category ? "true" : null)"
+            <a class="cci-sheet-cat" aria-current="@(c.Category == category ? "true" : null)"
                asp-controller="Events" asp-action="Index" asp-fragment="discovery"
                asp-route-Search="@c.Search" asp-route-OrganizationId="@c.OrganizationId"
                asp-route-Category="@category" asp-route-EventType="@c.EventType"
@@ -89,92 +112,57 @@
         }
     </nav>
 
-    <div class="cci-event-feed-meta">
-        <p>@Model.TotalCount upcoming @(Model.TotalCount == 1 ? "event" : "events") <span aria-hidden="true">&middot;</span> Philippine time</p>
-        @if (hasFilters)
-        {
-            <a href="~/Events#discovery">Clear filters</a>
-        }
-    </div>
-
     @if (Model.Events.Count == 0)
     {
-        <div class="cci-event-empty">
-            <p class="h5 mb-2">@(hasFilters ? "No events match these filters" : "No upcoming events")</p>
-            <p class="mb-0">@(hasFilters ? "Try another search or clear your filters." : "Check back when CCIS organizations publish new events.")</p>
+        <div class="cci-discover-empty">
+            <p class="cci-discover-empty-title">@(hasFilters ? "No events match these filters" : "No upcoming events")</p>
+            <p>@(hasFilters ? "Try another search or clear your filters." : "Check back when CCIS organizations publish new events.")</p>
+            @if (hasFilters)
+            {
+                <a class="btn btn-outline-secondary" href="~/Events#discovery">Clear filters</a>
+            }
         </div>
     }
 
-    @foreach (var eventDate in eventDates)
+    @if (months.Count > 0)
     {
-        var date = eventDate.Key.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        <section class="cci-event-day" aria-labelledby="events-@date">
-            <h2 id="events-@date" class="cci-event-day-label">
-                <time datetime="@date">
-                    <span>@eventDate.Key.ToString("MMM d", CultureInfo.InvariantCulture)</span>
-                    <span>@eventDate.Key.ToString("dddd", CultureInfo.InvariantCulture)</span>
-                </time>
-            </h2>
-            <div class="cci-event-day-list">
-                @foreach (var e in eventDate)
-                {
-                    var starts = PhilippineTime.ToLocal(e.StartDateUtc);
-                    var startTime = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
-                    var seats = e.RemainingSeats;
-                    <article class="cci-feed-event">
-                        <div class="cci-feed-event-copy">
-                            <p class="cci-feed-event-time"><time datetime="@startTime">@starts.ToString("h:mm tt", CultureInfo.InvariantCulture)</time></p>
-                            <h3><a asp-controller="Events" asp-action="Details" asp-route-id="@e.EventId">@e.Title</a></h3>
-                            <p>Hosted by @e.OrganizationName</p>
-                            <p>@e.Venue</p>
-                            <div class="cci-feed-event-status">
-                                @if (e.IsRegistered)
-                                {
-                                    <span class="cci-feed-registered">Registered</span>
-                                }
-                                <span>@(seats == 0 ? "Full" : $"{seats} of {e.Capacity} seats left")</span>
-                                @if (!e.IsRegistered && !e.RegistrationOpen && seats > 0)
-                                {
-                                    <span>Registration closed</span>
-                                }
-                            </div>
-                        </div>
-                        <div class="cci-feed-event-thumb">
-                            <partial name="_EventPoster" model="(e.EventId, e.Title)" />
-                        </div>
-                        @if (isStudent)
-                        {
-                            <div class="cci-feed-event-actions">
-                                <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
-                                    <input type="hidden" name="eventId" value="@e.EventId" />
-                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                    <button type="submit" class="btn btn-outline-secondary @(e.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(e.IsBookmarked ? "true" : "false")" aria-label="@(e.IsBookmarked ? $"Remove bookmark for {e.Title}" : $"Bookmark {e.Title}")">
-                                        @(e.IsBookmarked ? "Saved" : "Bookmark")
-                                    </button>
-                                </form>
-                                @if (e.IsRegistered && e.CurrentRegistrationId is { } registrationId)
-                                {
-                                    <a class="btn btn-cci-gold" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@registrationId">View ticket</a>
-                                }
-                                else if (e.RegistrationOpen)
-                                {
-                                    <form asp-controller="Registrations" asp-action="Create" method="post">
-                                        <input type="hidden" name="eventId" value="@e.EventId" />
-                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                        <button type="submit" class="btn btn-cci-gold">Register</button>
-                                    </form>
-                                }
-                            </div>
-                        }
-                    </article>
-                }
-            </div>
-        </section>
+        <div class="cci-sheet-feed">
+            @foreach (var month in months)
+            {
+                <div class="cci-sheet-month">
+                    @if (showMonths)
+                    {
+                        <p class="cci-sheet-month-name">@month.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</p>
+                    }
+                    @foreach (var day in month.Days)
+                    {
+                        var dayId = $"discover-day-{day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+                        var relative = day.Date == today ? "Today" : day.Date == today.AddDays(1) ? "Tomorrow" : null;
+                        <section class="cci-sheet" aria-labelledby="@dayId">
+                            <header class="cci-sheet-head">
+                                <h2 id="@dayId" class="cci-sheet-day">
+                                    @if (relative is not null)
+                                    {
+                                        <span class="cci-sheet-rel">@relative</span>
+                                    }
+                                    <time datetime="@day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@day.Date.ToString("dddd, MMM d", CultureInfo.InvariantCulture)</time>
+                                </h2>
+                                <p class="cci-sheet-count">@day.Events.Count @(day.Events.Count == 1 ? "event" : "events")</p>
+                            </header>
+                            @foreach (var e in day.Events)
+                            {
+                                <partial name="_EventCard" model="e" />
+                            }
+                        </section>
+                    }
+                </div>
+            }
+        </div>
     }
 
     @if (Model.TotalPages > 1)
     {
-        <nav class="cci-event-pagination" aria-label="Event pages">
+        <nav class="cci-discover-pagination cci-sheet-pages" aria-label="Event pages">
             <ul class="pagination flex-wrap mb-0">
                 @for (var p = 1; p <= Model.TotalPages; p++)
                 {
@@ -192,3 +180,5 @@
         </nav>
     }
 </section>
+
+<partial name="_EventSkeletons" />

@@ -10,11 +10,12 @@ namespace CCIScovery.Web.Helpers;
 /// Equalizes login timing and tracks failed login attempts for non-existent emails in memory
 /// so locked-out real accounts and unknown emails produce identical timing and error behavior.
 /// </summary>
-public sealed class UnknownAccountLockoutTracker(IMemoryCache cache)
+public sealed class UnknownAccountLockoutTracker : IDisposable
 {
     private const int MaxAttempts = 5;
     private static readonly TimeSpan LockoutWindow = TimeSpan.FromMinutes(5);
     private static readonly ApplicationUser DummyUser = new() { UserName = "dummy@cciscovery.local" };
+    private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = 4096 });
     private readonly PasswordHasher<ApplicationUser> _passwordHasher = new();
     private readonly string _dummyHash = new PasswordHasher<ApplicationUser>().HashPassword(
         DummyUser,
@@ -23,23 +24,29 @@ public sealed class UnknownAccountLockoutTracker(IMemoryCache cache)
 
     public void EqualizeAndRecordFailure(string normalizedEmail, string suppliedPassword)
     {
-        _ = _passwordHasher.VerifyHashedPassword(DummyUser, _dummyHash, suppliedPassword);
-
+        normalizedEmail = normalizedEmail.Trim().ToUpperInvariant();
         var key = Key(normalizedEmail);
-        var state = cache.GetOrCreate(key, entry =>
+        var state = _cache.GetOrCreate(key, entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = LockoutWindow;
+            entry.Size = 1;
             return new AttemptState();
         })!;
 
         lock (state)
         {
-            if (state.Count < MaxAttempts)
+            if (state.Count >= MaxAttempts)
             {
-                state.Count++;
+                return;
             }
+
+            state.Count++;
         }
+
+        _ = _passwordHasher.VerifyHashedPassword(DummyUser, _dummyHash, suppliedPassword);
     }
+
+    public void Dispose() => _cache.Dispose();
 
     private static string Key(string normalizedEmail)
     {

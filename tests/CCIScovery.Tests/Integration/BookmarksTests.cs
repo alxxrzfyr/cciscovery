@@ -272,6 +272,7 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
                 ["Email"] = "schedule.student@example.test",
                 ["Password"] = "Valid@Pass1",
                 ["ConfirmPassword"] = "Valid@Pass1",
+                ["AcceptTerms"] = "true",
             },
             "/Auth/Register"
         );

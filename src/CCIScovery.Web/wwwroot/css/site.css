@@ -2152,3 +2152,208 @@ h4,
   background: rgb(255 204 0 / 32%);
   color: var(--cci-text-strong);
 }
+
+/* ---------- App essentials: navigation progress, pending buttons, toasts ---------- */
+.cci-nav-progress {
+  position: fixed;
+  z-index: 2000;
+  inset: 0 0 auto;
+  block-size: 2px;
+  background: var(--cci-accent);
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.cci-nav-progress.is-active {
+  opacity: 1;
+  animation: cci-nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+
+@keyframes cci-nav-progress {
+  0% {
+    transform: scaleX(0);
+  }
+
+  12% {
+    transform: scaleX(0.35);
+  }
+
+  100% {
+    transform: scaleX(0.92);
+  }
+}
+
+.btn.is-pending {
+  position: relative;
+  color: transparent !important;
+  pointer-events: none;
+}
+
+.btn.is-pending::after {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: -0.5rem 0 0 -0.5rem;
+  border: 2px solid currentColor;
+  border-color: var(--cci-text-muted) var(--cci-text-muted) var(--cci-text-muted) transparent;
+  border-radius: 50%;
+  animation: cci-spin 700ms linear infinite;
+  content: "";
+}
+
+.btn-cci-gold.is-pending::after {
+  border-color: rgb(30 30 30 / 70%) rgb(30 30 30 / 70%) rgb(30 30 30 / 70%) transparent;
+}
+
+.btn.is-pending > * {
+  visibility: hidden;
+}
+
+@keyframes cci-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cci-toast-region {
+  position: fixed;
+  z-index: 1080;
+  inset: auto 1.5rem 1.5rem auto;
+  display: grid;
+  gap: 0.5rem;
+  inline-size: min(24rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.cci-toast {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) 2rem;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 0.875rem 0.5rem 0.875rem 1rem;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 0.875rem;
+  background: rgb(28 28 28 / 92%);
+  box-shadow: 0 16px 40px -16px rgb(0 0 0 / 70%);
+  color: var(--cci-text);
+  pointer-events: auto;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  animation: cci-toast-in 260ms var(--cci-ease) both;
+  transition: opacity 200ms var(--cci-ease), transform 200ms var(--cci-ease);
+}
+
+.cci-toast.is-leaving {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+@keyframes cci-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.cci-toast-icon,
+.cci-toast-close svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cci-toast-success .cci-toast-icon {
+  color: var(--cci-success-text);
+}
+
+.cci-toast-error {
+  border-color: rgb(244 165 169 / 30%);
+}
+
+.cci-toast-error .cci-toast-icon {
+  color: var(--cci-danger-text);
+}
+
+.cci-toast-info .cci-toast-icon {
+  color: var(--cci-info-text);
+}
+
+.cci-toast-text {
+  margin: 0;
+  padding-block-start: 0.0625rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.cci-toast-close {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  margin-block: -0.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--cci-text-muted);
+}
+
+.cci-toast-close:hover {
+  background: rgb(255 255 255 / 8%);
+  color: var(--cci-text);
+}
+
+.cci-toast-close svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+@media (max-width: 575.98px) {
+  .cci-toast-region {
+    inset: auto 1rem 1rem;
+    inline-size: auto;
+  }
+}
+
+/* Error pages: the same calm surface and display type as the rest of the app. */
+.cci-error-card {
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 1.5rem;
+  background: #171717;
+}
+
+.cci-error-card h1 {
+  margin-block-end: 0.75rem;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.cci-error-code {
+  margin-block-end: 0.75rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cci-nav-progress.is-active {
+    animation: none;
+    transform: scaleX(0.6);
+  }
+
+  .btn.is-pending::after {
+    animation-duration: 1.6s;
+  }
+
+  .cci-toast {
+    animation: none;
+    transition: none;
+  }
+}

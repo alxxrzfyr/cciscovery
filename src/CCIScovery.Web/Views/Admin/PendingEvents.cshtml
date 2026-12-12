@@ -1,4 +1,3 @@
-@using System.Globalization
 @model CCIScovery.Web.Models.ViewModels.AdminPendingEventsViewModel
 @{
     ViewData["Title"] = "Pending events";
@@ -18,41 +17,45 @@
 }
 else
 {
-    <ul class="cci-operations-list">
+    <ul class="cci-admin-stack">
         @foreach (var item in Model.Events)
         {
-            var starts = PhilippineTime.ToLocal(item.StartDateUtc);
-            var ends = PhilippineTime.ToLocal(item.EndDateUtc);
-            <li class="cci-operations-row cci-review-row">
-                <div>
-                    <div class="cci-operations-tags">
-                        <span class="cci-operations-tag">@item.OrganizationShortCode</span>
-                        <span class="cci-operations-tag">@item.Category.Label()</span>
-                    </div>
-                    <h2>@item.Title</h2>
-                    <p>@item.OrganizationName</p>
-                    <dl class="cci-review-facts">
-                        <div>
-                            <dt>Starts</dt>
-                            <dd><time datetime="@starts.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@starts.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></dd>
-                        </div>
-                        <div>
-                            <dt>Ends</dt>
-                            <dd><time datetime="@ends.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@ends.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></dd>
-                        </div>
-                        <div><dt>Venue</dt><dd>@item.Venue</dd></div>
-                        <div><dt>Capacity</dt><dd>@item.Capacity</dd></div>
-                    </dl>
+            <li class="cci-admin-card cci-admin-review">
+                <partial name="_AdminDateTile" model="item.StartDateUtc" />
+                <div class="cci-admin-review-body">
+                    <p class="cci-admin-eyebrow">
+                        <span class="cci-admin-code">@item.OrganizationShortCode</span>
+                        <span>@item.Category.Label()</span>
+                    </p>
+                    <h2 class="cci-admin-card-title">@item.Title</h2>
+                    <p class="cci-admin-subtitle">@item.OrganizationName</p>
+                    <ul class="cci-admin-facts cci-admin-facts-row">
+                        <li>
+                            <partial name="_AdminIcon" model='"calendar"' />
+                            <span class="visually-hidden">Schedule</span>
+                            <partial name="_AdminSchedule" model="(item.StartDateUtc, item.EndDateUtc)" />
+                        </li>
+                        <li>
+                            <partial name="_AdminIcon" model='"pin"' />
+                            <span class="visually-hidden">Venue</span>
+                            <span>@item.Venue</span>
+                        </li>
+                        <li>
+                            <partial name="_AdminIcon" model='"people"' />
+                            <span class="visually-hidden">Capacity</span>
+                            <span><span class="cci-figure">@item.Capacity</span> seats</span>
+                        </li>
+                    </ul>
                 </div>
-                <div class="cci-review-actions">
+                <div class="cci-admin-review-actions">
                     <form asp-action="Approve" asp-route-id="@item.EventId" method="post">
                         <button type="submit" class="btn btn-cci-gold w-100">Approve event</button>
                     </form>
                     <details class="cci-return-details">
-                        <summary>Return for revision</summary>
+                        <summary><partial name="_AdminIcon" model='"chevron"' />Return for revision</summary>
                         <form asp-action="Return" asp-route-id="@item.EventId" method="post">
                             <label class="form-label" for="reason-@item.EventId">Return reason</label>
-                            <textarea class="form-control mb-2" id="reason-@item.EventId" name="reason" rows="2" required maxlength="1000"></textarea>
+                            <textarea class="form-control mb-2" id="reason-@item.EventId" name="reason" rows="3" required maxlength="1000"></textarea>
                             <button type="submit" class="btn btn-outline-danger w-100">Return event</button>
                         </form>
                     </details>

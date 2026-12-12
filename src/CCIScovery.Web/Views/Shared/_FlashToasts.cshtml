@@ -1,0 +1,43 @@
+@* TempData feedback as calm toasts: polite live region, a line icon, a dismiss button.
+   Success and info leave on their own after a few seconds (paused on hover or focus); errors stay. *@
+@{
+    var messages = new[]
+    {
+        (Text: TempData["SuccessMessage"] as string, Kind: "success", Role: "status"),
+        (Text: TempData["ErrorMessage"] as string, Kind: "error", Role: "alert"),
+        (Text: TempData["InfoMessage"] as string, Kind: "info", Role: "status"),
+    };
+}
+@if (messages.Any(m => !string.IsNullOrWhiteSpace(m.Text)))
+{
+    <div class="cci-toast-region" aria-live="polite">
+        @foreach (var message in messages)
+        {
+            if (string.IsNullOrWhiteSpace(message.Text))
+            {
+                continue;
+            }
+            <div class="cci-toast cci-toast-@message.Kind" role="@message.Role" data-toast data-toast-autodismiss="@(message.Kind == "error" ? null : "6000")">
+                <svg class="cci-toast-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <circle cx="10" cy="10" r="7.25" />
+                    @if (message.Kind == "success")
+                    {
+                        <path d="m6.9 10.2 2.2 2.2 4-4.4" />
+                    }
+                    else if (message.Kind == "error")
+                    {
+                        <path d="M10 6v4.5M10 13.4h.01" />
+                    }
+                    else
+                    {
+                        <path d="M10 9v4.6M10 6.6h.01" />
+                    }
+                </svg>
+                <p class="cci-toast-text">@message.Text</p>
+                <button type="button" class="cci-toast-close" data-toast-dismiss aria-label="Dismiss message">
+                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m6 6 8 8M14 6l-8 8" /></svg>
+                </button>
+            </div>
+        }
+    </div>
+}

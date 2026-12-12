@@ -13,6 +13,7 @@ public sealed partial class AuthController(
     UserManager<ApplicationUser> users,
     SignInManager<ApplicationUser> signIn,
     UnknownAccountLockoutTracker unknownLockout,
+    RoleRevocationTracker revocationTracker,
     ILogger<AuthController> logger
 ) : Controller
 {
@@ -46,6 +47,7 @@ public sealed partial class AuthController(
         if (user is null)
         {
             unknownLockout.EqualizeAndRecordFailure(normalizedEmail, model.Password);
+            LogLoginFailedUnknownAccount(logger);
             ModelState.AddModelError(string.Empty, GenericLoginError);
             return View(model);
         }
@@ -53,11 +55,12 @@ public sealed partial class AuthController(
         var result = await signIn.PasswordSignInAsync(user, model.Password, model.RememberMe, lockoutOnFailure: true);
         if (result.Succeeded)
         {
-            LogUserSignedIn(logger);
+            LogUserSignedIn(logger, user.Id);
             var roles = await users.GetRolesAsync(user);
             return RedirectAfterLogin(model.ReturnUrl, roles);
         }
 
+        LogLoginFailed(logger, user.Id, result.IsLockedOut);
         // Identical generic message for wrong password, unknown email, and lockout to prevent account enumeration.
         ModelState.AddModelError(string.Empty, GenericLoginError);
         return View(model);
@@ -136,13 +139,21 @@ public sealed partial class AuthController(
         }
 
         await signIn.SignInAsync(user, isPersistent: false);
-        LogStudentRegistered(logger);
+        LogStudentRegistered(logger, user.Id);
         return RedirectAfterLogin(model.ReturnUrl, [AppRoles.Student]);
     }
 
     [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
+        var currentUser = await users.GetUserAsync(User);
+        if (currentUser is not null)
+        {
+            await users.UpdateSecurityStampAsync(currentUser);
+            revocationTracker.MarkRevoked(currentUser.Id);
+            LogUserSignedOut(logger, currentUser.Id);
+        }
+
         await signIn.SignOutAsync();
         return LocalRedirect("/");
     }
@@ -197,9 +208,18 @@ public sealed partial class AuthController(
         return LocalRedirect("/");
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "User signed in")]
-    private static partial void LogUserSignedIn(ILogger logger);
+    [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} signed in")]
+    private static partial void LogUserSignedIn(ILogger logger, int userId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "New student account registered")]
-    private static partial void LogStudentRegistered(ILogger logger);
+    [LoggerMessage(Level = LogLevel.Information, Message = "New student account {UserId} registered")]
+    private static partial void LogStudentRegistered(ILogger logger, int userId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Login failed for unknown account")]
+    private static partial void LogLoginFailedUnknownAccount(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Login failed for user {UserId} (LockedOut={IsLockedOut})")]
+    private static partial void LogLoginFailed(ILogger logger, int userId, bool isLockedOut);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} signed out")]
+    private static partial void LogUserSignedOut(ILogger logger, int userId);
 }

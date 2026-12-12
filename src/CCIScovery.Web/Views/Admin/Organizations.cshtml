@@ -18,7 +18,7 @@
 }
 else
 {
-    <ul class="cci-operations-list">
+    <ul class="cci-admin-grid cci-admin-grid-orgs">
         @foreach (var item in Model.Organizations)
         {
             var created = PhilippineTime.ToLocal(item.CreatedAtUtc);
@@ -28,28 +28,30 @@ else
                 OrganizationStatus.Pending => "is-pending",
                 _ => "is-attention"
             };
-            <li class="cci-operations-row">
-                <div>
-                    <div class="cci-operations-tags cci-operations-tags-inline">
-                        <h2>@item.Name</h2>
-                        @if (!string.Equals(item.ShortCode, item.Name, StringComparison.OrdinalIgnoreCase))
-                        {
-                            <span class="cci-operations-tag">@item.ShortCode</span>
-                        }
-                        <span class="cci-operations-tag @status">@item.Status.Label()</span>
-                    </div>
+            <li class="cci-admin-card cci-admin-org">
+                <div class="cci-admin-org-head">
+                    <span class="cci-admin-code cci-admin-monogram">@item.ShortCode</span>
+                    <span class="cci-admin-status @status">@item.Status.Label()</span>
+                </div>
+                <div class="cci-admin-org-body">
+                    <h2 class="cci-admin-card-title">@item.Name</h2>
                     @if (!string.IsNullOrWhiteSpace(item.ContactEmail))
                     {
-                        <p>@item.ContactEmail</p>
+                        <p class="cci-admin-subtitle cci-admin-inline-icon"><partial name="_AdminIcon" model='"mail"' /><span>@item.ContactEmail</span></p>
                     }
-                    <p>@item.EventCount @(item.EventCount == 1 ? "event" : "events") · Added <time datetime="@created.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@created.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</time></p>
                 </div>
-                @if (item.Status == OrganizationStatus.Pending)
-                {
-                    <form asp-action="Verify" asp-route-id="@item.OrganizationId" method="post">
-                        <button type="submit" class="btn btn-cci-gold">Verify organization</button>
-                    </form>
-                }
+                <footer class="cci-admin-card-foot">
+                    <p class="cci-admin-foot-meta">
+                        <span class="cci-figure">@item.EventCount @(item.EventCount == 1 ? "event" : "events")</span>
+                        <span>Added <time datetime="@created.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@created.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</time></span>
+                    </p>
+                    @if (item.Status == OrganizationStatus.Pending)
+                    {
+                        <form asp-action="Verify" asp-route-id="@item.OrganizationId" method="post">
+                            <button type="submit" class="btn btn-cci-gold">Verify organization</button>
+                        </form>
+                    }
+                </footer>
             </li>
         }
     </ul>

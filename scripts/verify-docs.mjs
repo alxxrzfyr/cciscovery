@@ -95,14 +95,24 @@ if (exists('README.md')) {
   if (/img\.shields\.io\/(github\/actions|github\/workflow|codecov|travis)/i.test(read('README.md'))) fail('README.md: CI, test and coverage badges are not allowed');
 }
 
-// CI and deployment workflows must pin actions by commit SHA and keep permissions minimal.
-for (const workflowFile of ['.github/workflows/ci.yml', '.github/workflows/deploy-azure.yml']) {
-  if (!exists(workflowFile)) continue;
+// CI and deployment workflows must pin actions by commit SHA, keep permissions minimal, and disable checkout credential persistence.
+const workflowFiles = exists('.github/workflows')
+  ? fs.readdirSync(path.join(root, '.github/workflows'))
+      .filter(f => f.endsWith('.yml') || f.endsWith('.yaml'))
+      .map(f => `.github/workflows/${f}`)
+  : [];
+for (const workflowFile of workflowFiles) {
   const wf = read(workflowFile);
   for (const m of wf.matchAll(/uses:\s*([^\s@]+)@([^\s#]+)/g)) {
     if (!/^[0-9a-f]{40}$/.test(m[2])) fail(`${workflowFile}: ${m[1]} must be pinned to a 40-character commit SHA`);
   }
   if (!/permissions:\s*\n\s+contents:\s*read/.test(wf)) fail(`${workflowFile}: top-level permissions must be contents: read`);
+  const checkoutMatches = [...wf.matchAll(/^[ \t]*-?[ \t]*uses:\s*actions\/checkout@[^\r\n]*(?:\r?\n(?![ \t]*-\s)[^\r\n]*)*/gm)];
+  for (const m of checkoutMatches) {
+    if (!/\bpersist-credentials:\s*false\b/.test(m[0])) {
+      fail(`${workflowFile}: actions/checkout must set persist-credentials: false`);
+    }
+  }
 }
 
 if (problems.length) {

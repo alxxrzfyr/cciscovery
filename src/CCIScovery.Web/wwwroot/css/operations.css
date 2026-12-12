@@ -253,21 +253,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cci-approved-row h2 a,
 .cci-metric-link {
   color: inherit;
   text-decoration: none;
 }
 
-.cci-approved-row h2 a:hover,
 .cci-metric-link:hover {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
-.cci-approved-row {
-  display: block;
-}
 .cci-operations-caption {
   color: var(--cci-text-muted);
   font-size: 0.8125rem;
@@ -313,38 +308,6 @@
 
 .cci-participant-metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.cci-review-row,
-.cci-user-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-
-.cci-review-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem 0.875rem;
-  margin: 0.875rem 0 0;
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
-}
-
-.cci-review-facts dt {
-  color: var(--cci-text-muted);
-  font-weight: 550;
-}
-
-.cci-review-facts dd {
-  margin-bottom: 0;
-}
-
-.cci-review-actions {
-  padding: 0.625rem;
-  border: 1px solid var(--cci-border);
-  border-radius: var(--cci-control-radius);
-  background: var(--cci-surface-raised);
 }
 
 .cci-return-details summary {
@@ -452,19 +415,7 @@
   .cci-admin-metrics > div:nth-child(n + 2) {
     border-top: 0;
     border-inline-start: 1px solid var(--cci-border);
-  }
-
-  .cci-review-row {
-    grid-template-columns: minmax(0, 1.5fr) minmax(12rem, 1fr);
-  }
-}
-
-@container (min-width: 43rem) {
-  .cci-user-row {
-    grid-template-columns: minmax(0, 1fr) minmax(24rem, 2fr);
-    align-items: center;
-  }
-}
+  }}
 
 @media (min-width: 576px) {
   .cci-operations-field-grid {
@@ -495,5 +446,869 @@
 @media (max-width: 575.98px) {
   .cci-admin-content .cci-role-form .btn {
     justify-self: start;
+  }
+}
+
+/* ---------- Admin console: separate cards instead of one hairline slab ---------- */
+.cci-admin-grid,
+.cci-admin-stack {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cci-admin-grid-events {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+}
+
+.cci-admin-grid-orgs {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+}
+
+.cci-admin-grid-queues {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+
+.cci-admin-card {
+  --cci-admin-line: rgb(255 255 255 / 8%);
+  position: relative;
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--cci-admin-line);
+  border-radius: 0.875rem;
+  background: #181818;
+  transition:
+    background-color 160ms var(--cci-ease),
+    border-color 160ms var(--cci-ease);
+}
+
+.cci-admin-card-title {
+  margin: 0;
+  color: var(--cci-text-strong);
+  font-family: var(--cci-display-font);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cci-admin-subtitle {
+  margin: 0.125rem 0 0;
+  color: var(--cci-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.cci-admin-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0 0 0.5rem;
+  color: var(--cci-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.cci-admin-code {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.25rem 0.375rem;
+  border-radius: 0.375rem;
+  background: rgb(255 255 255 / 6%);
+  color: var(--cci-text-secondary);
+  font: 600 0.6875rem / 1.1 var(--bs-font-monospace);
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+.cci-admin-icon {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.cci-admin-facts {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0.875rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cci-admin-facts > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--cci-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.cci-admin-facts .cci-admin-icon {
+  margin-top: 0.0625rem;
+  color: var(--cci-text-muted);
+}
+
+.cci-admin-facts-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.cci-admin-date {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  inline-size: 3.5rem;
+  block-size: 3.75rem;
+  border: 1px solid var(--cci-admin-line);
+  border-radius: 0.625rem;
+  background: #202020;
+  line-height: 1;
+}
+
+.cci-admin-date span {
+  color: var(--cci-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.cci-admin-date strong {
+  margin-top: 0.25rem;
+  color: var(--cci-text-strong);
+  font: 650 1.375rem / 1 var(--cci-display-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.cci-admin-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--cci-admin-line);
+}
+
+.cci-admin-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--cci-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.cci-admin-status::before {
+  content: "";
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: 50%;
+  background: var(--cci-text-muted);
+}
+
+.cci-admin-status.is-positive::before {
+  background: var(--cci-success-text);
+}
+
+.cci-admin-status.is-pending::before {
+  background: var(--cci-warning-text);
+}
+
+.cci-admin-status.is-attention::before {
+  background: var(--cci-danger-text);
+}
+
+.cci-admin-status.is-muted {
+  color: var(--cci-text-muted);
+}
+
+/* Approved events: date tile, body, registration footer. The title link covers the card. */
+.cci-admin-event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 1rem;
+}
+
+.cci-admin-event .cci-admin-card-foot {
+  grid-column: 1 / -1;
+}
+
+.cci-admin-event .cci-admin-card-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cci-admin-event .cci-admin-card-title a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.cci-admin-event .cci-admin-card-title .cci-admin-icon {
+  margin-inline-start: 0.25rem;
+  color: var(--cci-text-muted);
+  vertical-align: -0.125rem;
+  transition:
+    color 160ms var(--cci-ease),
+    transform 160ms var(--cci-ease);
+}
+
+.cci-admin-event:hover,
+.cci-admin-event:focus-within {
+  border-color: rgb(255 255 255 / 14%);
+  background: #1c1c1c;
+}
+
+.cci-admin-event:hover .cci-admin-card-title .cci-admin-icon {
+  color: var(--cci-text);
+  transform: translate(0.125rem, -0.125rem);
+}
+
+.cci-admin-event:has(a:focus-visible) {
+  outline: 2px solid var(--cci-text);
+  outline-offset: 2px;
+}
+
+.cci-admin-event .cci-admin-card-title a:focus-visible {
+  outline: none;
+}
+
+.cci-admin-event.is-past .cci-admin-date strong {
+  color: var(--cci-text-secondary);
+}
+
+.cci-admin-meter {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.cci-admin-meter-label {
+  color: var(--cci-text-muted);
+  font-size: 0.8125rem;
+}
+
+.cci-admin-meter-track {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  max-inline-size: 8rem;
+  block-size: 0.375rem;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 8%);
+  color: var(--cci-text-secondary);
+  appearance: none;
+}
+
+.cci-admin-meter-track::-webkit-progress-bar {
+  background: rgb(255 255 255 / 8%);
+}
+
+.cci-admin-meter-track::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--cci-text-secondary);
+}
+
+.cci-admin-meter-track::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--cci-text-secondary);
+}
+
+.cci-admin-meter-value {
+  color: var(--cci-text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Pending review: date tile, details, then a fixed-width decision column. */
+.cci-admin-review {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.cci-admin-review-actions {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 0.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--cci-admin-line);
+}
+
+.cci-admin-review-actions .cci-return-details summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.25rem;
+  list-style: none;
+}
+
+.cci-admin-review-actions .cci-return-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.cci-admin-review-actions .cci-return-details summary .cci-admin-icon {
+  color: var(--cci-text-muted);
+  transition: transform 160ms var(--cci-ease);
+}
+
+.cci-admin-review-actions .cci-return-details[open] summary .cci-admin-icon {
+  transform: rotate(90deg);
+}
+
+/* Organizations: code and status, name, then a quiet footer. */
+.cci-admin-org {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.875rem;
+}
+
+.cci-admin-org-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.cci-admin-monogram {
+  padding: 0.375rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.cci-admin-inline-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.cci-admin-foot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  color: var(--cci-text-muted);
+  font-size: 0.8125rem;
+}
+
+.cci-admin-foot-meta > span + span::before {
+  content: "·";
+  margin-inline-end: 0.5rem;
+}
+
+.cci-admin-card-foot form {
+  max-width: 100%;
+}
+
+.cci-admin-content .cci-admin-card-foot .btn {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+/* Users and dashboard queues */
+.cci-admin-user {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 1.5rem;
+  align-items: center;
+}
+
+.cci-admin-user .cci-admin-eyebrow {
+  margin: 0.375rem 0 0;
+}
+
+.cci-admin-queue {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cci-admin-queue .btn {
+  align-self: flex-start;
+}
+
+.cci-shell-app .cci-operations-metrics.cci-admin-metrics > div {
+  border-color: rgb(255 255 255 / 8%);
+  background: #181818;
+}
+
+@container (min-width: 44rem) {
+  .cci-admin-review {
+    grid-template-columns: auto minmax(0, 1fr) 16rem;
+    gap: 1.25rem;
+  }
+
+  .cci-admin-review-actions {
+    grid-column: auto;
+    padding-top: 0;
+    padding-inline-start: 1.25rem;
+    border-top: 0;
+    border-inline-start: 1px solid var(--cci-admin-line);
+  }
+
+  .cci-admin-user {
+    grid-template-columns: minmax(0, 1fr) minmax(24rem, 2fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cci-admin-card,
+  .cci-admin-icon {
+    transition: none;
+  }
+}
+
+/* ---------- Event studio (Create / Edit draft): calm form left, live square poster right ---------- */
+.cci-operations-panel.cci-studio,
+.cci-shell-app .cci-operations-panel.cci-studio {
+  inline-size: 100%;
+  max-inline-size: 76rem;
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.cci-shell-app .cci-operations-panel.cci-studio {
+  margin-inline: 0;
+}
+
+.cci-studio .cci-operations-head.cci-studio-head,
+.cci-shell-app .cci-studio .cci-operations-head.cci-studio-head {
+  margin-block-end: 2rem;
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.cci-studio-head h1 {
+  line-height: 1.12;
+}
+
+.cci-studio-form {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.cci-studio-main {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.cci-studio .cci-operations-fields,
+.cci-shell-app .cci-studio .cci-operations-fields {
+  margin: 0;
+  padding: 1.5rem;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 1.25rem;
+  background: #171717;
+}
+
+.cci-studio .cci-operations-fields legend,
+.cci-shell-app .cci-studio .cci-operations-fields legend {
+  margin-block-end: 1.25rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.cci-studio .cci-operations-field-grid,
+.cci-shell-app .cci-studio .cci-operations-field-grid {
+  gap: 1.125rem 1rem;
+}
+
+.cci-studio .form-label {
+  margin-block-end: 0.375rem;
+  color: var(--cci-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.cci-studio :is(.form-control, .form-select) {
+  min-block-size: 2.75rem;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 0.75rem;
+  background-color: rgb(255 255 255 / 4%);
+  color: var(--cci-text);
+  font-size: 0.9375rem;
+  transition: border-color 160ms var(--cci-ease), background-color 160ms var(--cci-ease);
+}
+
+.cci-studio textarea.form-control {
+  min-block-size: 8rem;
+  line-height: 1.6;
+}
+
+.cci-studio :is(.form-control, .form-select):hover {
+  border-color: rgb(255 255 255 / 24%);
+}
+
+.cci-studio :is(.form-control, .form-select):focus {
+  border-color: var(--cci-accent-ink);
+  background-color: rgb(255 255 255 / 6%);
+  box-shadow: 0 0 0 3px rgb(255 204 0 / 16%);
+  outline: none;
+}
+
+.cci-studio-rail {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.cci-studio-preview {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 1.25rem;
+  background: #171717;
+}
+
+.cci-studio-poster {
+  padding: 0.625rem 0.625rem 0;
+}
+
+.cci-studio-poster .cci-event-poster {
+  border-radius: 0.625rem;
+}
+
+.cci-studio-summary {
+  display: grid;
+  gap: 0.375rem;
+  padding: 1rem 1.25rem 1.25rem;
+  color: var(--cci-text-muted);
+  font-size: 0.8125rem;
+}
+
+.cci-studio-summary-title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--cci-text);
+  font: 700 1.125rem/1.25 var(--cci-display-font);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cci-studio-summary-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.cci-studio-summary-line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cci-studio-summary .cci-ev-icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.cci-studio-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
+.cci-studio-actions .btn {
+  min-block-size: 2.75rem;
+  border-radius: 0.75rem;
+}
+
+@media (min-width: 960px) {
+  .cci-studio-form {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 2.5rem clamp(2rem, 4vw, 4rem);
+  }
+
+  .cci-studio-rail {
+    position: sticky;
+    inset-block-start: 1.5rem;
+  }
+}
+
+@media (max-width: 959.98px) {
+  .cci-studio-rail {
+    max-inline-size: 30rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cci-studio :is(.form-control, .form-select) {
+    transition: none;
+  }
+}
+
+/* ---------- Poster upload (create & edit studio) ---------- */
+.cci-studio-poster {
+  position: relative;
+  cursor: pointer;
+}
+
+.cci-studio-photo {
+  position: absolute;
+  inset-block-start: 0.625rem;
+  inset-inline-start: 0.625rem;
+  display: block;
+  inline-size: calc(100% - 1.25rem);
+  block-size: calc(100% - 0.625rem);
+  border-radius: 0.625rem;
+  background: #0d0d0d;
+  object-fit: cover;
+}
+
+.cci-studio-photo[hidden] {
+  display: none;
+}
+
+.cci-studio-poster.has-photo .cci-event-poster {
+  visibility: hidden;
+}
+
+.cci-studio-poster.is-revealing .cci-studio-photo:not([hidden]),
+.cci-studio-poster.is-revealing:not(.has-photo) .cci-event-poster {
+  animation: cci-studio-reveal 420ms var(--cci-ease) both;
+}
+
+@keyframes cci-studio-reveal {
+  from {
+    opacity: 0;
+    filter: blur(8px) saturate(0.6);
+    transform: scale(1.02);
+  }
+
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+.cci-studio-drop {
+  position: absolute;
+  inset: 0.625rem 0.625rem 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  border: 1.5px dashed rgb(255 204 0 / 75%);
+  border-radius: 0.625rem;
+  background: rgb(10 10 10 / 72%);
+  color: var(--cci-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  opacity: 0;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  transition: opacity 160ms var(--cci-ease);
+}
+
+.cci-studio-drop .cci-ev-icon {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  color: var(--cci-accent);
+}
+
+.cci-studio-poster.is-dragging .cci-studio-drop {
+  opacity: 1;
+}
+
+.cci-studio-upload {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.625rem 0.625rem 0;
+  padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  border: 1px solid rgb(255 255 255 / 7%);
+  border-radius: 0.875rem;
+  background: rgb(255 255 255 / 3%);
+}
+
+.cci-studio-upload-dot {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 28%);
+  transition: background-color 200ms var(--cci-ease), box-shadow 200ms var(--cci-ease);
+}
+
+.cci-studio-upload-dot.has-photo {
+  background: var(--cci-accent);
+  box-shadow: 0 0 0 3px rgb(255 204 0 / 16%);
+}
+
+.cci-studio-upload-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 0.125rem;
+  min-inline-size: 0;
+}
+
+.cci-studio-upload-title,
+.cci-studio-upload-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cci-studio-upload-title {
+  color: var(--cci-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.cci-studio-upload-hint {
+  color: var(--cci-text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cci-studio-upload-actions {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.cci-studio-pick,
+.cci-studio-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4375rem;
+  min-block-size: 2.25rem;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms var(--cci-ease), color 160ms var(--cci-ease), transform 160ms var(--cci-ease);
+}
+
+.cci-studio-pick {
+  padding-inline: 0.75rem 0.9375rem;
+  background: #f5f5f7;
+  color: #111;
+  font-weight: 600;
+}
+
+.cci-studio-pick:hover {
+  background: #fff;
+}
+
+.cci-studio-pick:active,
+.cci-studio-remove:active {
+  transform: scale(0.97);
+}
+
+.cci-studio-pick .cci-ev-icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.cci-studio-upload-actions:has(.cci-studio-file:focus-visible) .cci-studio-pick {
+  outline: 2px solid var(--cci-accent);
+  outline-offset: 2px;
+}
+
+.cci-studio-remove {
+  padding-inline: 0.75rem;
+  background: transparent;
+  color: var(--cci-text-muted);
+  font-weight: 500;
+}
+
+.cci-studio-remove:hover,
+.cci-studio-remove:focus-visible {
+  background: rgb(255 255 255 / 7%);
+  color: var(--cci-text);
+}
+
+.cci-studio-remove[hidden] {
+  display: none;
+}
+
+.cci-studio-file {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+  white-space: nowrap;
+}
+
+.cci-studio-upload-message,
+.cci-studio-upload-error {
+  display: block;
+  margin: 0.5rem 1.5rem 0;
+  color: var(--cci-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.cci-studio-upload-message:empty,
+.cci-studio-upload-error:empty {
+  display: none;
+}
+
+.cci-studio-upload-message[data-tone="error"],
+.cci-studio-upload-error {
+  color: var(--cci-danger-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cci-studio-poster.is-revealing .cci-studio-photo:not([hidden]),
+  .cci-studio-poster.is-revealing:not(.has-photo) .cci-event-poster {
+    animation: none;
+  }
+
+  .cci-studio-drop,
+  .cci-studio-pick,
+  .cci-studio-remove,
+  .cci-studio-upload-dot {
+    transition: none;
   }
 }

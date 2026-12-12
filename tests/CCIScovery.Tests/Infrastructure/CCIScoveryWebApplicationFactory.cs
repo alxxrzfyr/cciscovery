@@ -18,6 +18,10 @@ public sealed class CCIScoveryWebApplicationFactory : WebApplicationFactory<Prog
     private readonly IReadOnlyDictionary<string, string?>? _configOverrides;
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
+    /// <summary>Per-factory poster upload directory, deleted on dispose so tests never write into wwwroot.</summary>
+    public string PosterDirectory { get; } =
+        Path.Combine(Path.GetTempPath(), "cciscovery-tests", "posters", Guid.NewGuid().ToString("N"));
+
     public CCIScoveryWebApplicationFactory()
         : this(seedDemoData: true, configOverrides: null) { }
 
@@ -51,6 +55,7 @@ public sealed class CCIScoveryWebApplicationFactory : WebApplicationFactory<Prog
                     ["Logging:DisableFileSink"] = "true",
                     ["Database:AutoMigrate"] = "true",
                     ["Database:SeedDemoData"] = _seedDemoData.ToString(),
+                    ["Uploads:PosterDirectory"] = PosterDirectory,
                 };
 
                 if (_configOverrides is not null)
@@ -78,6 +83,21 @@ public sealed class CCIScoveryWebApplicationFactory : WebApplicationFactory<Prog
         if (disposing)
         {
             _connection.Dispose();
+            try
+            {
+                if (Directory.Exists(PosterDirectory))
+                {
+                    Directory.Delete(PosterDirectory, recursive: true);
+                }
+            }
+            catch (IOException)
+            {
+                // A locked temp file must not fail the test run.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Same as above.
+            }
         }
     }
 }
