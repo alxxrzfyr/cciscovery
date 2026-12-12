@@ -12,7 +12,8 @@ public sealed record BookmarkedEventItemViewModel(
     string Venue,
     int Capacity,
     int ConfirmedRegistrations,
-    DateTime SavedAtUtc
+    DateTime SavedAtUtc,
+    string? PosterPath = null
 );
 
 public sealed class MyBookmarksViewModel
@@ -30,7 +31,8 @@ public sealed record ScheduleItemViewModel(
     bool IsRegistered,
     bool IsBookmarked,
     bool HasConflict,
-    IReadOnlyList<string> ConflictingEventTitles
+    IReadOnlyList<string> ConflictingEventTitles,
+    string? PosterPath = null
 );
 
 public sealed class PersonalScheduleViewModel

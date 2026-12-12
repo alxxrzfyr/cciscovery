@@ -11,7 +11,8 @@ public sealed record StudentRegistrationItemViewModel(
     DateTime EndDateUtc,
     string Venue,
     RegistrationStatus Status,
-    AttendanceStatus AttendanceStatus
+    AttendanceStatus AttendanceStatus,
+    string? PosterPath = null
 );
 
 public sealed class MyRegistrationsViewModel

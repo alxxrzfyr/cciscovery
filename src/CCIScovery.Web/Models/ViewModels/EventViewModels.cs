@@ -39,7 +39,9 @@ public sealed record EventCardViewModel(
     bool IsRegistered = false,
     int? CurrentRegistrationId = null,
     bool IsBookmarked = false,
-    bool RegistrationOpen = true
+    bool RegistrationOpen = true,
+    string? PosterPath = null,
+    string? Description = null
 )
 {
     public int RemainingSeats => EventCapacityCalculator.RemainingSeats(Capacity, ConfirmedRegistrations);
@@ -69,6 +71,7 @@ public sealed class EventDetailViewModel
     public required DateTime RegistrationDeadlineUtc { get; init; }
     public required string Venue { get; init; }
     public string? VenueMapUrl { get; init; }
+    public string? PosterPath { get; init; }
     public required int Capacity { get; init; }
     public required int ConfirmedRegistrations { get; init; }
     public required bool RegistrationOpen { get; init; }

@@ -19,7 +19,8 @@ public sealed class OrganizationsController(
     UserManager<ApplicationUser> users,
     TimeProvider clock,
     IMemoryCache cache,
-    IOutputCacheStore outputCache
+    IOutputCacheStore outputCache,
+    PosterStorage posters
 ) : Controller
 {
     public const int PageSize = 25;
@@ -84,6 +85,8 @@ public sealed class OrganizationsController(
 
     [HttpPost("/Organizations/Events/Create")]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(PosterStorage.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PosterStorage.MaxRequestBytes)]
     public async Task<IActionResult> CreateEvent(OrganizationEventInputModel input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -101,10 +104,15 @@ public sealed class OrganizationsController(
         }
 
         await ValidateEventInputAsync(input);
+        var posterExtension = await ValidatePosterAsync(input, cancellationToken);
         if (!ModelState.IsValid)
         {
             return View(input);
         }
+
+        var posterPath = posterExtension is null
+            ? null
+            : await posters.SaveAsync(input.PosterFile!, posterExtension, cancellationToken);
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var evt = new Event
@@ -121,12 +129,21 @@ public sealed class OrganizationsController(
             Venue = input.Venue.Trim(),
             VenueMapUrl = string.IsNullOrWhiteSpace(input.VenueMapUrl) ? null : input.VenueMapUrl.Trim(),
             Capacity = input.Capacity,
+            PosterPath = posterPath,
             Status = EventStatus.Draft,
             CreatedAtUtc = nowUtc,
         };
 
         db.Events.Add(evt);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            posters.TryDelete(posterPath);
+            throw;
+        }
 
         TempData["SuccessMessage"] = "Draft event created.";
         return RedirectToAction(nameof(Manage));
@@ -152,6 +169,8 @@ public sealed class OrganizationsController(
 
     [HttpPost("/Organizations/Events/Edit/{id:int}")]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(PosterStorage.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PosterStorage.MaxRequestBytes)]
     public async Task<IActionResult> EditEvent(
         int id,
         OrganizationEventInputModel input,
@@ -173,25 +192,85 @@ public sealed class OrganizationsController(
         }
 
         await ValidateEventInputAsync(input);
+        var posterExtension = await ValidatePosterAsync(input, cancellationToken);
         if (!ModelState.IsValid)
         {
             input.EventId = id;
+            input.ExistingPosterPath = evt.PosterPath;
             return View(input);
         }
 
-        evt.Title = input.Title.Trim();
-        evt.Description = input.Description.Trim();
-        evt.Category = input.Category!.Value;
-        evt.EventType = input.EventType!.Value;
-        evt.StartDateUtc = ToUtc(input.StartDateLocal!.Value);
-        evt.EndDateUtc = ToUtc(input.EndDateLocal!.Value);
-        evt.RegistrationDeadlineUtc = ToUtc(input.RegistrationDeadlineLocal!.Value);
-        evt.Venue = input.Venue.Trim();
-        evt.VenueMapUrl = string.IsNullOrWhiteSpace(input.VenueMapUrl) ? null : input.VenueMapUrl.Trim();
-        evt.Capacity = input.Capacity;
-        evt.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
+        // A new upload replaces the saved poster; otherwise RemovePoster returns the event to its generated artwork.
+        var previousPosterPath = evt.PosterPath;
+        string? savedPosterPath = null;
+        var posterPath = previousPosterPath;
+        if (posterExtension is not null)
+        {
+            savedPosterPath = await posters.SaveAsync(input.PosterFile!, posterExtension, cancellationToken);
+            posterPath = savedPosterPath;
+        }
+        else if (input.RemovePoster)
+        {
+            posterPath = null;
+        }
 
-        await db.SaveChangesAsync(cancellationToken);
+        var title = input.Title.Trim();
+        var description = input.Description.Trim();
+        var category = input.Category!.Value;
+        var eventType = input.EventType!.Value;
+        var startDateUtc = ToUtc(input.StartDateLocal!.Value);
+        var endDateUtc = ToUtc(input.EndDateLocal!.Value);
+        var registrationDeadlineUtc = ToUtc(input.RegistrationDeadlineLocal!.Value);
+        var venue = input.Venue.Trim();
+        var venueMapUrl = string.IsNullOrWhiteSpace(input.VenueMapUrl) ? null : input.VenueMapUrl.Trim();
+        var capacity = input.Capacity;
+        var updatedAtUtc = clock.GetUtcNow().UtcDateTime;
+
+        int updated;
+        try
+        {
+            updated = await db
+                .Events.Where(e =>
+                    e.EventId == id
+                    && e.OrganizationId == user.OrganizationId!.Value
+                    && (e.Status == EventStatus.Draft || e.Status == EventStatus.Rejected)
+                )
+                .ExecuteUpdateAsync(
+                    setters =>
+                        setters
+                            .SetProperty(e => e.Title, title)
+                            .SetProperty(e => e.Description, description)
+                            .SetProperty(e => e.Category, category)
+                            .SetProperty(e => e.EventType, eventType)
+                            .SetProperty(e => e.StartDateUtc, startDateUtc)
+                            .SetProperty(e => e.EndDateUtc, endDateUtc)
+                            .SetProperty(e => e.RegistrationDeadlineUtc, registrationDeadlineUtc)
+                            .SetProperty(e => e.Venue, venue)
+                            .SetProperty(e => e.VenueMapUrl, venueMapUrl)
+                            .SetProperty(e => e.Capacity, capacity)
+                            .SetProperty(e => e.PosterPath, posterPath)
+                            .SetProperty(e => e.UpdatedAtUtc, updatedAtUtc),
+                    cancellationToken
+                );
+        }
+        catch
+        {
+            posters.TryDelete(savedPosterPath);
+            throw;
+        }
+
+        if (updated == 0)
+        {
+            posters.TryDelete(savedPosterPath);
+            TempData["ErrorMessage"] = "This event can no longer be edited because its status changed.";
+            return RedirectToAction(nameof(Manage));
+        }
+
+        if (!string.Equals(previousPosterPath, posterPath, StringComparison.Ordinal))
+        {
+            posters.TryDelete(previousPosterPath);
+        }
+
         TempData["SuccessMessage"] = "Draft event updated.";
         return RedirectToAction(nameof(Manage));
     }
@@ -230,9 +309,26 @@ public sealed class OrganizationsController(
             return RedirectToAction(nameof(Manage));
         }
 
-        evt.Status = EventStatus.PendingApproval;
-        evt.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
-        await db.SaveChangesAsync(cancellationToken);
+        var updatedAtUtc = clock.GetUtcNow().UtcDateTime;
+        var updated = await db
+            .Events.Where(e =>
+                e.EventId == id
+                && e.OrganizationId == evt.OrganizationId
+                && (e.Status == EventStatus.Draft || e.Status == EventStatus.Rejected)
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(e => e.Status, EventStatus.PendingApproval)
+                        .SetProperty(e => e.UpdatedAtUtc, updatedAtUtc),
+                cancellationToken
+            );
+
+        if (updated == 0)
+        {
+            TempData["ErrorMessage"] = "Only draft or returned events can be submitted.";
+            return RedirectToAction(nameof(Manage));
+        }
 
         TempData["SuccessMessage"] = "Event submitted for approval.";
         return RedirectToAction(nameof(Manage));
@@ -247,12 +343,12 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (user.OrganizationId is null)
+        if (!TryGetManageableOrganizationId(user, out var organizationId))
         {
             return NotFound();
         }
 
-        var query = db.Events.AsNoTracking().Where(e => e.OrganizationId == user.OrganizationId.Value);
+        var query = db.Events.AsNoTracking().Where(e => e.OrganizationId == organizationId);
 
         var row = await query
             .Where(e => e.EventId == id)
@@ -313,9 +409,12 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (user.OrganizationId is not { } targetId)
+        if (!TryGetManageableOrganizationId(user, out var targetId))
         {
-            TempData["ErrorMessage"] = "Your account is not linked to an organization.";
+            TempData["ErrorMessage"] =
+                user.Organization?.Status == OrganizationStatus.Suspended
+                    ? "Suspended organizations cannot edit their profile."
+                    : "Your account is not linked to an organization.";
             return RedirectToAction(nameof(Manage));
         }
 
@@ -343,9 +442,12 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (user.OrganizationId is not { } organizationId)
+        if (!TryGetManageableOrganizationId(user, out var organizationId))
         {
-            TempData["ErrorMessage"] = "Your account is not linked to an organization.";
+            TempData["ErrorMessage"] =
+                user.Organization?.Status == OrganizationStatus.Suspended
+                    ? "Suspended organizations cannot edit their profile."
+                    : "Your account is not linked to an organization.";
             return RedirectToAction(nameof(Manage));
         }
 
@@ -373,7 +475,16 @@ public sealed class OrganizationsController(
         organization.Description = input.Description.Trim();
         organization.ContactEmail = string.IsNullOrWhiteSpace(input.ContactEmail) ? null : input.ContactEmail.Trim();
 
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            ModelState.AddModelError(nameof(input.ShortCode), "Short code is already in use.");
+            return View(input);
+        }
+
         cache.Remove(CacheKeys.VerifiedOrganizations);
         await outputCache.EvictByTagAsync("public-events", cancellationToken);
         TempData["SuccessMessage"] = "Organization profile updated.";
@@ -396,7 +507,7 @@ public sealed class OrganizationsController(
 
     private static bool TryGetManageableOrganizationId(ApplicationUser user, out int organizationId)
     {
-        if (user.OrganizationId is { } orgId)
+        if (user.OrganizationId is { } orgId && user.Organization?.Status != OrganizationStatus.Suspended)
         {
             organizationId = orgId;
             return true;
@@ -414,7 +525,11 @@ public sealed class OrganizationsController(
             return null;
         }
 
-        if (user.OrganizationId is null || evt.OrganizationId != user.OrganizationId.Value)
+        if (
+            user.OrganizationId is null
+            || user.Organization?.Status == OrganizationStatus.Suspended
+            || evt.OrganizationId != user.OrganizationId.Value
+        )
         {
             return null;
         }
@@ -428,7 +543,9 @@ public sealed class OrganizationsController(
     }
 
     private static bool CanAccessOrganization(ApplicationUser user, int organizationId) =>
-        user.OrganizationId is { } linkedOrganizationId && linkedOrganizationId == organizationId;
+        user.OrganizationId is { } linkedOrganizationId
+        && linkedOrganizationId == organizationId
+        && user.Organization?.Status != OrganizationStatus.Suspended;
 
     private async Task ValidateProfileInputAsync(
         OrganizationProfileInputModel input,
@@ -463,6 +580,31 @@ public sealed class OrganizationsController(
 
     private Task ValidateEventInputAsync(OrganizationEventInputModel input)
     {
+        if (input.Category is not { } cat || !Enum.IsDefined(cat))
+        {
+            ModelState.AddModelError(nameof(input.Category), "Select a valid category.");
+        }
+
+        if (input.EventType is not { } et || !Enum.IsDefined(et))
+        {
+            ModelState.AddModelError(nameof(input.EventType), "Select a valid event type.");
+        }
+
+        if (input.Title?.Trim().Length is not >= 3)
+        {
+            ModelState.AddModelError(nameof(input.Title), "Title must be at least 3 characters.");
+        }
+
+        if (input.Description?.Trim().Length is not >= 10)
+        {
+            ModelState.AddModelError(nameof(input.Description), "Description must be at least 10 characters.");
+        }
+
+        if (input.Venue?.Trim().Length is not >= 2)
+        {
+            ModelState.AddModelError(nameof(input.Venue), "Venue must be at least 2 characters.");
+        }
+
         if (input.StartDateLocal is null || input.EndDateLocal is null || input.RegistrationDeadlineLocal is null)
         {
             return Task.CompletedTask;
@@ -502,6 +644,26 @@ public sealed class OrganizationsController(
         return Task.CompletedTask;
     }
 
+    private async Task<string?> ValidatePosterAsync(
+        OrganizationEventInputModel input,
+        CancellationToken cancellationToken
+    )
+    {
+        if (input.PosterFile is not { } file)
+        {
+            return null;
+        }
+
+        var result = await PosterStorage.ValidateAsync(file, cancellationToken);
+        if (!result.IsValid)
+        {
+            ModelState.AddModelError(nameof(input.PosterFile), result.Error!);
+            return null;
+        }
+
+        return result.Extension;
+    }
+
     private static DateTime ToUtc(DateTime philippineLocal)
     {
         var utc = DateTime.SpecifyKind(philippineLocal, DateTimeKind.Unspecified) - PhilippineTime.Offset;
@@ -528,5 +690,6 @@ public sealed class OrganizationsController(
             Venue = evt.Venue,
             VenueMapUrl = evt.VenueMapUrl,
             Capacity = evt.Capacity,
+            ExistingPosterPath = evt.PosterPath,
         };
 }
