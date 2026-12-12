@@ -15,7 +15,9 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -76,14 +78,21 @@ if (!builder.Environment.IsEnvironment("Testing"))
     );
 }
 
+var isAzureAppService = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID"));
+var trustAllForwardedHeaders =
+    isAzureAppService || builder.Configuration.GetValue("Security:TrustAllForwardedHeaders", false);
+
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     // Azure App Service Linux sits behind a dynamic platform reverse proxy whose internal IPs rotate;
     // ForwardLimit = 1 restricts trust to the immediate upstream Azure platform hop.
     options.ForwardLimit = 1;
-    options.KnownIPNetworks.Clear();
-    options.KnownProxies.Clear();
+    if (trustAllForwardedHeaders)
+    {
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    }
 });
 
 var isStrictHttpsEnv = !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing");
@@ -91,7 +100,22 @@ var isStrictHttpsEnv = !builder.Environment.IsDevelopment() && !builder.Environm
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<RoleRevocationTracker>();
 builder.Services.AddSingleton<UnknownAccountLockoutTracker>();
-builder.Services.AddDataProtection().SetApplicationName("CCIScovery");
+var keyDir = builder.Configuration["DataProtection:KeyDirectory"];
+if (
+    string.IsNullOrWhiteSpace(keyDir)
+    && isAzureAppService
+    && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home
+)
+{
+    keyDir = Path.Combine(home, "ASP.NET", "DataProtection-Keys");
+}
+
+var dp = builder.Services.AddDataProtection().SetApplicationName("CCIScovery");
+if (!string.IsNullOrWhiteSpace(keyDir))
+{
+    Directory.CreateDirectory(keyDir);
+    dp.PersistKeysToFileSystem(new DirectoryInfo(keyDir));
+}
 
 // 3. ASP.NET Core Identity & Role-Based Access Control (Student, Organization, Administrator)
 builder
@@ -127,6 +151,14 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
     options.Events.OnValidatePrincipal = async context =>
     {
+        var clock = context.HttpContext.RequestServices.GetRequiredService<TimeProvider>();
+        if (context.Properties.IssuedUtc is { } issuedUtc && clock.GetUtcNow() - issuedUtc > TimeSpan.FromHours(24))
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+            return;
+        }
+
         var tracker = context.HttpContext.RequestServices.GetRequiredService<RoleRevocationTracker>();
         var rawUserId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
         if (
@@ -144,8 +176,11 @@ builder.Services.ConfigureApplicationCookie(options =>
             {
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+                return;
             }
         }
+
+        await SecurityStampValidator.ValidatePrincipalAsync(context);
     };
 });
 
@@ -177,11 +212,7 @@ builder.Services.AddResponseCompression(options =>
     options.EnableForHttps = true;
     options.Providers.Add<BrotliCompressionProvider>();
     options.Providers.Add<GzipCompressionProvider>();
-    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat([
-        "image/svg+xml",
-        "text/css",
-        "application/javascript",
-    ]);
+    options.MimeTypes = ["text/css", "application/javascript", "text/javascript", "image/svg+xml"];
 });
 builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
 builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
@@ -267,10 +298,7 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("auth-login", ctx =>
     {
         var ip = GetClientIp(ctx);
-        var email = ctx.Request.HasFormContentType
-            ? ctx.Request.Form["Email"].ToString().Trim().ToUpperInvariant()
-            : string.Empty;
-        var emailHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email)));
+        var emailHash = ctx.Items.TryGetValue("AuthLoginEmailHash", out var raw) && raw is string h ? h : string.Empty;
         return RateLimitPartition.GetFixedWindowLimiter(
             $"login:{ip}:{emailHash}",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }
@@ -324,6 +352,7 @@ builder.Services.AddHealthChecks().AddCheck<CachedDatabaseHealthCheck>("database
 builder.Services.AddHostedService<DatabaseInitializer>();
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<PosterStorage>();
 
 var app = builder.Build();
 
@@ -345,6 +374,39 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(
+    async (ctx, next) =>
+    {
+        if (
+            HttpMethods.IsPost(ctx.Request.Method)
+            && ctx.Request.Path.StartsWithSegments("/Auth/Login", StringComparison.OrdinalIgnoreCase)
+            && ctx.Request.HasFormContentType
+        )
+        {
+            if (ctx.Request.ContentLength > 16_384)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            IFormCollection form;
+            try
+            {
+                form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            var email = form["Email"].ToString().Trim().ToUpperInvariant();
+            ctx.Items["AuthLoginEmailHash"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email)));
+        }
+
+        await next();
+    }
+);
 app.UseRateLimiter();
 app.UseOutputCache();
 
@@ -375,6 +437,26 @@ app.Use(
             });
         }
         return next();
+    }
+);
+
+// Organizer posters are written at runtime, so they are served from disk rather than the build-time asset manifest.
+// Only PNG, JPEG and WebP are mapped; GUID file names never change, so responses are immutable.
+var posterStorage = app.Services.GetRequiredService<PosterStorage>();
+Directory.CreateDirectory(posterStorage.DirectoryPath);
+var posterContentTypes = new FileExtensionContentTypeProvider();
+posterContentTypes.Mappings.Clear();
+posterContentTypes.Mappings[".png"] = "image/png";
+posterContentTypes.Mappings[".jpg"] = "image/jpeg";
+posterContentTypes.Mappings[".webp"] = "image/webp";
+app.UseStaticFiles(
+    new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(posterStorage.DirectoryPath),
+        RequestPath = PosterStorage.RequestPath,
+        ContentTypeProvider = posterContentTypes,
+        OnPrepareResponse = context =>
+            context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable",
     }
 );
 

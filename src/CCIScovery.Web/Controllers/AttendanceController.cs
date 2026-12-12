@@ -28,7 +28,10 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
         var registration = await db
             .Registrations.AsNoTracking()
             .Where(r =>
-                r.RegistrationId == registrationId && r.UserId == userId && r.Status == RegistrationStatus.Confirmed
+                r.RegistrationId == registrationId
+                && r.UserId == userId
+                && r.Status == RegistrationStatus.Confirmed
+                && r.Event.Status == EventStatus.Approved
             )
             .Select(r => new
             {
@@ -117,16 +120,22 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
             return RedirectToAction(nameof(Scan), new { eventId });
         }
 
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (!await events.AnyAsync(e => e.EndDateUtc > now, cancellationToken))
+        {
+            TempData["ErrorMessage"] = "Attendance check-in is closed because this event has ended.";
+            return RedirectToAction(nameof(Scan), new { eventId });
+        }
+
         var registrations = db.Registrations.Where(r =>
             r.EventId == eventId
             && r.Status == RegistrationStatus.Confirmed
             && r.CheckInToken == token
             && events.Any(e => e.EventId == r.EventId)
         );
-        var now = clock.GetUtcNow().UtcDateTime;
         // Make the eligibility check and write one database operation, including on simultaneous scans.
         var updated = await registrations
-            .Where(r => r.AttendanceStatus != AttendanceStatus.Present)
+            .Where(r => r.AttendanceStatus != AttendanceStatus.Present && r.Event.EndDateUtc > now)
             .ExecuteUpdateAsync(
                 setters =>
                     setters
@@ -159,7 +168,13 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
         int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out userId);
 
     private IQueryable<Event> AccessibleEvents(int userId) =>
-        db.Events.AsNoTracking().Where(e => db.Users.Any(u => u.Id == userId && u.OrganizationId == e.OrganizationId));
+        db
+            .Events.AsNoTracking()
+            .Where(e =>
+                e.Status == EventStatus.Approved
+                && e.Organization.Status == OrganizationStatus.Verified
+                && db.Users.Any(u => u.Id == userId && u.OrganizationId == e.OrganizationId)
+            );
 
     // The fixed Version 4-L symbol fits all issued ASCII tokens, including the longer seeded tokens.
     private static class TicketQr

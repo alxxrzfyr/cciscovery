@@ -9,6 +9,7 @@ using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -23,14 +24,19 @@ public sealed class SecurityAndRemediationTests
     [Theory]
     [InlineData("/Admin")]
     [InlineData("/Admin/Events/Pending")]
+    [InlineData("/Admin/Events/Approved")]
     [InlineData("/Admin/Organizations")]
     [InlineData("/Admin/Users")]
     [InlineData("/Organizations/Manage")]
     [InlineData("/Organizations/Events/Create")]
+    [InlineData("/Organizations/Events/Edit/1")]
+    [InlineData("/Organizations/Events/Participants/1")]
     [InlineData("/Organizations/Profile")]
     [InlineData("/Registrations/Mine")]
     [InlineData("/Bookmarks/Mine")]
     [InlineData("/Schedule")]
+    [InlineData("/Attendance/Ticket/1")]
+    [InlineData("/Attendance/Scan/1")]
     public async Task Anonymous_requests_to_protected_routes_redirect_to_login(string path)
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -424,9 +430,20 @@ public sealed class SecurityAndRemediationTests
         using var anon = factory.CreateNoRedirectClient();
         using var anonHome = await anon.GetAsync("/");
         Assert.Equal(HttpStatusCode.OK, anonHome.StatusCode);
-        Assert.True(anonHome.Headers.Contains("Content-Security-Policy"));
+        Assert.True(anonHome.Headers.TryGetValues("Content-Security-Policy", out var cspValues));
+        var csp = string.Join(" ", cspValues);
+        Assert.Contains("default-src 'self'", csp);
+        Assert.Contains("script-src 'self'", csp);
+        Assert.Contains("style-src 'self'", csp);
+        Assert.Contains("frame-ancestors 'none'", csp);
+        Assert.Contains("object-src 'none'", csp);
+        Assert.DoesNotContain("'unsafe-inline'", csp);
+        Assert.DoesNotContain("'unsafe-eval'", csp);
         Assert.True(anonHome.Headers.Contains("Cross-Origin-Opener-Policy"));
         Assert.True(anonHome.Headers.Contains("Cross-Origin-Resource-Policy"));
+
+        var anonHomeHtml = await anonHome.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("style=\"", anonHomeHtml, StringComparison.OrdinalIgnoreCase);
 
         using var admin = factory.CreateNoRedirectClient();
         await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
@@ -589,5 +606,283 @@ public sealed class SecurityAndRemediationTests
         public string ApplicationName { get; set; } = "CCIScovery.Web";
         public string ContentRootPath { get; set; } = contentRootPath;
         public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    }
+
+    [Fact]
+    public async Task Security_stamp_validator_rejects_stale_cookie_without_in_memory_tracker_and_on_logout()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory().WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+                services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero)
+            )
+        );
+
+        const string email = "stamp.check@example.test";
+        const string pass = "StampCheck@123!";
+        int userId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser
+            {
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true,
+                FullName = "Stamp Check User",
+            };
+            Assert.True((await users.CreateAsync(user, pass)).Succeeded);
+            Assert.True((await users.AddToRoleAsync(user, AppRoles.Student)).Succeeded);
+            userId = user.Id;
+        }
+
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await client.LoginAsync(email, pass);
+
+        // Rotate security stamp directly WITHOUT calling RoleRevocationTracker.MarkRevoked
+        // (simulates >2-minute IMemoryCache TTL expiry, app restart, or multi-instance scale-out).
+        using (var scope = factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await users.FindByIdAsync(userId.ToString(CultureInfo.InvariantCulture));
+            Assert.NotNull(user);
+            Assert.True((await users.UpdateSecurityStampAsync(user)).Succeeded);
+        }
+
+        using var afterStampRotation = await client.GetAsync("/Registrations/Mine");
+        Assert.Equal(HttpStatusCode.Redirect, afterStampRotation.StatusCode);
+        Assert.Contains("/Auth/Login", afterStampRotation.Headers.Location!.OriginalString);
+
+        // Verify Logout also revokes the cookie server-side against replay.
+        using var student2 = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var loginResp = await student2.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var capturedAuthCookie = loginResp
+            .Headers.GetValues("Set-Cookie")
+            .First(c => c.StartsWith(".CCIScovery.Auth=", StringComparison.Ordinal))
+            .Split(';', 2)[0];
+
+        var csrf = await student2.GetAntiforgeryTokenAsync("/Events");
+        using var beforeLogout = await student2.GetAsync("/Registrations/Mine");
+        Assert.Equal(HttpStatusCode.OK, beforeLogout.StatusCode);
+
+        using var logoutResp = await student2.PostFormAsync(
+            "/Auth/Logout",
+            new Dictionary<string, string> { ["__RequestVerificationToken"] = csrf },
+            "/Events"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, logoutResp.StatusCode);
+
+        // Replay the pre-logout auth cookie from a fresh cookieless client; server must reject it.
+        using var replayClient = factory.CreateClient(
+            new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false }
+        );
+        using var replayReq = new HttpRequestMessage(HttpMethod.Get, "/Registrations/Mine");
+        replayReq.Headers.Add("Cookie", capturedAuthCookie);
+        using var afterLogout = await replayClient.SendAsync(replayReq);
+        Assert.Equal(HttpStatusCode.Redirect, afterLogout.StatusCode);
+        Assert.Contains("/Auth/Login", afterLogout.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task Bootstrap_admin_seeder_refuses_to_promote_pre_registered_student_account()
+    {
+        using var factory = CCIScoveryWebApplicationFactory.CreateUnseeded();
+        const string targetEmail = "pre.registered.admin@example.test";
+
+        using (var regClient = factory.CreateNoRedirectClient())
+        {
+            using var regResp = await regClient.PostFormAsync(
+                "/Auth/Register",
+                new Dictionary<string, string>
+                {
+                    ["FullName"] = "Attacker PreRegistered",
+                    ["Email"] = targetEmail,
+                    ["Password"] = "Attacker@Pass123!",
+                    ["ConfirmPassword"] = "Attacker@Pass123!",
+                },
+                "/Auth/Register"
+            );
+            Assert.Equal(HttpStatusCode.Redirect, regResp.StatusCode);
+        }
+
+        await DemoDataSeeder.EnsureBootstrapAdminAsync(
+            factory.Services,
+            targetEmail,
+            "StrongBootstrap@Pass123!",
+            "Bootstrap Admin"
+        );
+
+        using var scope = factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await users.FindByEmailAsync(targetEmail);
+        Assert.NotNull(user);
+        Assert.False(await users.IsInRoleAsync(user, AppRoles.Administrator));
+        Assert.True(await users.IsInRoleAsync(user, AppRoles.Student));
+    }
+
+    [Fact]
+    public async Task Malformed_multipart_login_returns_400_and_spoofed_forwarded_headers_are_ignored()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+
+        // SEC-05: Malformed multipart/form-data must return 400 Bad Request, never 500.
+        using var malformedReq = new HttpRequestMessage(HttpMethod.Post, "/Auth/Login")
+        {
+            Content = new StringContent("not-a-valid-multipart-body"),
+        };
+        malformedReq.Content.Headers.ContentType = MediaTypeHeaderValue.Parse("multipart/form-data");
+        using var malformedResp = await client.SendAsync(malformedReq);
+        Assert.Equal(HttpStatusCode.BadRequest, malformedResp.StatusCode);
+
+        // SEC-02: Non-Azure host must retain default loopback-only proxy trust (KnownIPNetworks/KnownProxies not cleared).
+        var fwdOptions = factory
+            .Services.GetRequiredService<IOptions<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>>()
+            .Value;
+        Assert.True(fwdOptions.KnownProxies.Count > 0 || fwdOptions.KnownIPNetworks.Count > 0);
+    }
+
+    [Fact]
+    public async Task Attendance_blocks_draft_event_scan_and_ended_event_checkin_and_org_rejects_invalid_enum()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        int draftEventId;
+        int endedEventId;
+        string endedToken = "ABCDEF0123456789ABCDEF0123456789";
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var organizer = await db
+                .Users.Where(u => u.Email == DemoDataSeeder.OrganizerEmail)
+                .Select(u => new { u.Id, u.OrganizationId })
+                .SingleAsync();
+            var orgId = organizer.OrganizationId!.Value;
+            var studentId = await db
+                .Users.Where(u => u.Email == DemoDataSeeder.StudentEmail)
+                .Select(u => u.Id)
+                .FirstAsync();
+
+            var draftEvent = new Event
+            {
+                OrganizationId = orgId,
+                CreatedByUserId = organizer.Id,
+                Title = "Draft Scan Blocked Event",
+                Description = "Draft event should not be scannable.",
+                Category = EventCategory.Workshop,
+                EventType = EventType.OnSite,
+                StartDateUtc = DateTime.UtcNow.AddDays(3),
+                EndDateUtc = DateTime.UtcNow.AddDays(3).AddHours(2),
+                RegistrationDeadlineUtc = DateTime.UtcNow.AddDays(2),
+                Venue = "Room 101",
+                Capacity = 30,
+                Status = EventStatus.Draft,
+            };
+            var endedEvent = new Event
+            {
+                OrganizationId = orgId,
+                CreatedByUserId = organizer.Id,
+                Title = "Ended CheckIn Blocked Event",
+                Description = "Ended event should reject check-in.",
+                Category = EventCategory.Seminar,
+                EventType = EventType.OnSite,
+                StartDateUtc = DateTime.UtcNow.AddDays(-3),
+                EndDateUtc = DateTime.UtcNow.AddDays(-2),
+                RegistrationDeadlineUtc = DateTime.UtcNow.AddDays(-4),
+                Venue = "Room 102",
+                Capacity = 30,
+                Status = EventStatus.Approved,
+            };
+            db.Events.AddRange(draftEvent, endedEvent);
+            await db.SaveChangesAsync();
+            draftEventId = draftEvent.EventId;
+            endedEventId = endedEvent.EventId;
+
+            db.Registrations.Add(
+                new Registration
+                {
+                    EventId = endedEventId,
+                    UserId = studentId,
+                    Status = RegistrationStatus.Confirmed,
+                    AttendanceStatus = AttendanceStatus.Pending,
+                    CheckInToken = endedToken,
+                    RegisteredAtUtc = DateTime.UtcNow.AddDays(-5),
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        using var org = factory.CreateNoRedirectClient();
+        await org.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        // SEC-11: Draft event cannot be opened in Attendance/Scan.
+        using var draftScan = await org.GetAsync($"/Attendance/Scan/{draftEventId}");
+        Assert.Equal(HttpStatusCode.NotFound, draftScan.StatusCode);
+
+        // SEC-11: Ended event rejects CheckIn.
+        using var checkInResp = await org.PostFormAsync(
+            "/Attendance/CheckIn",
+            new Dictionary<string, string>
+            {
+                ["eventId"] = endedEventId.ToString(CultureInfo.InvariantCulture),
+                ["token"] = endedToken,
+            },
+            $"/Attendance/Scan/{endedEventId}"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, checkInResp.StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var reg = await db.Registrations.SingleAsync(r => r.EventId == endedEventId);
+            Assert.Equal(AttendanceStatus.Pending, reg.AttendanceStatus);
+        }
+
+        // SEC-14: Invalid enum values (999) fail validation on CreateEvent.
+        using var invalidEnumResp = await org.PostFormAsync(
+            "/Organizations/Events/Create",
+            new Dictionary<string, string>
+            {
+                ["Title"] = "Valid Event Title",
+                ["Description"] = "Valid event description with enough characters.",
+                ["Category"] = "999",
+                ["EventType"] = "999",
+                ["StartDateLocal"] = "2027-01-10T09:00",
+                ["EndDateLocal"] = "2027-01-10T11:00",
+                ["RegistrationDeadlineLocal"] = "2027-01-09T18:00",
+                ["Venue"] = "Main Hall",
+                ["Capacity"] = "25",
+            },
+            "/Organizations/Events/Create"
+        );
+        Assert.Equal(HttpStatusCode.OK, invalidEnumResp.StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.False(await db.Events.AnyAsync(e => e.Title == "Valid Event Title"));
+        }
+    }
+
+    [Theory]
+    [InlineData("//evil.example/phish")]
+    [InlineData("javascript:alert(1)")]
+    public async Task Login_ignores_protocol_relative_and_javascript_return_urls(string maliciousReturnUrl)
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+        var token = await client.GetAntiforgeryTokenAsync("/Auth/Login");
+
+        using var resp = await client.PostAsync(
+            "/Auth/Login",
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["Email"] = DemoDataSeeder.StudentEmail,
+                    ["Password"] = DemoDataSeeder.StudentPassword,
+                    ["ReturnUrl"] = maliciousReturnUrl,
+                    ["__RequestVerificationToken"] = token,
+                }
+            )
+        );
+        Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+        Assert.Equal("/Events", resp.Headers.Location!.OriginalString);
     }
 }
