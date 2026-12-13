@@ -325,7 +325,9 @@ public sealed partial class AdminController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Verify(int id, CancellationToken cancellationToken)
     {
-        var organization = await db.Organizations.SingleOrDefaultAsync(o => o.OrganizationId == id, cancellationToken);
+        var organization = await db
+            .Organizations.AsNoTracking()
+            .SingleOrDefaultAsync(o => o.OrganizationId == id, cancellationToken);
         if (organization is null)
         {
             return NotFound();
@@ -337,8 +339,19 @@ public sealed partial class AdminController(
             return RedirectToAction(nameof(Organizations));
         }
 
-        organization.Status = OrganizationStatus.Verified;
-        await db.SaveChangesAsync(cancellationToken);
+        var updated = await db
+            .Organizations.Where(o => o.OrganizationId == id && o.Status == OrganizationStatus.Pending)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(o => o.Status, OrganizationStatus.Verified),
+                cancellationToken
+            );
+
+        if (updated == 0)
+        {
+            TempData["ErrorMessage"] = "Only pending organizations can be verified.";
+            return RedirectToAction(nameof(Organizations));
+        }
+
         cache.Remove(CacheKeys.VerifiedOrganizations);
         await outputCache.EvictByTagAsync("public-events", cancellationToken);
 

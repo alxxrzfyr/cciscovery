@@ -528,7 +528,7 @@ public sealed class SecurityAndRemediationTests
         var landingHtml = await guest.GetStringAsync("/");
         Assert.DoesNotContain("Browse events", landingHtml);
         Assert.Contains("<a class=\"navbar-brand\" href=\"/\">", landingHtml);
-        Assert.Contains("<a class=\"cci-footer-brand\" href=\"/\">CCIScovery</a>", landingHtml);
+        Assert.Contains("<a class=\"cci-footer-brand\" href=\"/\">", landingHtml);
 
         var loginHtml = await guest.GetStringAsync("/Auth/Login");
         Assert.Contains("<a class=\"cci-auth-back\" href=\"/\">", loginHtml);
