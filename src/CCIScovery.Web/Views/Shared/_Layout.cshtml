@@ -69,6 +69,11 @@
     <meta name="theme-color" content="#121212" />
     <title>@(ViewData["Title"] ?? "CCIScovery") | CCIScovery</title>
     <link rel="preload" as="font" type="font/woff2" href="~/fonts/satoshi-variable.woff2" crossorigin />
+    @if (isHome)
+    {
+        <link rel="preload" as="font" type="font/woff2" href="~/fonts/geist.woff2" crossorigin />
+        <link rel="preload" as="font" type="font/woff2" href="~/fonts/instrument-serif-italic.woff2" crossorigin />
+    }
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @if (needsEventsCss)

@@ -170,15 +170,16 @@ cciscovery/
 
 | Type | Pattern | Target base | Example |
 | --- | --- | --- | --- |
-| ![Feature](https://img.shields.io/badge/feat-2563EB?style=flat-square) | `feat/<task-id>-<short-name>` | `dev` | `feat/be-l1-registrations-create-cancel`, `feat/fe-a1-design-shell` |
+| ![Polish](https://img.shields.io/badge/polish-2563EB?style=flat-square) | `polish/<short-name>` | `dev` | `polish/events-filter-spacing` |
 | ![Fix](https://img.shields.io/badge/fix-D97706?style=flat-square) | `fix/<short-name>` | `dev` | `fix/seat-count-after-cancel` |
-| ![Docs](https://img.shields.io/badge/docs-6366F1?style=flat-square) | `docs/<task-id>-<short-name>` | `dev` | `docs/doc-x1-comp019-alignment` |
+| ![Docs](https://img.shields.io/badge/docs-6366F1?style=flat-square) | `docs/<short-name>` | `dev` | `docs/doc-x1-comp019-alignment` |
+| ![QA](https://img.shields.io/badge/qa-0D9488?style=flat-square) | `qa/<short-name>` | `dev` | `qa/qa-ch1-finals-verification` |
 | ![Release](https://img.shields.io/badge/prod-DC2626?style=flat-square) | `dev` → `prod` | `prod` | Milestone release PR after full QA and CI pass |
 
 ### Pre-PR verification checklist
 
-- [ ] Branch created from up-to-date `dev` (`<type>/<task-id>-<short-name>`) and focused on one Task ID
-- [ ] PR titled `[<TASK-ID>] <Short imperative title>` (for example: `[BE-L1] Add student registration create and cancel`)
+- [ ] Fresh branch created from up-to-date `dev` (`polish/*`, `fix/*`, `docs/*`, or `qa/*` — never reuse archived `feat/be-*` or `feat/fe-*` branches)
+- [ ] PR titled `[<TAG>] <Short imperative title>` (for example: `[POLISH] Refine event card spacing` or `[DOC-X1] Align COMP 019 mapping`)
 - [ ] Formatted cleanly with `dotnet csharpier format .` and verified with `dotnet csharpier check .`
 - [ ] Passed `dotnet build CCIScovery.sln --configuration Release /warnaserror` (0 warnings, 0 errors)
 - [ ] Passed `dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal`
@@ -186,15 +187,15 @@ cciscovery/
 - [ ] PR filled out honestly using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) (`Summary → Changes → [Breaking Changes] → [Screenshots] → Testing & Verification → Additional Notes`)
 
 <details>
-<summary>Quick commands: create a feature branch, run all checks, and push</summary>
+<summary>Quick commands: create a branch from dev, run all checks, and push</summary>
 
 From the repository root (`cciscovery/`):
 
 ```powershell
-# Create a feature branch from dev (default branch)
+# Create a fresh branch from dev (default branch)
 git checkout dev
 git pull origin dev
-git checkout -b feat/be-l1-registrations-create-cancel
+git checkout -b polish/your-change-name
 
 # Format and run all standing checks before pushing
 dotnet csharpier format .
@@ -203,8 +204,8 @@ dotnet build CCIScovery.sln --configuration Release /warnaserror
 dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
 node scripts/verify-docs.mjs
 
-# Push and open a PR targeting dev titled: [BE-L1] Add student registration create and cancel
-git push -u origin feat/be-l1-registrations-create-cancel
+# Push and open a PR targeting dev titled: [POLISH] Concise imperative title
+git push -u origin polish/your-change-name
 ```
 
 </details>
@@ -242,7 +243,7 @@ Built by the PUP CCIS AppDev Group for **COMP 019 (Applications Development and 
 
 | Member | Primary role | Assignment |
 | --- | --- | --- |
-| **Alex Berin** (`@alxxrzfyr`) | Project Coordinator & Frontend Lead (All Frontend) | All Razor UI & assets (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`), implementing UI concepts across every workspace, plus GitHub repo, CI/CD, `.github/`, PR reviews, and `AppDbContext` coordination |
+| **Alex Berin** (`@alxxrzfyr`) | Scrum Master & Frontend Lead (All Frontend) | All Razor UI & assets (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`), implementing UI concepts across every workspace, plus GitHub repo, CI/CD, `.github/`, PR reviews, and `AppDbContext` coordination |
 | **Levy Delos Reyes** | Backend Developer (Track A: Student Journey & Attendance) | `Registrations`, `Bookmarks` & Personal Schedule, and `Attendance` backend (`Controllers/`, `Models/ViewModels/`, pure `Helpers/`, minimal unstyled placeholder views, and xUnit tests) |
 | **Charles Galano** | Backend Developer (Track B: Organization, Admin & Schema Evolution) | `Organizations` and `Admin` backend (`Controllers/`, `Models/ViewModels/`, minimal unstyled placeholder views, and xUnit tests) plus database schema evolution (`Models/` entities & `Data/Migrations/`, coordinated with Alex Berin) |
 | **Xander Rodriguez** | Business Analyst & Documentation | `docs/` narrative alignment, user stories, requirements, and COMP 019 final report |
@@ -253,3 +254,5 @@ Built by the PUP CCIS AppDev Group for **COMP 019 (Applications Development and 
 ## License
 
 Released under the [MIT License](LICENSE). Copyright (c) 2026 CCIScovery Team (PUP CCIS, COMP 019).
+
+**Non-Affiliation & Trademark Notice:** All student organization names, community brands, logos, and marks referenced in CCIScovery remain the property of their respective owners and are displayed solely for illustrative and educational purposes. CCIScovery is an independent academic project and is not officially affiliated with, endorsed by, or sponsored by any listed organization or parent brand.

@@ -49,6 +49,8 @@
 :root[data-bs-theme="dark"] {
   color-scheme: dark;
   --bs-font-sans-serif: "Satoshi", "Satoshi Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-body-font-weight: 500;
+  --bs-body-line-height: 1.45;
   --bs-body-color: var(--cci-text);
   --bs-body-color-rgb: 250, 249, 246;
   --bs-body-bg: var(--cci-canvas);
@@ -82,11 +84,14 @@
 }
 
 html {
+  font-size: 93.75%;
   scroll-padding-top: 5.5rem;
 }
 
 body {
   background-color: var(--cci-canvas);
+  font-weight: 500;
+  letter-spacing: -0.012em;
   font-stretch: 100%;
   font-variation-settings: "wdth" 100;
 }

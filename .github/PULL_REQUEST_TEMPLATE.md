@@ -1,11 +1,12 @@
 ## Summary
 
 <!--
-PR Title format: [<TASK-ID>] <Short imperative title>
+PR Title format: [<TAG>] <Short imperative title>
 Examples:
-- [FE-A1] Implement design system foundation and shared shell
-- [BE-L1] Add student registration create and cancel
-- [BE-C1] Add organization dashboard and draft event CRUD
+- [POLISH] Refine event card spacing and mobile filter layout
+- [FIX] Guard empty token submission on attendance check-in
+- [DOC-X1] Align architecture and COMP 019 mapping with live code
+- [QA-CH1] Record Criteria for Finals manual verification results
 
 Two to four sentences:
 - What does this PR accomplish?

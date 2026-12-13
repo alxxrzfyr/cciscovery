@@ -1,4 +1,7 @@
-document.addEventListener("DOMContentLoaded", () => {
+(() => {
+  "use strict";
+
+  document.addEventListener("DOMContentLoaded", () => {
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const setCollapseState = (button, target, expand) => {
@@ -857,3 +860,148 @@ document.addEventListener("DOMContentLoaded", () => {
     window.addEventListener("pagehide", revoke);
   });
 });
+
+document.addEventListener("DOMContentLoaded", () => {
+  const hosts = document.querySelector(".cci-campus-hosts");
+  if (!hosts || !Element.prototype.animate || !window.ResizeObserver || !window.IntersectionObserver) {
+    return;
+  }
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const mobile = window.matchMedia("(max-width: 700px)");
+  let expanded = false;
+  let visible = false;
+
+  hosts.classList.add("is-moving");
+
+  const rows = Array.from(hosts.querySelectorAll(".cci-host-track"), (track, index) => {
+    const group = track.firstElementChild;
+    const copy = group.cloneNode(true);
+    copy.setAttribute("aria-hidden", "true");
+    copy.querySelectorAll("a").forEach((link) => {
+      link.tabIndex = -1;
+    });
+    track.append(copy);
+
+    let animation;
+    let duration;
+    let pixelsPerSecond;
+    let drag;
+    let hovering = false;
+    const direction = index === 0 ? -1 : 1;
+
+    function update() {
+      if (!animation) {
+        return;
+      }
+      if (expanded || !visible || hovering || drag) {
+        animation.pause();
+      } else {
+        animation.play();
+      }
+    }
+
+    function measure() {
+      if (expanded) {
+        return;
+      }
+      // One copy spans at least the viewport. Move exactly its width for a seamless loop.
+      const width = group.getBoundingClientRect().width;
+      if (width <= 0) {
+        return;
+      }
+      const progress = animation && duration > 0 ? (animation.currentTime % duration) / duration : 0.18;
+      pixelsPerSecond = mobile.matches ? 33 : 42;
+      duration = width * 1000 / pixelsPerSecond;
+      animation?.cancel();
+      animation = track.animate(
+        [{ transform: "translateX(0)" }, { transform: "translateX(-" + width + "px)" }],
+        { duration, iterations: Infinity, direction: direction === -1 ? "normal" : "reverse" }
+      );
+      animation.currentTime = progress * duration;
+      animation.playbackRate = 1.5;
+      update();
+    }
+
+    measure();
+    new ResizeObserver(measure).observe(group);
+    mobile.addEventListener("change", measure);
+
+    track.addEventListener("pointerenter", event => {
+      hovering = event.pointerType === "mouse";
+      update();
+    });
+    track.addEventListener("pointerleave", () => {
+      hovering = false;
+      update();
+    });
+
+    track.addEventListener("pointerdown", event => {
+      if (expanded || !animation || !duration || !event.isPrimary || event.button !== 0) {
+        return;
+      }
+      drag = { id: event.pointerId, start: event.clientX, time: animation.currentTime };
+      update();
+    });
+    track.addEventListener("pointermove", event => {
+      if (drag?.id !== event.pointerId || !animation || !duration) {
+        return;
+      }
+      const distance = event.clientX - drag.start;
+      // Leave taps on the link. Capture a swipe on the track so release cannot open it.
+      if (!track.hasPointerCapture(event.pointerId)) {
+        if (Math.abs(distance) < 6) {
+          return;
+        }
+        track.setPointerCapture(event.pointerId);
+      }
+      const time = drag.time + direction * distance * 1000 / pixelsPerSecond;
+      animation.currentTime = ((time % duration) + duration) % duration;
+    });
+
+    function finishDrag(event) {
+      if (drag?.id === event.pointerId) {
+        drag = null;
+        update();
+      }
+    }
+    track.addEventListener("pointerup", finishDrag);
+    track.addEventListener("pointercancel", finishDrag);
+    track.addEventListener("lostpointercapture", (event) => {
+      // A touched link loses its implicit capture when the track takes over the swipe.
+      if (event.target === track) {
+        finishDrag(event);
+      }
+    });
+    return { copy, update };
+  });
+
+  // Keep every link in view for keyboard navigation and reduced motion.
+  function updateLayout() {
+    expanded = reducedMotion.matches || !!hosts.querySelector(".cci-host:focus-visible");
+    hosts.classList.toggle("is-moving", !expanded);
+    rows.forEach((row) => {
+      row.copy.hidden = expanded;
+      row.update();
+    });
+  }
+
+  hosts.addEventListener("focusin", (event) => {
+    if (!expanded && event.target.matches(".cci-host:focus-visible")) {
+      updateLayout();
+      event.target.scrollIntoView({ block: "nearest" });
+    }
+  });
+  hosts.addEventListener("focusout", (event) => {
+    if (expanded && !hosts.contains(event.relatedTarget)) {
+      updateLayout();
+    }
+  });
+  reducedMotion.addEventListener("change", updateLayout);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    rows.forEach((row) => row.update());
+  }).observe(hosts);
+  updateLayout();
+});
+})();
