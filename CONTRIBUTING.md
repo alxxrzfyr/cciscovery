@@ -13,11 +13,12 @@ After cloning, run `dotnet tool restore` from the repository root to install the
 
 ## Workflow
 
-1. Check [`docs/roadmap.md`](docs/roadmap.md) for your assigned **Task ID** and file allowlist, and keep **one Task ID per branch and PR** so parallel backend and frontend tracks never overlap.
-2. Sync `dev` (default branch) and branch from it using `<type>/<task-id>-<short-name>`:
-   - Feature slice: `feat/<task-id>-<short-name>` (for example `feat/be-l1-registrations-create-cancel`, `feat/fe-a1-design-shell`)
+1. All core roadmap implementation tasks (`BE-L1`..`BE-L5`, `BE-C1`..`BE-C5`, `FE-A1`..`FE-A6`) are **complete and merged into `dev`** (see [`docs/roadmap.md`](docs/roadmap.md)). Remaining work is Documentation (`DOC-X1..X2`), QA (`QA-CH1..CH2`), and targeted polishments or bug fixes.
+2. Sync `dev` (default branch) and create a **fresh** branch from it — **never** checkout or reuse archived `feat/be-*` or `feat/fe-*` branches:
+   - Polish: `polish/<short-name>`
    - Bug fix: `fix/<short-name>`
-   - Documentation: `docs/<task-id>-<short-name>` (for example `docs/doc-x1-comp019-alignment`)
+   - Documentation: `docs/<short-name>` (for example `docs/doc-x1-comp019-alignment`)
+   - QA: `qa/<short-name>` (for example `qa/qa-ch1-finals-verification`)
 3. Follow [`docs/mvc-development-guide.md`](docs/mvc-development-guide.md) and [`docs/feature-contracts.md`](docs/feature-contracts.md) so controllers, view models, and Razor views follow standard ASP.NET Core MVC conventions under `src/CCIScovery.Web/`.
 4. Write unit tests under `tests/CCIScovery.Tests/Unit/` and integration tests under `tests/CCIScovery.Tests/Integration/` covering happy, denied, and invalid paths.
 5. Format all C# files with CSharpier and run the full check bar before pushing:
@@ -28,7 +29,7 @@ After cloning, run `dotnet tool restore` from the repository root to install the
    dotnet test CCIScovery.sln --no-build --configuration Release
    node scripts/verify-docs.mjs
    ```
-6. Open a pull request against `dev` titled `[<TASK-ID>] <Short imperative title>` (for example `[BE-L1] Add student registration create and cancel`) using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md). Keep one Task ID per PR and record only checks you actually ran. See [`docs/git-and-pr-guide.md`](docs/git-and-pr-guide.md) for the full branch-per-task commands and a filled PR example.
+6. Open a pull request against `dev` titled `[<TAG>] <Short imperative title>` (for example `[POLISH] Refine event card spacing`, `[FIX] Guard empty attendance token`, or `[DOC-X1] Align COMP 019 mapping`) using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md). Keep each PR tightly scoped and record only checks you actually ran. See [`docs/git-and-pr-guide.md`](docs/git-and-pr-guide.md) for the full branch commands and a filled PR example.
 
 ## Schema changes
 
