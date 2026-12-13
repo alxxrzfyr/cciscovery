@@ -90,12 +90,36 @@
   margin-block-end: clamp(3rem, 7vw, 5rem);
 }
 
-/* Fine grain over the original navy gradient. */
+/* Fine grain and subtle aurora ribbons derived from the hero's navy, cobalt, and chalk palette. */
 .cci-campus-field {
   position: absolute;
-  z-index: 0;
   inset: 0;
+  overflow: clip;
   pointer-events: none;
+}
+
+.cci-campus-field::before {
+  position: absolute;
+  inset: -18% -22% 42%;
+  content: "";
+  background:
+    radial-gradient(ellipse 36% 62% at 24% 22%, rgb(134 156 255 / 52%) 0%, rgb(60 78 220 / 24%) 46%, transparent 76%),
+    radial-gradient(ellipse 34% 58% at 52% 16%, rgb(234 241 255 / 34%) 0%, rgb(96 118 255 / 36%) 40%, transparent 74%),
+    radial-gradient(ellipse 40% 64% at 78% 24%, rgb(96 118 255 / 48%) 0%, rgb(0 3 112 / 42%) 50%, transparent 78%),
+    linear-gradient(
+      105deg,
+      transparent 10%,
+      rgb(96 118 255 / 26%) 24%,
+      rgb(234 241 255 / 22%) 34%,
+      transparent 44%,
+      rgb(60 78 220 / 28%) 56%,
+      rgb(134 156 255 / 32%) 68%,
+      transparent 84%
+    );
+  filter: blur(28px);
+  opacity: 0.92;
+  mask-image: linear-gradient(180deg, black 0%, black 30%, rgb(0 0 0 / 55%) 58%, transparent 94%);
+  will-change: transform, opacity;
 }
 
 .cci-campus-field::after {
@@ -262,6 +286,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .cci-campus-field::before {
+    animation: cci-hero-aurora 12s ease-in-out infinite alternate;
+  }
+
   .cci-campus-stars use {
     animation: cci-twinkle 3.6s ease-in-out infinite;
   }
@@ -269,6 +297,21 @@
   .cci-campus-stars g:nth-of-type(2n) use { animation-delay: -1.8s; }
   .cci-campus-stars g:nth-of-type(3n) use { animation-delay: -2.7s; }
   .cci-campus-stars g:nth-of-type(5n) use { animation-delay: -0.9s; }
+
+  @keyframes cci-hero-aurora {
+    0% {
+      opacity: 0.78;
+      transform: translate3d(-6%, -2%, 0) skewX(-5deg) scale(1, 0.94);
+    }
+    50% {
+      opacity: 1;
+      transform: translate3d(2%, 1.5%, 0) skewX(3deg) scale(1.06, 1.06);
+    }
+    100% {
+      opacity: 0.84;
+      transform: translate3d(6%, -1%, 0) skewX(6deg) scale(1.02, 0.98);
+    }
+  }
 
   @keyframes cci-twinkle {
     0%, 100% { opacity: 0.55; transform: scale(0.76); }

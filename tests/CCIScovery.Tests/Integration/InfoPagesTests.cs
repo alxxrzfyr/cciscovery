@@ -35,4 +35,25 @@ public sealed class InfoPagesTests(CCIScoveryWebApplicationFactory factory)
         Assert.Contains("/Info/Privacy", html);
         Assert.Contains("/Info/Terms", html);
     }
+
+    [Theory]
+    [InlineData("/Error/404", HttpStatusCode.NotFound, "HTTP 404", "Page or event not found")]
+    [InlineData("/Error/500", HttpStatusCode.InternalServerError, "HTTP 500", "Unexpected server error")]
+    public async Task Error_pages_render_formal_status_copy_without_leaking_internals(
+        string path,
+        HttpStatusCode expectedStatus,
+        string expectedBadge,
+        string expectedHeading
+    )
+    {
+        using var client = factory.CreateNoRedirectClient();
+
+        using var response = await client.GetAsync(path);
+
+        Assert.Equal(expectedStatus, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains(expectedBadge, html);
+        Assert.Contains(expectedHeading, html);
+        Assert.DoesNotContain("StackTrace", html);
+    }
 }

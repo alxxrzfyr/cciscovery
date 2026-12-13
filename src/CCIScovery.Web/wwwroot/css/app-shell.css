@@ -1674,8 +1674,8 @@
 /* ---------- Footer: seamless blend from Upcoming Events canvas into card surface ---------- */
 .cci-site-footer {
   position: relative;
-  margin-block-start: 4.5rem;
-  padding: 4rem 0 2.5rem;
+  margin-block-start: clamp(6.5rem, 10vw, 9rem);
+  padding: clamp(4.5rem, 6.5vw, 6rem) 0 3rem;
   background:
     radial-gradient(65% 90% at 50% 0%, rgb(255 255 255 / 2.5%), transparent 70%),
     linear-gradient(180deg, var(--cci-canvas) 0%, #161618 38%, #171717 100%);
