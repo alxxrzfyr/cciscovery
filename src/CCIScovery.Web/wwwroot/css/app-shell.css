@@ -1705,14 +1705,18 @@
 }
 
 .cci-site-footer .cci-footer-brand {
-  display: block;
+  display: inline-block;
   inline-size: 9.5rem;
   block-size: 2.25rem;
-  background: url("../img/cciscovery-logo.svg?v=ligature") left center / contain no-repeat;
-  color: transparent;
-  font-size: 0;
-  line-height: 0;
   text-decoration: none;
+}
+
+.cci-site-footer .cci-footer-brand-logo {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  object-position: left center;
 }
 
 .cci-site-footer-about p {
