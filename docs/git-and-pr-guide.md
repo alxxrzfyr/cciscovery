@@ -7,10 +7,12 @@ CCIScovery uses a **one-branch-per-task** (**One Task ID = One Branch = One PR**
 | Branch | Purpose | Rule |
 | --- | --- | --- |
 | `prod` | Protected production and final-demo release branch | Pull requests only from `dev`; protected by GitHub branch ruleset (see below) |
-| `dev` | **Default branch** and shared integration branch for completed features | Pull requests from feature/fix/docs branches |
-| `feat/<task-id>-<short-name>` | One Task ID from `docs/roadmap.md` (backend Stage 1 or frontend Stage 2) | Created from latest `dev` |
-| `fix/<short-name>` | Targeted bug fix (optionally referencing a QA bug issue) | Created from latest `dev` |
-| `docs/<task-id>-<short-name>` | Documentation or QA Task ID updates | Created from latest `dev` |
+| `dev` | **Default branch** and shared integration branch | Pull requests from fresh polish/fix/docs/QA branches |
+| `polish/<short-name>` | Targeted backend or frontend polishments (post-roadmap) | Created fresh from latest `dev` |
+| `fix/<short-name>` | Targeted bug fix or QA regression fix | Created fresh from latest `dev` |
+| `docs/<short-name>` | Documentation updates (`DOC-X1`, `DOC-X2`, repo docs) | Created fresh from latest `dev` |
+| `qa/<short-name>` | QA test plan and usability updates (`QA-CH1`, `QA-CH2`) | Created fresh from latest `dev` |
+| `feat/<task-id>-<short-name>` | **Archived** — completed implementation roadmap slices (`BE-L*`, `BE-C*`, `FE-A*`) | **Do not reuse, checkout, or push to legacy `feat/*` branches** |
 
 ### `prod` branch protection ruleset (GitHub Settings → Rules → Rulesets)
 
@@ -20,14 +22,14 @@ Apply these rules on `prod` once the remote repository is created:
 - Require status checks to pass (`build-and-test` from `.github/workflows/ci.yml`) and require branches to be up to date before merging.
 - Require conversation resolution before merging.
 
-### Example feature branch names (2-stage parallel workflow)
+### Current branch examples (Post-Implementation Phase)
 
-- `feat/be-l1-registrations-create-cancel` (Levy Delos Reyes: Track A student registration and seat updates)
-- `feat/be-c1-org-draft-create-edit` (Charles Galano: Track B organization `Draft` event creation and editing)
-- `feat/be-c3-admin-events-moderation` (Charles Galano: Track B administrator approval and return workflow)
-- `feat/be-l5-attendance-qr-checkin` (Levy Delos Reyes: Track A QR ticket and organizer check-in scanner)
-- `feat/fe-a1-design-shell` (Alex Berin: Stage 2 shared design system, `_Layout.cshtml`, `wwwroot/css/`, and `wwwroot/js/`)
-- `feat/fe-a2-events-discovery` (Alex Berin: Stage 2 Event Discovery & Details UI polish)
+All core roadmap feature branches (`feat/be-*`, `feat/fe-*`) are **completed and archived** in `dev`. Always branch fresh from `dev`:
+
+- `polish/events-filter-spacing` (Frontend or backend polishment)
+- `fix/attendance-scan-empty-token` (QA bug or regression fix)
+- `docs/doc-x1-comp019-alignment` (Documentation alignment)
+- `qa/qa-ch1-finals-verification` (QA test plan & usability updates)
 
 ## Creating a branch per task (step by step)
 
@@ -38,13 +40,13 @@ From the repository root (`cciscovery/`):
 git checkout dev
 git pull origin dev
 
-# 2. Create one branch for your assigned Task ID
-git checkout -b feat/be-l1-registrations-create-cancel
+# 2. Create one fresh branch from dev (NEVER reuse archived feat/be-* or feat/fe-* branches)
+git checkout -b polish/your-change-name
 
-# 3. Build your feature and commit logically as you go
+# 3. Build your change and commit logically as you go
 git status
-git add src/CCIScovery.Web/Controllers/RegistrationsController.cs src/CCIScovery.Web/Models/ViewModels/RegistrationViewModels.cs tests/CCIScovery.Tests/Integration/RegistrationsTests.cs
-git commit -m "feat(be-l1): add student event registration create and cancel"
+git add <your-scoped-files>
+git commit -m "polish: concise description of change"
 
 # 4. Sync with dev before opening the PR
 git fetch origin
@@ -57,8 +59,8 @@ dotnet build CCIScovery.sln --configuration Release /warnaserror
 dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
 node scripts/verify-docs.mjs
 
-# 6. Push your feature branch and open a PR into dev titled: [BE-L1] Add student registration create and cancel
-git push -u origin feat/be-l1-registrations-create-cancel
+# 6. Push your branch and open a PR into dev titled: [POLISH] Concise imperative title
+git push -u origin polish/your-change-name
 ```
 
 ## Pull request standard (`pr-style`)
@@ -67,11 +69,12 @@ A pull request is an engineering record (**why, what changed, what was proven, a
 
 ### Title rules
 
-- Format: `[<TASK-ID>] <Short imperative title>` — uppercase Task ID in square brackets, sentence-case, imperative, specific, and no trailing period.
+- Format: `[<TAG>] <Short imperative title>` — uppercase tag (`[POLISH]`, `[FIX]`, `[DOCS]`, `[QA]`, `[HOTFIX]`, or remaining roadmap IDs `[DOC-X1]`, `[DOC-X2]`, `[QA-CH1]`, `[QA-CH2]`), sentence-case, imperative, specific, and no trailing period.
 - Examples:
-  - `[FE-A1] Implement design system foundation and shared shell`
-  - `[BE-L1] Add student registration create and cancel`
-  - `[BE-C1] Add organization dashboard and draft event CRUD`
+  - `[POLISH] Refine event card spacing and mobile filter layout`
+  - `[FIX] Guard empty token submission on attendance check-in`
+  - `[DOC-X1] Align architecture and COMP 019 mapping with live code`
+  - `[QA-CH1] Record Criteria for Finals manual test results`
 - If the title needs **"and"** to cover two unrelated features, split the PR into two smaller PRs. GitHub Issues are optional for roadmap tasks (used mainly for QA bug reports).
 
 ### Required section order
