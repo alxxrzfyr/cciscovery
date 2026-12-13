@@ -36,7 +36,10 @@ public sealed class HealthEndpointTests(CCIScoveryWebApplicationFactory factory)
         Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
         Assert.Equal("none", response.Headers.GetValues("X-Permitted-Cross-Domain-Policies").Single());
         Assert.Equal("strict-origin-when-cross-origin", response.Headers.GetValues("Referrer-Policy").Single());
-        Assert.True(response.Headers.Contains("Permissions-Policy"));
+        var permissionsPolicy = response.Headers.GetValues("Permissions-Policy").Single();
+        Assert.Contains("camera=()", permissionsPolicy, StringComparison.Ordinal);
+        Assert.Contains("usb=()", permissionsPolicy, StringComparison.Ordinal);
+        Assert.DoesNotContain("browsing-topics", permissionsPolicy, StringComparison.Ordinal);
         Assert.False(response.Headers.Contains("Server"));
         Assert.False(response.Headers.Contains("X-Powered-By"));
         var csp = response.Headers.GetValues("Content-Security-Policy").Single();

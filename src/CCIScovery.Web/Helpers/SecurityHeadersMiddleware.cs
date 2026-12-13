@@ -25,10 +25,7 @@ public sealed class SecurityHeadersMiddleware(
             headers.TryAdd("X-Frame-Options", "DENY");
             headers.TryAdd("X-Permitted-Cross-Domain-Policies", "none");
             headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
-            headers.TryAdd(
-                "Permissions-Policy",
-                "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
-            );
+            headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
             headers.TryAdd("Cross-Origin-Opener-Policy", "same-origin");
             headers.TryAdd("Cross-Origin-Resource-Policy", "same-origin");
 
