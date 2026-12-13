@@ -1,6 +1,6 @@
 # Feature Contracts
 
-This document is the authoritative **Stage 1 ↔ Stage 2 Contract Boundary** for `src/CCIScovery.Web/`. Before starting any Task ID, follow [`roadmap.md`](roadmap.md), [`mvc-development-guide.md`](mvc-development-guide.md), [`frontend-ui-guide.md`](frontend-ui-guide.md), and [ADR 0004](decisions/0004-standard-mvc-folder-structure.md).
+This document is the authoritative **Live Contract Reference** for `src/CCIScovery.Web/`. All core backend and frontend slices (`BE-L1`..`BE-L5`, `BE-C1`..`BE-C5`, `FE-A1`..`FE-A6`) are **live on `dev`**; preserve every `@model`, route, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery binding below during any backend/frontend polish or bug fix. See [`roadmap.md`](roadmap.md), [`mvc-development-guide.md`](mvc-development-guide.md), [`frontend-ui-guide.md`](frontend-ui-guide.md), and [ADR 0004](decisions/0004-standard-mvc-folder-structure.md).
 
 ## Contract boundary & 2-stage handoff rules
 
@@ -21,7 +21,7 @@ This document is the authoritative **Stage 1 ↔ Stage 2 Contract Boundary** for
 | `Auth` | **Live** (login, registration, logout, access denied, role-aware navigation) | `GET/POST /Auth/Login`, `/Auth/Register`, `POST /Auth/Logout`, `GET /Auth/AccessDenied` | Scaffold baseline | Alex Berin (`FE-A3`) | `FE-A3` | `Controllers/AuthController.cs`, `Models/ViewModels/AuthViewModels.cs`, `Views/Auth/` |
 | `Registrations` | **Live** (create, cancel, my registrations, styled workspace) | `POST /Registrations/Create`, `POST /Registrations/Cancel/{id}`, `GET /Registrations/Mine` | Levy Delos Reyes (`BE-L1`, `BE-L2`) | Alex Berin (`FE-A4`) | `BE-L1`, `BE-L2`, `FE-A4` | `Controllers/RegistrationsController.cs`, `Models/ViewModels/RegistrationViewModels.cs`, `Views/Registrations/Mine.cshtml` |
 | `Bookmarks` | **Live** (bookmarks toggle, my bookmarks, `/Schedule` conflict detection, styled workspace) | `POST /Bookmarks/Toggle`, `GET /Bookmarks/Mine`, `GET /Schedule` | Levy Delos Reyes (`BE-L3`, `BE-L4`) | Alex Berin (`FE-A4`) | `BE-L3`, `BE-L4`, `FE-A4` | `Controllers/BookmarksController.cs`, `Models/ViewModels/BookmarkViewModels.cs`, `Helpers/ScheduleConflictDetector.cs`, `Views/Bookmarks/` |
-| `Attendance` | **Live** (QR ticket & organizer check-in backend wired; UI polish in `FE-A6`) | `GET /Attendance/Ticket/{registrationId}`, `GET /Attendance/Scan/{eventId}`, `POST /Attendance/CheckIn` | Levy Delos Reyes (`BE-L5`, QA: Charlotte Almieda) | Alex Berin (`FE-A6`) | `BE-L5`, `FE-A6` | `Controllers/AttendanceController.cs`, `Models/ViewModels/AttendanceViewModels.cs`, `Views/Attendance/` |
+| `Attendance` | **Live** (QR ticket & organizer check-in backend + styled UI) | `GET /Attendance/Ticket/{registrationId}`, `GET /Attendance/Scan/{eventId}`, `POST /Attendance/CheckIn` | Levy Delos Reyes (`BE-L5`, QA: Charlotte Almieda) | Alex Berin (`FE-A6`) | `BE-L5`, `FE-A6` | `Controllers/AttendanceController.cs`, `Models/ViewModels/AttendanceViewModels.cs`, `Views/Attendance/` |
 | `Organizations` | **Live** (styled workspace, draft create/edit, submit, participants, profile, check-in entry points) | `GET /Organizations/Manage`, `GET/POST /Organizations/Events/Create`, `GET/POST /Organizations/Events/Edit/{id}`, `POST /Organizations/Events/Submit/{id}`, `GET /Organizations/Events/Participants/{id}`, `GET/POST /Organizations/Profile` | Charles Galano (`BE-C1`, `BE-C2`) | Alex Berin (`FE-A5`) | `BE-C1`, `BE-C2`, `FE-A5` | `Controllers/OrganizationsController.cs`, `Models/ViewModels/OrganizationViewModels.cs`, `Views/Organizations/` |
 | `Admin` | **Live** (dashboard, pending-event moderation, organization verification, user role management, styled workspace) | `GET /Admin`, `GET /Admin/Events/Pending`, `POST /Admin/Events/Approve/{id}`, `POST /Admin/Events/Return/{id}`, `GET /Admin/Organizations`, `POST /Admin/Organizations/Verify/{id}`, `GET /Admin/Users`, `POST /Admin/Users/SetRole` | Charles Galano (`BE-C3`, `BE-C4`, `BE-C5`) | Alex Berin (`FE-A5`) | `BE-C3`, `BE-C4`, `BE-C5`, `FE-A5` | `Controllers/AdminController.cs`, `Models/ViewModels/AdminViewModels.cs`, `Views/Admin/` |
 | `Shared` | **Live** (layout, flash alerts, role-aware navigation, error page) | `_Layout.cshtml`, `Error.cshtml`, `_ValidationScriptsPartial.cshtml` | Scaffold baseline | Alex Berin (`FE-A1`) | `FE-A1` | `Controllers/ErrorController.cs`, `Views/Shared/`, `wwwroot/` |
@@ -42,7 +42,7 @@ This document is the authoritative **Stage 1 ↔ Stage 2 Contract Boundary** for
 
 ## Registrations (`BE-L1`, `BE-L2`, `FE-A4`)
 
-**Backend Owner:** Levy Delos Reyes (`BE-L1`, `BE-L2`). **Frontend Owner:** Alex Berin (`FE-A4`). **Status:** not started.
+**Backend Owner:** Levy Delos Reyes (`BE-L1`, `BE-L2`). **Frontend Owner:** Alex Berin (`FE-A4`). **Status:** Live (merged to `dev`).
 
 Lets a signed-in student register for an approved event, see their registrations, and cancel.
 
@@ -75,7 +75,7 @@ Lets a signed-in student register for an approved event, see their registrations
 
 ## Bookmarks & Personal Schedule (`BE-L3`, `BE-L4`, `FE-A4`)
 
-**Backend Owner:** Levy Delos Reyes (`BE-L3`, `BE-L4`). **Frontend Owner:** Alex Berin (`FE-A4`). **Status:** not started.
+**Backend Owner:** Levy Delos Reyes (`BE-L3`, `BE-L4`). **Frontend Owner:** Alex Berin (`FE-A4`). **Status:** Live (merged to `dev`).
 
 Lets a signed-in student save approved events and view a chronological personal schedule with overlap conflict warnings.
 
@@ -105,7 +105,7 @@ Lets a signed-in student save approved events and view a chronological personal 
 
 ## Attendance (`BE-L5`, `FE-A6`)
 
-**Backend Owner:** Levy Delos Reyes (`BE-L5`). **QA:** Charlotte Almieda. **Frontend Owner:** Alex Berin (`FE-A6`). **Status:** not started.
+**Backend Owner:** Levy Delos Reyes (`BE-L5`). **QA:** Charlotte Almieda. **Frontend Owner:** Alex Berin (`FE-A6`). **Status:** Live (merged to `dev`).
 
 Shows a student their event-specific QR ticket and lets an organizer/administrator scan it to record attendance.
 
@@ -132,7 +132,7 @@ Shows a student their event-specific QR ticket and lets an organizer/administrat
 
 ## Organizations (`BE-C1`, `BE-C2`, `FE-A5`)
 
-**Backend Owner:** Charles Galano (`BE-C1`, `BE-C2`). **Frontend Owner:** Alex Berin (`FE-A5`). **Status:** workspace entry point only (`Manage` live).
+**Backend Owner:** Charles Galano (`BE-C1`, `BE-C2`). **Frontend Owner:** Alex Berin (`FE-A5`). **Status:** Live (merged to `dev`).
 
 `OrganizationsController.Manage` proves the `RequireOrganization` boundary. This feature delivers draft creation/editing, submission for approval, participant rosters, and organization profile updates.
 
@@ -167,7 +167,7 @@ Shows a student their event-specific QR ticket and lets an organizer/administrat
 
 ## Admin (`BE-C3`, `BE-C4`, `BE-C5`, `FE-A5`)
 
-**Backend Owner:** Charles Galano (`BE-C3`, `BE-C4`, `BE-C5`). **Frontend Owner:** Alex Berin (`FE-A5`). **Status:** dashboard counts only (`Index` live).
+**Backend Owner:** Charles Galano (`BE-C3`, `BE-C4`, `BE-C5`). **Frontend Owner:** Alex Berin (`FE-A5`). **Status:** Live (merged to `dev`).
 
 `AdminController.Index` shows live counts and proves the `RequireAdministrator` boundary. Moderation and role assignment belong here.
 
