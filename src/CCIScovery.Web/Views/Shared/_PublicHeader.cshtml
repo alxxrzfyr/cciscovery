@@ -1,0 +1,33 @@
+@model string
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    var isHome = currentController == "Events" && currentAction == "Index" && Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
+    var inEvents = currentController == "Events" && !isHome;
+    var inHelp = currentController == "Info";
+}
+@* The one header every guest-facing page shares (landing, events, details, sign in, register, help, errors). Signed-in workspaces use the app shell instead. *@
+<header class="cci-site-header cci-public-header sticky-top">
+    <nav class="navbar navbar-expand-lg cci-navbar" aria-label="Main navigation">
+        <div class="container">
+            <a class="navbar-brand" href="@Model">
+                <partial name="_BrandMark" />
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                    aria-controls="mainNav" aria-expanded="false" aria-label="Toggle main navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav me-lg-auto">
+                    <li class="nav-item"><a class="nav-link @(inEvents ? "active" : null)" aria-current="@(inEvents && currentAction == "Index" ? "page" : null)" href="~/Events">Events</a></li>
+                    <li class="nav-item"><a class="nav-link" href="~/#campus-hosts-label">Organizations</a></li>
+                    <li class="nav-item"><a class="nav-link @(inHelp ? "active" : null)" aria-current="@(inHelp && currentAction == "Faq" ? "page" : null)" asp-controller="Info" asp-action="Faq">How it works</a></li>
+                </ul>
+                <ul class="navbar-nav cci-navbar-auth align-items-lg-center">
+                    <li class="nav-item"><a class="nav-link" asp-controller="Auth" asp-action="Login">Sign in</a></li>
+                    <li class="nav-item"><a class="btn btn-cci-gold" asp-controller="Auth" asp-action="Register">Get started</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+</header>

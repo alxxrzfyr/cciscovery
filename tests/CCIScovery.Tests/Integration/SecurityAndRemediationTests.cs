@@ -531,10 +531,10 @@ public sealed class SecurityAndRemediationTests
         Assert.Contains("<a class=\"cci-footer-brand\" href=\"/\">", landingHtml);
 
         var loginHtml = await guest.GetStringAsync("/Auth/Login");
-        Assert.Contains("<a class=\"cci-auth-back\" href=\"/\">", loginHtml);
+        Assert.DoesNotContain("cci-public-header", loginHtml);
 
         var registerHtml = await guest.GetStringAsync("/Auth/Register");
-        Assert.Contains("<a class=\"cci-auth-back\" href=\"/\">", registerHtml);
+        Assert.DoesNotContain("cci-public-header", registerHtml);
 
         using var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
