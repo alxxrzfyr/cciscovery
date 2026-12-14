@@ -1,7 +1,7 @@
 @* Loading skeletons. site.js clones one of these into <main> while the next Events page loads,
-   so the layout appears at once in the exact geometry of the grouped day sheets and details page. *@
+   so the layout appears at once in the geometry of the discovery board or details page. *@
 <template id="cci-skeleton-list">
-    <div class="cci-discover cci-sheet-page" aria-hidden="true">
+    <div class="cci-discover cci-sheet-page cci-board-page" aria-hidden="true">
         <div class="cci-skeleton-head">
             <div class="cci-skeleton cci-skeleton-line is-display"></div>
             <div class="cci-skeleton cci-skeleton-line is-short"></div>
@@ -13,39 +13,10 @@
                 }
             </div>
         </div>
-        <div class="cci-sheet-feed">
-            @for (var day = 0; day < 2; day++)
+        <div class="cci-board">
+            @for (var i = 0; i < 6; i++)
             {
-                <div class="cci-sheet">
-                    <div class="cci-sheet-head">
-                        <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-day"></div>
-                        <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-count"></div>
-                    </div>
-                    @for (var i = 0; i < (day == 0 ? 2 : 1); i++)
-                    {
-                        <div class="cci-sheet-row">
-                            <div class="cci-sheet-time">
-                                <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-start"></div>
-                                <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-end"></div>
-                            </div>
-                            <div class="cci-sheet-body">
-                                <div class="cci-sheet-main">
-                                    <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-title"></div>
-                                    <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-meta"></div>
-                                    <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-desc"></div>
-                                </div>
-                                <div class="cci-sheet-foot">
-                                    <div class="cci-sheet-seats">
-                                        <div class="cci-skeleton cci-skeleton-line cci-sheet-skel-seats"></div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="cci-sheet-poster">
-                                <div class="cci-skeleton cci-sheet-skel-poster"></div>
-                            </div>
-                        </div>
-                    }
-                </div>
+                <div class="cci-skeleton cci-board-placeholder"></div>
             }
         </div>
     </div>

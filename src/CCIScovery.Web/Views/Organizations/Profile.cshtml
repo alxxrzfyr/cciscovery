@@ -9,51 +9,56 @@
     };
 }
 
-<section class="cci-operations-panel cci-operations-editor">
-    <header class="cci-operations-head">
+<section class="cci-profile">
+    <header class="cci-profile-heading">
         <a class="cci-operations-back" asp-action="Manage">← Organizer workspace</a>
         <h1>Organization profile</h1>
         <p><span class="cci-operations-tag @statusClass">Status: @Model.Status.Label()</span></p>
     </header>
 
-    <form asp-action="Profile" method="post">
-        @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
-        {
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger small text-break" role="alert"></div>
-        }
-        <input asp-for="OrganizationId" type="hidden" />
-        <fieldset class="cci-operations-fields">
-            <legend>Organization details</legend>
-            <div class="cci-operations-field-grid">
-                <div>
-                    <label asp-for="Name" class="form-label"></label>
-                    <input asp-for="Name" class="form-control" />
-                    <span asp-validation-for="Name" class="text-danger small"></span>
+    <div class="cci-profile-grid">
+        <partial name="_ProfileImage" model="(true, Model.OrganizationId, Model.ShortCode)" />
+        <form class="cci-profile-form" asp-action="Profile" method="post">
+            @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+            {
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small text-break" role="alert"></div>
+            }
+            <input asp-for="OrganizationId" type="hidden" />
+            <fieldset class="cci-profile-fields">
+                <legend>Organization details</legend>
+                <div class="cci-profile-columns">
+                    <div>
+                        <label asp-for="Name" class="form-label"></label>
+                        <input asp-for="Name" class="form-control" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                    <div>
+                        <label asp-for="ShortCode" class="form-label">Short code</label>
+                        <input asp-for="ShortCode" class="form-control" />
+                        <span asp-validation-for="ShortCode" class="text-danger small"></span>
+                    </div>
+                    <div class="cci-profile-wide">
+                        <label asp-for="Description" class="form-label"></label>
+                        <textarea asp-for="Description" class="form-control" rows="4"></textarea>
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
                 </div>
-                <div>
-                    <label asp-for="ShortCode" class="form-label">Short code</label>
-                    <input asp-for="ShortCode" class="form-control" />
-                    <span asp-validation-for="ShortCode" class="text-danger small"></span>
-                </div>
-                <div class="cci-operations-field-wide">
-                    <label asp-for="Description" class="form-label"></label>
-                    <textarea asp-for="Description" class="form-control" rows="4"></textarea>
-                    <span asp-validation-for="Description" class="text-danger small"></span>
-                </div>
+            </fieldset>
+            <fieldset class="cci-profile-fields">
+                <legend>Contact</legend>
+                <label asp-for="ContactEmail" class="form-label">Contact email <span class="cci-operations-caption">(optional)</span></label>
+                <input asp-for="ContactEmail" class="form-control" type="email" />
+                <span asp-validation-for="ContactEmail" class="text-danger small"></span>
+            </fieldset>
+            <div class="cci-profile-buttons">
+                <a asp-action="Profile" class="btn btn-outline-secondary">Discard changes</a>
+                <button type="submit" class="btn btn-cci-gold">Save profile</button>
             </div>
-        </fieldset>
-        <fieldset class="cci-operations-fields">
-            <legend>Contact</legend>
-            <label asp-for="ContactEmail" class="form-label">Contact email <span class="cci-operations-caption">(optional)</span></label>
-            <input asp-for="ContactEmail" class="form-control" type="email" />
-            <span asp-validation-for="ContactEmail" class="text-danger small"></span>
-        </fieldset>
-        <div class="cci-operations-form-actions">
-            <button type="submit" class="btn btn-cci-gold">Save profile</button>
-        </div>
-    </form>
+        </form>
+    </div>
 </section>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/profile.js" asp-append-version="true" defer></script>
 }

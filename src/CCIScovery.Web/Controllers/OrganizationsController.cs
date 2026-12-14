@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
@@ -20,7 +20,8 @@ public sealed class OrganizationsController(
     TimeProvider clock,
     IMemoryCache cache,
     IOutputCacheStore outputCache,
-    PosterStorage posters
+    PosterStorage posters,
+    ProfileImages images
 ) : Controller
 {
     public const int PageSize = 25;
@@ -398,6 +399,32 @@ public sealed class OrganizationsController(
                 totalPages
             )
         );
+    }
+
+    [HttpGet("/Organizations/Logo")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Logo(CancellationToken cancellationToken)
+    {
+        var user = await GetCurrentUserAsync(cancellationToken);
+        return user is not null && TryGetManageableOrganizationId(user, out var id)
+            ? images.Organization(id).Read()
+            : NotFound();
+    }
+
+    [HttpPost("/Organizations/Logo")]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(PosterStorage.MaxRequestBytes)]
+    public async Task<IActionResult> Logo(IFormFile? image, bool remove, CancellationToken cancellationToken)
+    {
+        var user = await GetCurrentUserAsync(cancellationToken);
+        if (user is null || !TryGetManageableOrganizationId(user, out var id))
+        {
+            return Forbid();
+        }
+        var error = await images.Organization(id).UpdateAsync(image, remove, cancellationToken);
+        TempData[error is null ? "SuccessMessage" : "ErrorMessage"] = error
+            ?? (remove ? "Logo removed." : "Logo updated.");
+        return RedirectToAction(nameof(Profile));
     }
 
     [HttpGet("/Organizations/Profile")]

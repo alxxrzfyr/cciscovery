@@ -129,6 +129,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                 {
                     e.EventId,
                     e.Title,
+                    OrganizationId = e.Organization.Status == OrganizationStatus.Verified ? e.OrganizationId : 0,
                     OrganizationName = e.Organization.Name,
                     OrganizationShortCode = e.Organization.ShortCode,
                     e.Category,
@@ -211,7 +212,10 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                         ),
                         e.PosterPath,
                         e.Description
-                    );
+                    )
+                    {
+                        OrganizationId = e.OrganizationId,
+                    };
                 })
                 .ToList();
         }

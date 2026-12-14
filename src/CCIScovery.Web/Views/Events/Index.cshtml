@@ -7,14 +7,6 @@
     var hasFilters = !string.IsNullOrWhiteSpace(c.Search) || c.Category.HasValue || c.OrganizationId.HasValue || c.EventType.HasValue || c.DateFrom.HasValue || c.DateTo.HasValue;
     var refineCount = (c.OrganizationId.HasValue ? 1 : 0) + (c.EventType.HasValue ? 1 : 0) + (c.DateFrom.HasValue ? 1 : 0) + (c.DateTo.HasValue ? 1 : 0);
     var isLanding = Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
-    var today = PhilippineTime.ToLocal(DateTime.UtcNow).Date;
-    // Grouped day sheets: the page's events grouped by month, then by calendar day, in Philippine time.
-    var months = Model
-        .Events.Select(e => (Event: e, Local: PhilippineTime.ToLocal(e.StartDateUtc)))
-        .GroupBy(x => new DateTime(x.Local.Year, x.Local.Month, 1))
-        .Select(m => (Month: m.Key, Days: m.GroupBy(x => x.Local.Date).Select(d => (Date: d.Key, Events: d.Select(x => x.Event).ToList())).ToList()))
-        .ToList();
-    var showMonths = months.Count > 1 || (months.Count == 1 && months[0].Month != new DateTime(today.Year, today.Month, 1));
     ViewData["Title"] = isLanding ? "PUP CCIS campus events" : "Discover events";
 }
 
@@ -23,7 +15,7 @@
     <partial name="_CampusLanding" model="Model" />
 }
 
-<section class="cci-discover cci-sheet-page@(isLanding ? " cci-discover-landing" : "")" aria-labelledby="discovery-title">
+<section class="cci-discover cci-sheet-page cci-board-page@(isLanding ? " cci-discover-landing" : "")" aria-labelledby="discovery-title">
     <header id="discovery" class="cci-discover-head" tabindex="-1">
         <div class="cci-discover-heading">
             @if (isLanding)
@@ -123,43 +115,15 @@
             }
         </div>
     }
-
-    @if (months.Count > 0)
+    else
     {
-        <div class="cci-sheet-feed">
-            @foreach (var month in months)
+        <div class="cci-board">
+            @foreach (var item in Model.Events)
             {
-                <div class="cci-sheet-month">
-                    @if (showMonths)
-                    {
-                        <p class="cci-sheet-month-name">@month.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</p>
-                    }
-                    @foreach (var day in month.Days)
-                    {
-                        var dayId = $"discover-day-{day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
-                        var relative = day.Date == today ? "Today" : day.Date == today.AddDays(1) ? "Tomorrow" : null;
-                        <section class="cci-sheet" aria-labelledby="@dayId">
-                            <header class="cci-sheet-head">
-                                <h2 id="@dayId" class="cci-sheet-day">
-                                    @if (relative is not null)
-                                    {
-                                        <span class="cci-sheet-rel">@relative</span>
-                                    }
-                                    <time datetime="@day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@day.Date.ToString("dddd, MMM d", CultureInfo.InvariantCulture)</time>
-                                </h2>
-                                <p class="cci-sheet-count">@day.Events.Count @(day.Events.Count == 1 ? "event" : "events")</p>
-                            </header>
-                            @foreach (var e in day.Events)
-                            {
-                                <partial name="_EventCard" model="e" />
-                            }
-                        </section>
-                    }
-                </div>
+                <partial name="_EventCard" model="item" />
             }
         </div>
     }
-
     @if (Model.TotalPages > 1)
     {
         <nav class="cci-discover-pagination cci-sheet-pages" aria-label="Event pages">

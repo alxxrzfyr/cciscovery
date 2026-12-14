@@ -44,6 +44,7 @@ public sealed record EventCardViewModel(
     string? Description = null
 )
 {
+    public int OrganizationId { get; init; }
     public int RemainingSeats => EventCapacityCalculator.RemainingSeats(Capacity, ConfirmedRegistrations);
 }
 

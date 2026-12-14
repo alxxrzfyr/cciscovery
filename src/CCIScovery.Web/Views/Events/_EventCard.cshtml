@@ -1,62 +1,56 @@
 @using System.Globalization
+@inject ProfileImages Images
 @model CCIScovery.Web.Models.ViewModels.EventCardViewModel
 @{
-    // One row inside a day sheet: time | title + meta + description over a seats/actions footer | big square poster.
-    // The body and footer wrappers are display:contents everywhere except the desktop /Events layout, where they
-    // become the middle editorial column; the campus landing and phones keep their original grid placement.
-    var e = Model;
-    var starts = PhilippineTime.ToLocal(e.StartDateUtc);
-    var ends = PhilippineTime.ToLocal(e.EndDateUtc);
-    string Stamp(DateTime local) => new DateTimeOffset(local.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
-    var endFormat = starts.Date == ends.Date ? "h:mm tt" : "MMM d, h:mm tt";
-    var seats = e.RemainingSeats;
-    var isFull = seats == 0;
-    var isLow = !isFull && seats <= 10;
+    var start = PhilippineTime.ToLocal(Model.StartDateUtc);
+    var end = PhilippineTime.ToLocal(Model.EndDateUtc);
+    var stamp = new DateTimeOffset(start.Ticks, PhilippineTime.Offset).ToString("O", CultureInfo.InvariantCulture);
+    var endFormat = start.Date == end.Date ? "h:mm tt" : "MMM d, h:mm tt";
+    var seats = Model.RemainingSeats;
+    var availability = Model.IsRegistered ? "Registered" : seats == 0 ? "Full" : !Model.RegistrationOpen ? "Closed" : seats == 1 ? "1 seat left" : $"{seats} seats left";
+    var state = Model.IsRegistered ? "registered" : !Model.RegistrationOpen || seats == 0 ? "closed" : seats <= 10 ? "low" : "open";
     var isStudent = User.IsInRole(AppRoles.Student);
-    var closed = !e.IsRegistered && !e.RegistrationOpen && !isFull;
-    var state = isFull ? " is-full" : closed ? " is-closed" : isLow ? " is-low" : null;
-    var seatText = closed ? "Closed" : isLow ? $"{seats} left" : $"{seats} {(seats == 1 ? "seat" : "seats")}";
+    var hasLogo = isStudent && Model.OrganizationId > 0 && Images.Organization(Model.OrganizationId).Exists;
 }
-<article class="cci-sheet-row@(isFull ? " is-full" : "")@(isStudent ? " has-actions" : "")">
-    <p class="cci-sheet-time">
-        <time class="cci-sheet-start" datetime="@Stamp(starts)">@starts.ToString("h:mm tt", CultureInfo.InvariantCulture)</time>
-        <span class="cci-sheet-end">to <time datetime="@Stamp(ends)">@ends.ToString(endFormat, CultureInfo.InvariantCulture)</time></span>
-    </p>
-    <div class="cci-sheet-body">
-        <div class="cci-sheet-main">
-            <h3 class="cci-sheet-title"><a class="cci-ev-link" asp-controller="Events" asp-action="Details" asp-route-id="@e.EventId">@e.Title</a></h3>
-            <p class="cci-sheet-meta"><span title="@e.OrganizationName">@e.OrganizationShortCode</span> <span aria-hidden="true">&middot;</span> @e.Venue<span class="cci-sheet-meta-extra"> <span aria-hidden="true">&middot;</span> @e.Category.Label() <span aria-hidden="true">&middot;</span> @e.EventType.Label()</span></p>
-            @if (!string.IsNullOrWhiteSpace(e.Description))
+
+<article class="cci-board-card">
+    <div class="cci-board-art">
+        <partial name="_EventPoster" model="(Model.EventId, Model.Title, Model.PosterPath)" />
+    </div>
+    <div class="cci-board-body">
+        <div class="cci-board-byline">
+            <span class="cci-board-category">@Model.Category.Label()</span>
+            @if (hasLogo)
             {
-                <p class="cci-sheet-desc">@e.Description</p>
+                <img src="@Url.Action("Logo", "Profile", new { id = Model.OrganizationId })" width="24" height="24" alt="" loading="lazy" />
             }
+            else if (!string.IsNullOrWhiteSpace(Model.OrganizationShortCode))
+            {
+                <span class="cci-board-monogram" aria-hidden="true">@Model.OrganizationShortCode[..1]</span>
+            }
+            <span class="cci-board-host" title="@Model.OrganizationName">@Model.OrganizationShortCode</span>
         </div>
-        <div class="cci-sheet-foot">
-    <p class="cci-sheet-seats@(state)">
-        <span class="cci-sheet-dot" aria-hidden="true"></span>
-        @if (isFull)
+        <h3>
+            <a class="cci-ev-link" asp-controller="Events" asp-action="Details" asp-route-id="@Model.EventId" title="@Model.Title">@Model.Title</a>
+        </h3>
+        <div class="cci-board-fact">
+            <partial name="_EventIcon" model="@("calendar")" />
+            <time datetime="@stamp" title="@start.ToString("MMMM d, yyyy h:mm tt", CultureInfo.InvariantCulture) – @end.ToString(endFormat, CultureInfo.InvariantCulture)">@start.ToString("ddd, MMM d · h:mm tt", CultureInfo.InvariantCulture)<span class="cci-board-end"> – @end.ToString(endFormat, CultureInfo.InvariantCulture)</span></time>
+        </div>
+        <div class="cci-board-fact">
+            <partial name="_EventIcon" model="@("pin")" />
+            <span title="@Model.Venue · @Model.EventType.Label()">@Model.Venue <span class="visually-hidden">· @Model.EventType.Label()</span></span>
+        </div>
+    </div>
+    <div class="cci-board-footer">
+        <span class="cci-board-status" data-state="@state">@availability</span>
+        @if (isStudent)
         {
-            <span>Full</span>
+            <partial name="_EventCardActions" model="Model" />
         }
         else
         {
-            <span class="visually-hidden">@seats of @e.Capacity seats left</span>
-            <span aria-hidden="true">@seatText</span>
-            @if (closed)
-            {
-                <span class="visually-hidden">Registration closed</span>
-            }
+            <span class="cci-board-details" aria-hidden="true">View details <partial name="_EventIcon" model="@("arrow")" /></span>
         }
-    </p>
-    @if (isStudent)
-    {
-        <div class="cci-sheet-actions">
-            <partial name="_EventCardActions" model="e" />
-        </div>
-    }
-        </div>
-    </div>
-    <div class="cci-sheet-poster">
-        <partial name="_EventPoster" model="(e.EventId, e.Title, e.PosterPath)" />
     </div>
 </article>

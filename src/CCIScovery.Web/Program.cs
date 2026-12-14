@@ -357,6 +357,7 @@ builder.Services.AddHostedService<DatabaseInitializer>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<PosterStorage>();
+builder.Services.AddSingleton<ProfileImages>();
 
 var app = builder.Build();
 

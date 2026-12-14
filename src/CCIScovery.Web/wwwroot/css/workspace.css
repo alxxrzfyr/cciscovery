@@ -1,0 +1,142 @@
+/* The student workspace has one horizontal rail. At drawer widths site.js owns the menu.
+   Admin and organization retain their persistent sidebar and mobile drawer. */
+.cci-app-account img.cci-app-avatar { object-fit: cover; }
+.cci-student-shell .cci-app-content { margin-inline: auto; }
+.cci-student-shell .cci-app-legal { flex-wrap: wrap; }
+@media (min-width: 992px) {
+  .cci-student-shell.cci-app {
+    display: flex;
+    flex-direction: column;
+    background: var(--cci-canvas);
+  }
+  .cci-student-shell .cci-app-sidebar {
+    z-index: 1020;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    block-size: auto;
+    padding: .7rem max(1.25rem, (100% - 78rem) / 2);
+    border: 0;
+    border-bottom: 1px solid var(--cci-border);
+    background: var(--cci-sunken);
+    overflow: visible;
+  }
+  .cci-student-shell .cci-app-brand { padding: 0; }
+  .cci-student-shell .cci-brand-logo { width: clamp(8rem, 12vw, 10rem); height: auto; }
+  .cci-student-shell :is(.cci-app-nav, .cci-app-nav ul) { display: flex; gap: .25rem; }
+  .cci-student-shell :is(.cci-app-nav-title, .cci-app-topbar, .cci-app-account-text) { display: none; }
+  .cci-student-shell .cci-app-nav a {
+    color: #d2d6e1;
+    font-size: .91rem;
+    padding: .55rem .85rem;
+    gap: .48rem;
+    white-space: nowrap;
+  }
+  .cci-student-shell .cci-app-nav a:hover { background: #262629; }
+  .cci-student-shell .cci-app-nav a[aria-current] { background: #303033; color: white; }
+  .cci-student-shell .cci-app-nav a[aria-current] svg { color: var(--cci-accent); }
+  .cci-student-shell .cci-app-sidebar-foot { margin: 0; }
+  .cci-student-shell .cci-app-account { padding: 0; background: transparent; border: 0; gap: .5rem; }
+  .cci-student-shell .cci-app-avatar { background: #39301d; }
+  .cci-student-shell .cci-app-main { flex: 1; }
+  .cci-student-shell .cci-app-sidebar .cci-app-legal { display: none; }
+  .cci-student-shell .cci-app-content { scroll-margin-top: 5rem; }
+  .cci-student-shell :is(a, button, input, select, summary, [tabindex]) { scroll-margin-top: 6rem; }
+}
+@media (min-width: 992px) and (max-width: 1150px) {
+  .cci-student-shell .cci-app-nav a { padding: .5rem .65rem; font-size: .87rem; }
+  .cci-student-shell .cci-app-nav a svg { display: none; }
+}
+.cci-student-links { padding: 1rem 0 1.5rem; text-align: center; }
+.cci-student-links a { color: var(--cci-text-muted); margin: 0 .7rem; font-size: .84rem; }
+@media (max-width: 991.98px) {
+  .cci-student-links { display: none; }
+}
+
+.cci-student-shell:has(.cci-board-page) .cci-app-content { max-inline-size: 83rem; }
+
+/* Shared profile editor. Picture changes have a separate save action. */
+.cci-profile {
+  max-width: 64rem;
+  margin-inline: auto;
+  color: var(--cci-text);
+  --profile-line: #383c46;
+  container-type: inline-size;
+}
+.cci-profile-heading { margin-bottom: 1.6rem; }
+.cci-profile-heading h1 {
+  margin: .35rem 0 .55rem;
+  font: 810 clamp(2rem, 3.2vw, 2.75rem)/1.1 var(--cci-display-font);
+  letter-spacing: -.045em;
+}
+.cci-profile-heading p, .cci-profile-picture p { color: #b7becd; margin: 0; }
+.cci-profile-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(16rem, .85fr) minmax(0, 1.8fr);
+  gap: 1.25rem;
+}
+.cci-profile-picture, .cci-profile-form {
+  min-width: 0;
+  padding: clamp(1.15rem, 2.3vw, 2rem);
+  background: #1c1e24;
+  border: 1px solid var(--profile-line);
+  border-radius: 1.25rem;
+}
+.cci-profile-preview {
+  display: grid;
+  width: 7rem;
+  aspect-ratio: 1;
+  margin-bottom: 1.25rem;
+  background: #2e395a;
+  border-radius: 50%;
+  color: #fada74;
+  font: 800 2.8rem var(--cci-display-font);
+  place-items: center;
+  overflow: hidden;
+}
+.cci-profile-preview.is-logo { border-radius: 1.5rem; }
+.cci-profile-preview :is(span, img) { grid-area: 1 / 1; }
+.cci-profile-preview img { object-fit: cover; background: white; }
+.cci-profile-preview.is-logo img { object-fit: contain; }
+.cci-profile-picture h2, .cci-profile-form legend {
+  font: 750 1.25rem/1.25 var(--cci-display-font);
+  letter-spacing: -.02em;
+  margin-bottom: .65rem;
+  float: none;
+  width: auto;
+}
+.cci-profile-picture p { font-size: .94rem; }
+.cci-profile-picture input { margin-top: 1.35rem; font-size: .88rem; }
+.cci-profile-picture input::file-selector-button { font: inherit; font-weight: 650; }
+.cci-profile-picture input:focus-visible { outline: 2px solid var(--cci-accent); outline-offset: 3px; }
+.cci-profile-picture:has(input:valid) button[type="submit"]:not(.btn-link) { background: var(--cci-accent); color: #151719; }
+.cci-profile small:not(.text-danger) { display: block; color: #b7becd; margin-top: .55rem; }
+.cci-profile-picture .btn { width: 100%; margin-top: .95rem; }
+.cci-profile-picture .btn-link { margin-top: .35rem; }
+.cci-profile-picture [data-image-error]:not(:empty) { margin-top: .75rem; }
+.cci-profile-form .form-label { margin: .4rem 0; font-size: .92rem; color: #e5e9f1; }
+.cci-profile-form .form-control + span + .form-label { margin-top: 1.1rem; }
+.cci-profile-form .form-control[readonly] { background: #242730; color: #b7becd; }
+.cci-profile :is(.form-control, .btn) { min-height: 2.8rem; }
+.cci-profile-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.cci-profile-wide { grid-column: 1 / -1; }
+.cci-profile-form fieldset + fieldset, .cci-profile-buttons {
+  margin: 1.6rem 0 0;
+  padding-top: 1.45rem;
+  border-top: 1px solid var(--profile-line);
+}
+.cci-profile-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .7rem; }
+.cci-profile-buttons .btn { display: grid; place-items: center; }
+@container (max-width: 45rem) {
+  .cci-profile-grid { grid-template-columns: minmax(0, 1fr); }
+  .cci-profile-preview { width: 5.5rem; }
+  .cci-profile-preview img { width: 100%; height: 100%; }
+  .cci-profile-picture .btn { width: auto; }
+  .cci-profile-picture form { margin: 0; }
+}
+@container (max-width: 34rem) {
+  .cci-profile-columns { grid-template-columns: minmax(0, 1fr); }
+  .cci-profile-buttons .btn { flex: 1 0 auto; }
+}

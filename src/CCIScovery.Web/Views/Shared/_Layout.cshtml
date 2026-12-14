@@ -1,4 +1,5 @@
 @inject TimeProvider Clock
+@inject ProfileImages Images
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
@@ -39,6 +40,7 @@
     var workspaceLabel = isAdmin ? "Admin console" : isOrg ? "Organizer" : isStudent ? "Student" : "Account";
     var accountName = User.Identity?.Name ?? string.Empty;
     var accountInitial = string.IsNullOrEmpty(accountName) ? "?" : accountName[..1].ToUpperInvariant();
+    var hasPhoto = isStudent && int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var studentId) && Images.Student(studentId).Exists;
     var accountRole = isAdmin ? "Administrator" : isOrg ? "Organization" : isStudent ? "Student" : "Signed in";
     var todayLabel = PhilippineTime.ToLocal(Clock.GetUtcNow().UtcDateTime).ToString("ddd, d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
     var inHelp = currentController == "Info";
@@ -85,13 +87,17 @@
         <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
     }
     <link rel="stylesheet" href="~/css/app-shell.css" asp-append-version="true" />
+    @if (useAppShell)
+    {
+        <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" />
+    }
 </head>
 <body class="d-flex flex-column min-vh-100 @area @shellClass @(isHome ? "cci-area-home" : null)">
 <a class="cci-skip-link visually-hidden-focusable" href="#main-content">Skip to main content</a>
 
 @if (useAppShell)
 {
-    <div class="cci-app">
+    <div class="cci-app @(isStudent ? "cci-student-shell" : null)">
         <aside id="appSidebar" class="cci-app-sidebar" aria-label="Workspace navigation" data-app-sidebar>
             <div class="cci-app-brand">
                 <a class="navbar-brand" href="@brandHref">
@@ -106,7 +112,14 @@
 
             <div class="cci-app-sidebar-foot">
                 <div class="cci-app-account">
-                    <span class="cci-app-avatar" aria-hidden="true">@accountInitial</span>
+                    @if (hasPhoto)
+                    {
+                        <a asp-controller="Profile" asp-action="Index" aria-label="My profile"><img class="cci-app-avatar" src="@Url.Action("Photo", "Profile")" width="36" height="36" alt="" /></a>
+                    }
+                    else
+                    {
+                        <span class="cci-app-avatar" aria-hidden="true">@accountInitial</span>
+                    }
                     <span class="cci-app-account-text">
                         <span class="cci-app-account-name" title="@accountName">@accountName</span>
                         <span class="cci-app-account-role">@accountRole</span>
@@ -160,6 +173,14 @@
                     @RenderBody()
                 }
             </main>
+            @if (isStudent)
+            {
+                <nav class="cci-student-links" aria-label="Student resources">
+                    <a asp-controller="Info" asp-action="Privacy">Privacy</a>
+                    <a asp-controller="Info" asp-action="Terms">Terms</a>
+                    <a asp-controller="Info" asp-action="Accessibility">Accessibility</a>
+                </nav>
+            }
         </div>
     </div>
 }

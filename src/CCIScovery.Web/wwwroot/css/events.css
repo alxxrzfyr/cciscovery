@@ -1103,26 +1103,17 @@
   color: var(--cci-text);
 }
 
-/* ---------- Grouped day sheets: calm header, one search field, folded filters ---------- */
+/* ---------- Discovery search and filters ---------- */
 .cci-discover.cci-sheet-page {
   --sheet-surface: #171717;
   --sheet-line: rgb(255 255 255 / 7%);
-  --sheet-hair: rgb(255 255 255 / 6%);
   --sheet-text: #f5f5f7;
-  --sheet-quiet: rgb(255 255 255 / 62%);
-  --sheet-muted: rgb(255 255 255 / 45%);
-  --sheet-open: #30d158;
-  --sheet-low: #ffb340;
-  --sheet-time: 6.75rem;
-  --sheet-poster: 8rem;
-  --sheet-pad-y: 1.25rem;
-  --sheet-pad-x: 1.5rem;
-  --sheet-gap: 1.5rem;
+  --sheet-muted: #b5b6bf;
   /* Public visitor: fill the Bootstrap .container, so the sheets line up with the navbar's inner edges. */
   max-inline-size: none;
 }
 
-/* The campus landing feed sits wider than the orgs strip and shares the bold editorial row layout. */
+/* Align the public discovery feed with the landing content. */
 .cci-home-main > .cci-discover.cci-sheet-page {
   inline-size: min(100% - 2rem, 74rem);
 }
@@ -1509,281 +1500,178 @@
   --bs-btn-hover-border-color: var(--cci-text-muted);
 }
 
-/* ---------- Grouped day sheets ----------
-   Events are grouped by month, then by calendar day (Philippine time). Each day is one quiet
-   sheet; its events are rows split by inset hairlines: time | title + meta | seats | poster. */
-.cci-sheet-feed {
+/* The landing page, public search and signed-in discovery use the same card. */
+.cci-board-page {
+  container-type: inline-size;
+  color-scheme: dark;
+  color: var(--cci-text);
+  font-family: "Geist", var(--cci-display-font);
+}
+.cci-board-page .cci-discover-head { margin-bottom: 1.25rem; }
+.cci-board-page .cci-discover-title {
+  font: 820 clamp(2rem, 3.55vw, 3rem)/1.1 var(--cci-display-font);
+  letter-spacing: -.045em;
+}
+.cci-board-page .cci-discover-count,
+.cci-board-page .cci-sheet-search-input::placeholder,
+.cci-board-page .cci-sheet-cat:not([aria-current="true"]) { color: #b5b6bf; }
+.cci-board-page .cci-sheet-search { min-block-size: 3.625rem; }
+.cci-board-page .cci-sheet-search-input { font-size: 1rem; }
+.cci-board-page .cci-sheet-filters-toggle { block-size: 2.75rem; }
+.cci-board-page .cci-sheet-cats { margin-bottom: 1.3rem; gap: .4rem; }
+.cci-board-page .cci-sheet-cat { min-block-size: 2.75rem; }
+.cci-board-page .cci-sheet-cat[aria-current="true"] {
+  color: var(--cci-accent);
+  background: #342e1c;
+}
+.cci-board-page .cci-sheet-cat:hover { color: var(--cci-text-strong); background: #303032; }
+
+/* A single row-major flow preserves chronological reading and keyboard order.
+   All cards reserve the same title, facts and actions space, including full events. */
+.cci-board {
   display: grid;
-  gap: 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 1.25rem;
 }
-
-.cci-sheet-month {
+.cci-board-card, .cci-board-placeholder {
+  position: relative;
   display: grid;
-  gap: 1.5rem;
-}
-
-.cci-sheet-month + .cci-sheet-month {
-  margin-block-start: 1.25rem;
-}
-
-.cci-sheet-month-name {
-  margin: 0 0 -0.5rem 0.25rem;
-  color: var(--sheet-muted);
-  font: 600 0.875rem/1.3 var(--cci-display-font);
-  letter-spacing: -0.005em;
-}
-
-.cci-sheet {
-  overflow: hidden;
-  border: 1px solid var(--sheet-line);
+  grid-template-columns: 35% minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  column-gap: clamp(1rem, 1.65cqi, 1.45rem);
+  row-gap: .875rem;
+  min-width: 0;
+  min-height: 14rem;
+  padding: 1.1rem;
   border-radius: 1.25rem;
-  background: var(--sheet-surface);
 }
-
-.cci-sheet-head {
+.cci-board-card {
+  background: #1b1b1d;
+  color: var(--cci-text-strong);
+  border: 1px solid #343437;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+  transition: box-shadow .2s ease, transform .2s ease;
+}
+.cci-board-card:hover, .cci-board-card:focus-within {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+  border-color: #616167;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .cci-board-card:hover { transform: translateY(-2px); }
+}
+.cci-board-art { grid-row: 1 / 3; min-width: 0; align-self: center; }
+.cci-board-art .cci-event-poster { border-radius: .875rem; }
+.cci-board-body { align-self: center; min-width: 0; }
+.cci-board-byline, .cci-board-fact, .cci-board-status, .cci-board-footer {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.125rem var(--sheet-pad-x) 0.875rem;
-}
-
-.cci-sheet-day {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.5rem;
-  margin: 0;
-  color: var(--sheet-text);
-  font: 700 1rem/1.3 var(--cci-display-font);
-  letter-spacing: -0.02em;
-}
-
-.cci-sheet-rel {
-  color: var(--cci-accent);
-}
-
-.cci-sheet-count {
-  margin: 0;
-  color: var(--sheet-muted);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.cci-sheet-row {
-  position: relative;
-  display: grid;
-  grid-template-areas: "time main seats poster";
-  grid-template-columns: var(--sheet-time) minmax(0, 1fr) auto var(--sheet-poster);
   align-items: center;
-  column-gap: var(--sheet-gap, 1.25rem);
-  padding: var(--sheet-pad-y) var(--sheet-pad-x);
-  transition: background-color 200ms var(--cci-ease);
+  gap: .5rem;
 }
-
-.cci-sheet-row.has-actions {
-  grid-template-areas: "time main seats actions poster";
-  grid-template-columns: var(--sheet-time) minmax(0, 1fr) auto auto var(--sheet-poster);
-}
-
-/* Inset hairline above every row (the header sits above the first one). */
-.cci-sheet-row::before {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: var(--sheet-pad-x);
-  block-size: 1px;
-  background: var(--sheet-hair);
-  content: "";
-}
-
-.cci-sheet-row:hover {
-  background: rgb(255 255 255 / 3%);
-}
-
-.cci-sheet-row:has(.cci-ev-link:focus-visible) {
-  outline: 2px solid var(--cci-accent-ink);
-  outline-offset: -2px;
-}
-
-.cci-sheet-time {
-  display: grid;
-  grid-area: time;
-  gap: 0.125rem;
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.cci-sheet-start {
-  color: var(--sheet-text);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.3;
+.cci-board-byline { min-height: 1.65rem; font-size: .82rem; font-weight: 600; }
+.cci-board-category {
+  color: #ffdc76;
+  background: #39301d;
+  padding: .23rem .55rem;
+  border-radius: .45rem;
   white-space: nowrap;
+  font-size: .76rem;
 }
-
-.cci-sheet-end {
-  color: var(--sheet-muted);
-  font-size: 0.8125rem;
-  line-height: 1.35;
+.cci-board-byline img, .cci-board-monogram { border-radius: 50%; object-fit: contain; flex: none; }
+.cci-board-monogram {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: #c2d8ff;
+  background: #2e3b50;
+  font: 800 .84rem var(--cci-display-font);
 }
-
-.cci-sheet-main {
-  display: grid;
-  grid-area: main;
-  gap: 0.25rem;
-  min-inline-size: 0;
+.cci-board-byline img { background: var(--cci-text); }
+.cci-board-host, .cci-board-fact > :is(time, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Contain the visually hidden event type so it cannot widen the card. */
+.cci-board-fact > :is(time, span) { position: relative; }
+.cci-board-body h3 {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.28em;
+  margin: .35rem 0;
+  font: 840 clamp(1.25rem, 2cqi, 1.65rem)/1.14 var(--cci-display-font);
+  letter-spacing: -.035em;
 }
-
-.cci-sheet-title {
-  margin: 0;
-  color: var(--sheet-text);
-  font: 700 1.25rem/1.25 var(--cci-display-font);
-  letter-spacing: -0.024em;
-  overflow-wrap: anywhere;
-}
-
-.cci-sheet-meta {
-  margin: 0;
+.cci-board-body h3 a {
+  display: -webkit-box;
   overflow: hidden;
-  color: var(--sheet-muted);
-  font-size: 0.875rem;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  color: inherit;
+  text-decoration: none;
 }
-
-.cci-sheet-seats {
+.cci-board-card .cci-ev-link::after { border-radius: 1.25rem; }
+.cci-board-card .cci-ev-link:focus-visible::after {
+  outline: 3px solid var(--cci-accent);
+  outline-offset: 3px;
+}
+.cci-board-details {
   display: inline-flex;
-  grid-area: seats;
   align-items: center;
-  justify-self: end;
-  gap: 0.4375rem;
-  margin: 0;
-  color: var(--sheet-quiet);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.cci-sheet-dot {
-  flex: none;
-  inline-size: 0.375rem;
-  block-size: 0.375rem;
-  border-radius: 50%;
-  background: var(--sheet-open);
-  box-shadow: 0 0 0 3px rgb(48 209 88 / 12%);
-}
-
-.cci-sheet-seats.is-low .cci-sheet-dot {
-  background: var(--sheet-low);
-  box-shadow: 0 0 0 3px rgb(255 179 64 / 12%);
-}
-
-.cci-sheet-seats:is(.is-full, .is-closed) {
-  color: var(--sheet-muted);
-}
-
-.cci-sheet-seats:is(.is-full, .is-closed) .cci-sheet-dot {
-  background: rgb(255 255 255 / 28%);
-  box-shadow: none;
-}
-
-/* Student actions: an understated bookmark circle and an App Store style pill. */
-.cci-sheet-actions {
-  position: relative;
-  z-index: 2;
-  grid-area: actions;
-}
-
-.cci-sheet-actions .cci-ev-actions {
-  gap: 0.375rem;
-}
-
-.cci-sheet-actions .cci-ev-save {
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
-  border: 0;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 6%);
-  color: var(--sheet-quiet);
-}
-
-.cci-sheet-actions .cci-ev-save .cci-ev-icon {
-  inline-size: 1rem;
-  block-size: 1rem;
-}
-
-.cci-sheet-actions .cci-ev-save:hover {
-  background: rgb(255 255 255 / 11%);
-  color: var(--sheet-text);
-}
-
-.cci-sheet-actions .cci-ev-save.cci-bookmarked {
-  background: rgb(255 204 0 / 12%);
+  gap: .35rem;
   color: var(--cci-accent);
+  font-size: .9rem;
+  font-weight: 700;
 }
-
-.cci-sheet-actions .cci-ev-cta.btn-cci-gold {
-  min-block-size: 2.25rem;
-  padding: 0.25rem 1rem;
-  border: 0;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 8%);
-  box-shadow: none;
-  color: var(--cci-accent);
-  font-size: 0.8125rem;
-  font-weight: 650;
-  letter-spacing: 0.005em;
+.cci-board-card:hover .cci-board-details { text-decoration: underline; text-underline-offset: .2em; }
+.cci-board-fact { font-size: .875rem; color: #c2c3ca; margin-top: .2rem; }
+.cci-board-fact .cci-ev-icon { inline-size: 1rem; block-size: 1rem; }
+.cci-board-footer { justify-content: space-between; min-height: 2.75rem; flex-wrap: wrap; }
+.cci-board-status { color: #82dcb0; font-size: .81rem; font-weight: 600; gap: .4rem; }
+.cci-board-status::before { content: ""; width: .45rem; height: .45rem; background: currentColor; border-radius: 50%; }
+.cci-board-status[data-state="low"] { color: #ffbf70; }
+.cci-board-status[data-state="closed"] { color: #b5b6bf; }
+.cci-board-footer .cci-ev-save {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid #515157;
+  color: var(--cci-text);
 }
-
-.cci-sheet-actions .cci-ev-cta.btn-cci-gold:hover,
-.cci-sheet-actions .cci-ev-cta.btn-cci-gold:focus-visible {
-  background: rgb(255 255 255 / 13%);
-  color: #ffe066;
+.cci-board-footer .cci-ev-save:is(:hover, .cci-bookmarked) { background: #39301d; border-color: #998037; color: var(--cci-accent); }
+.cci-board-footer .cci-ev-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  min-width: 6.9rem;
+  font-weight: 700;
 }
-
-/* Square artwork: uploaded photos fill the frame; generated posters drop their tiny text and read as icons. */
-.cci-sheet-poster {
-  grid-area: poster;
-  inline-size: var(--sheet-poster);
+@container (min-width: 57.51rem) and (max-width: 66rem) {
+  .cci-board-card { grid-template-columns: 31% minmax(0, 1fr); padding: .95rem; }
 }
-
-.cci-sheet-poster .cci-event-poster {
-  border-radius: 1rem;
-  outline: 1px solid rgb(255 255 255 / 9%);
-  outline-offset: -1px;
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 35%),
-    0 10px 24px -12px rgb(0 0 0 / 70%);
+@container (max-width: 57.5rem) {
+  .cci-board { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .cci-board-card { grid-template-columns: min(33%, 12rem) minmax(0, 1fr); }
+  .cci-board-body h3 { font-size: 1.5rem; }
 }
-
-/* Only larger posters have room to repeat the title. */
-@media (min-width: 768px) {
-  .cci-sheet-page:not(.cci-discover-landing) .cci-sheet-poster .cci-event-poster:not(.cci-event-poster-photo) .cci-poster-title {
-    display: block;
-  }
+@container (max-width: 66rem) {
+  .cci-board-end { display: none; }
+  .cci-board-footer .cci-ev-cta { min-width: 6.1rem; padding-inline: .55rem; }
+  .cci-board-status { font-size: .77rem; }
 }
-
-.cci-sheet-poster .cci-event-poster:not(.cci-event-poster-photo) :is(.cci-poster-wordmark, .cci-poster-title) {
-  display: none;
+@container (max-width: 31rem) {
+  .cci-board-card { padding: 1rem; gap: .9rem; grid-template-columns: 29% minmax(0, 1fr); min-height: 0; }
+  .cci-board-art { grid-row: 1; align-self: start; }
+  .cci-board-footer { grid-column: 1 / -1; border-top: 1px solid #38383c; padding-top: .8rem; }
+  .cci-board-body h3 { font-size: 1.25rem; }
+  .cci-board-fact { font-size: .8rem; gap: .36rem; }
+  .cci-board-byline { gap: .3rem; }
+  .cci-board-category { font-size: .68rem; padding: .2rem .35rem; }
 }
-
-.cci-sheet-poster .cci-poster-photo {
-  transition: transform 400ms var(--cci-ease);
-}
-
-.cci-sheet-row:hover .cci-sheet-poster .cci-poster-photo {
-  transform: scale(1.04);
-}
-
-.cci-sheet-row.is-full .cci-sheet-title {
-  color: var(--sheet-quiet);
-}
-
-.cci-sheet-row.is-full .cci-event-poster {
-  filter: saturate(0.35) brightness(0.8);
+@container (max-width: 22rem) {
+  .cci-board-card { padding: .8rem; column-gap: .7rem; }
+  .cci-board-category { display: none; }
+  .cci-board-body h3 { font-size: 1.15rem; }
+  .cci-board-footer .cci-ev-actions { gap: .3rem; }
+  .cci-board-status { font-size: .72rem; }
 }
 
 .cci-discover-pagination {
@@ -2261,16 +2149,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cci-sheet-row,
+  .cci-board-card,
   .cci-sheet-search,
   .cci-sheet-filters-toggle,
-  .cci-sheet-poster .cci-poster-photo,
   .cci-sheet-cat {
     transition: none;
-  }
-
-  .cci-sheet-row:hover .cci-sheet-poster .cci-poster-photo {
-    transform: none;
   }
 }
 
@@ -2354,48 +2237,6 @@
   border-radius: 999px;
 }
 
-.cci-sheet-skel-day {
-  inline-size: 9rem;
-  block-size: 1rem;
-}
-
-.cci-sheet-skel-count {
-  inline-size: 3.5rem;
-  block-size: 0.75rem;
-}
-
-.cci-sheet-skel-start {
-  inline-size: 4.25rem;
-  block-size: 0.9375rem;
-}
-
-.cci-sheet-skel-end {
-  inline-size: 3.5rem;
-  block-size: 0.75rem;
-  margin-block-start: 0.25rem;
-}
-
-.cci-sheet-skel-title {
-  inline-size: 70%;
-  block-size: 1.0625rem;
-}
-
-.cci-sheet-skel-meta {
-  inline-size: 48%;
-  block-size: 0.75rem;
-  margin-block-start: 0.25rem;
-}
-
-.cci-sheet-skel-seats {
-  inline-size: 4rem;
-  block-size: 0.75rem;
-}
-
-.cci-sheet-skel-poster {
-  aspect-ratio: 1;
-  border-radius: 1rem;
-}
-
 .cci-skeleton-head {
   display: grid;
   gap: 0.75rem;
@@ -2474,7 +2315,7 @@
   }
 }
 
-/* Grouped day sheets: filters fold to two columns, then the phone stacks each row inside its sheet. */
+/* Discovery filters fold to two columns on tablets. */
 @media (max-width: 959.98px) {
   .cci-sheet-refine {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2486,27 +2327,6 @@
 }
 
 @media (max-width: 767.98px) {
-  .cci-discover.cci-sheet-page {
-    --sheet-poster: 5.5rem;
-    --sheet-pad-y: 1rem;
-    --sheet-pad-x: 1rem;
-    --sheet-gap: 1rem;
-  }
-
-  .cci-home-main > .cci-discover.cci-sheet-page {
-    --sheet-poster: 3.5rem;
-    --sheet-pad-x: 1.125rem;
-  }
-
-  .cci-sheet-page:not(.cci-discover-landing) .cci-sheet-title {
-    font-size: 1.125rem;
-    line-height: 1.25;
-  }
-
-  .cci-sheet-page:not(.cci-discover-landing) .cci-sheet-poster .cci-event-poster {
-    border-radius: 0.875rem;
-  }
-
   .cci-sheet-page .cci-discover-head {
     margin-block-end: 1.375rem;
   }
@@ -2519,59 +2339,6 @@
   .cci-sheet-cats {
     margin-block-end: 1.75rem;
     mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
-  }
-
-  .cci-sheet-feed,
-  .cci-sheet-month {
-    gap: 1rem;
-  }
-
-  .cci-sheet {
-    border-radius: 1.125rem;
-  }
-
-  .cci-sheet-head {
-    padding-block: 1rem 0.75rem;
-  }
-
-  .cci-sheet-row,
-  .cci-sheet-row.has-actions {
-    grid-template-areas:
-      "time seats"
-      "main poster";
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 0.625rem 1rem;
-  }
-
-  .cci-sheet-row.has-actions {
-    grid-template-areas:
-      "time seats"
-      "main poster"
-      "actions actions";
-  }
-
-  .cci-sheet-time {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.375rem;
-  }
-
-  .cci-sheet-seats {
-    align-self: center;
-  }
-
-  .cci-sheet-meta {
-    white-space: normal;
-  }
-
-  .cci-sheet-poster {
-    align-self: start;
-  }
-
-  .cci-sheet-actions {
-    margin-block-start: 0.125rem;
   }
 }
 
@@ -2687,156 +2454,11 @@
     margin-block: auto;
   }
 }
-/* ---------- /Events C2 bold rows: big 11rem poster, middle column filled from title to footer ----------
-   .cci-sheet-body / .cci-sheet-foot are display:contents unless the desktop rules below turn the
-   body into the middle editorial column (title, meta, 2-line description on top; seats + actions flush
-   with the bottom of the poster). Phones are untouched. */
-.cci-sheet-body,
-.cci-sheet-foot {
-  display: contents;
-}
-
-.cci-sheet-meta-extra,
-.cci-sheet-desc,
-.cci-sheet-skel-desc {
-  display: none;
-}
-
-@media (min-width: 768px) {
-  .cci-discover.cci-sheet-page {
-    --sheet-poster: 11rem;
-    --sheet-time: 7.75rem;
-    --sheet-pad-y: 1.5rem;
-    --sheet-pad-x: 1.75rem;
-    --sheet-gap: 2rem;
-  }
-
-  .cci-sheet-page .cci-sheet-row,
-  .cci-sheet-page .cci-sheet-row.has-actions {
-    grid-template-areas: "time body poster";
-    grid-template-columns: var(--sheet-time) minmax(0, 1fr) var(--sheet-poster);
-    align-items: start;
-  }
-
-  .cci-sheet-page .cci-sheet-body {
-    display: flex;
-    grid-area: body;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 1rem;
-    align-self: stretch;
-    min-inline-size: 0;
-    min-block-size: var(--sheet-poster);
-  }
-
-  .cci-sheet-page .cci-sheet-main {
-    gap: 0.375rem;
-  }
-
-  .cci-sheet-page .cci-sheet-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem 1rem;
-  }
-
-  .cci-sheet-page .cci-sheet-actions .cci-ev-actions {
-    gap: 0.625rem;
-  }
-
-  .cci-sheet-page .cci-sheet-time {
-    padding-block-start: 0.1875rem;
-  }
-
-  .cci-sheet-page .cci-sheet-start {
-    font-size: 1.0625rem;
-    line-height: 1.25;
-  }
-
-  .cci-sheet-page .cci-sheet-end {
-    font-size: 0.875rem;
-  }
-
-  .cci-sheet-page .cci-sheet-title {
-    font-size: 1.5rem;
-    line-height: 1.2;
-    letter-spacing: -0.018em;
-  }
-
-  .cci-sheet-page .cci-sheet-meta {
-    color: var(--sheet-quiet);
-    font-size: 0.9375rem;
-  }
-
-  .cci-sheet-page .cci-sheet-meta-extra {
-    display: inline;
-  }
-
-  .cci-sheet-page .cci-sheet-desc {
-    display: -webkit-box;
-    margin: 0.5rem 0 0;
-    overflow: hidden;
-    color: #a1a1aa;
-    font-size: 0.9375rem;
-    line-height: 1.5;
-    max-inline-size: 62ch;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-
-  .cci-sheet-page .cci-sheet-seats {
-    font-size: 0.875rem;
-  }
-
-  .cci-sheet-page .cci-sheet-poster .cci-event-poster {
-    border-radius: 1.125rem;
-    box-shadow:
-      0 1px 2px rgb(0 0 0 / 35%),
-      0 16px 32px -14px rgb(0 0 0 / 75%);
-  }
-
-  .cci-sheet-page .cci-sheet-skel-title {
-    inline-size: 52%;
-    block-size: 1.5rem;
-  }
-
-  .cci-sheet-page .cci-sheet-skel-meta {
-    inline-size: 38%;
-    block-size: 0.8125rem;
-    margin-block-start: 0.375rem;
-  }
-
-  .cci-sheet-page .cci-sheet-skel-desc {
-    display: block;
-    inline-size: min(62ch, 78%);
-    block-size: 0.8125rem;
-    margin-block-start: 0.875rem;
-  }
-
-  .cci-sheet-page .cci-sheet-skel-poster {
-    border-radius: 1.125rem;
-  }
-}
-
-@media (max-width: 767.98px) {
-  .cci-discover.cci-sheet-page {
-    --sheet-poster: 6.5rem;
-  }
-
-  .cci-sheet-page .cci-sheet-poster .cci-event-poster,
-  .cci-sheet-page .cci-sheet-skel-poster {
-    border-radius: 1rem;
-  }
-}
-
 /* Event feeds on phones and touch tablets. */
 @media (max-width: 899.98px), (pointer: coarse) and (max-width: 1440px) {
   .cci-home-main > .cci-discover.cci-sheet-page {
     --sheet-muted: #acacb6;
     padding-block-end: clamp(2rem, 8vw, 4rem);
-    --sheet-gap: clamp(1rem, 2.5vw, 2rem);
-    --sheet-pad-x: clamp(1rem, 3vw, 1.75rem);
-    --sheet-poster: clamp(3.5rem, 16vw, 10rem);
     inline-size: min(100% - 2 * max(1rem, 4.5vw, env(safe-area-inset-left), env(safe-area-inset-right)), 74rem);
   }
 
@@ -2866,10 +2488,6 @@
 
   .cci-sheet-page .cci-sheet-finder {
     margin-block-end: 1.375rem;
-  }
-
-  .cci-sheet-page .cci-sheet-month {
-    gap: clamp(1.75rem, 6vw, 2.5rem);
   }
 
   .cci-sheet-page .cci-sheet-search {
@@ -2912,11 +2530,6 @@
   .cci-sheet-page .cci-sheet-search-input::placeholder {
     font-size: 0.9375rem;
   }
-
-  .cci-sheet-page .cci-sheet-title {
-    font-size: clamp(1.125rem, 4.8vw, 1.25rem);
-    text-wrap: pretty;
-  }
 }
 
 @media (max-width: 349px) {
@@ -2933,54 +2546,8 @@
   }
 }
 
-/* A compact day agenda keeps event details beside the artwork on phones. */
 @media (max-width: 767.98px) {
-  .cci-sheet-page:not(.cci-discover-landing) {
-    --sheet-poster: clamp(3rem, 20vw, 6.5rem);
-    --sheet-pad-y: 1.375rem;
-  }
-
-  .cci-sheet-page:not(.cci-discover-landing) .cci-sheet-row {
-    gap: 1rem;
-  }
-
   .cci-home-main > .cci-discover.cci-sheet-page {
-    --sheet-poster: clamp(3.4rem, 18vw, 6rem);
-    --sheet-pad-x: 0px;
     inline-size: calc(100% - 2 * var(--landing-gutter));
   }
-
-  .cci-discover-landing .cci-sheet {
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .cci-discover-landing .cci-sheet-day { color: var(--cci-accent); }
-
-  .cci-discover-landing .cci-sheet-row {
-    grid-template-areas:
-      "poster time"
-      "poster main"
-      ". seats";
-    grid-template-columns: var(--sheet-poster) minmax(0, 1fr);
-    gap: 0.75rem clamp(0.875rem, 4.5vw, 1.5rem);
-    padding-block: 1.625rem;
-  }
-
-  .cci-discover-landing .cci-sheet-row.has-actions {
-    grid-template-areas:
-      "poster time"
-      "poster main"
-      ". seats"
-      "actions actions";
-    grid-template-columns: var(--sheet-poster) minmax(0, 1fr);
-  }
-
-  .cci-discover-landing .cci-sheet-seats { justify-self: start; }
-  .cci-discover-landing .cci-sheet-poster .cci-event-poster { border-radius: 0.75rem; }
-  .cci-discover-landing .cci-sheet-meta { overflow-wrap: anywhere; }
-  .cci-discover-landing .cci-sheet-start { color: #dadee9; }
-  .cci-sheet-page .cci-sheet-main { gap: 0.5rem; }
-  .cci-sheet-page .cci-sheet-head { padding-block-end: 1rem; }
 }

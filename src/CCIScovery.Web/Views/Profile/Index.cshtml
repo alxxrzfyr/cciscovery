@@ -1,0 +1,49 @@
+@model CCIScovery.Web.Models.ViewModels.StudentProfileInputModel
+@{
+    ViewData["Title"] = "My profile";
+}
+<section class="cci-profile">
+    <header class="cci-profile-heading">
+        <h1>My profile</h1>
+        <p>Manage the details organizers see when you register.</p>
+    </header>
+    <div class="cci-profile-grid">
+        <partial name="_ProfileImage" model="(false, Model.StudentId, Model.FullName)" />
+        <form class="cci-profile-form" asp-action="Index" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+            <fieldset>
+                <legend>Personal details</legend>
+                <label asp-for="FullName" class="form-label"></label>
+                <input asp-for="FullName" class="form-control" autocomplete="name" maxlength="120" />
+                <span asp-validation-for="FullName" class="text-danger small"></span>
+                <label class="form-label" for="login-email">Sign-in email</label>
+                <input id="login-email" class="form-control" value="@Model.Email" type="email" readonly aria-describedby="email-help" />
+                <small id="email-help">Your sign-in email is read-only.</small>
+            </fieldset>
+            <fieldset>
+                <legend>Academic details</legend>
+                <div class="cci-profile-columns">
+                    <div>
+                        <label asp-for="StudentNumber" class="form-label"></label>
+                        <input asp-for="StudentNumber" class="form-control" maxlength="32" aria-describedby="academic-help" />
+                        <span asp-validation-for="StudentNumber" class="text-danger small"></span>
+                    </div>
+                    <div>
+                        <label asp-for="ProgramCode" class="form-label"></label>
+                        <input asp-for="ProgramCode" class="form-control" maxlength="32" placeholder="e.g. BSIT" aria-describedby="academic-help" />
+                        <span asp-validation-for="ProgramCode" class="text-danger small"></span>
+                    </div>
+                </div>
+                <small id="academic-help">Both fields are optional. Clear a field and save to remove it.</small>
+            </fieldset>
+            <div class="cci-profile-buttons">
+                <a asp-action="Index" class="btn btn-outline-secondary">Discard changes</a>
+                <button type="submit" class="btn btn-cci-gold">Save profile</button>
+            </div>
+        </form>
+    </div>
+</section>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/profile.js" asp-append-version="true" defer></script>
+}
