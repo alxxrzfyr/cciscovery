@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.StaticFiles;
@@ -84,21 +85,23 @@ if (!builder.Environment.IsEnvironment("Testing"))
 }
 
 var isAzureAppService = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID"));
-var trustAllForwardedHeaders =
-    isAzureAppService || builder.Configuration.GetValue("Security:TrustAllForwardedHeaders", false);
 
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // Azure App Service Linux sits behind a dynamic platform reverse proxy whose internal IPs rotate;
-    // ForwardLimit = 1 restricts trust to the immediate upstream Azure platform hop.
-    options.ForwardLimit = 1;
-    if (trustAllForwardedHeaders)
-    {
-        options.KnownIPNetworks.Clear();
-        options.KnownProxies.Clear();
-    }
-});
+builder
+    .Services.AddOptions<ForwardedHeadersOptions>()
+    .Configure<IConfiguration>(
+        (options, config) =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            // Azure App Service Linux sits behind a dynamic platform reverse proxy whose internal IPs rotate;
+            // ForwardLimit = 1 restricts trust to the immediate upstream Azure platform hop.
+            options.ForwardLimit = 1;
+            if (isAzureAppService || config.GetValue("Security:TrustAllForwardedHeaders", false))
+            {
+                options.KnownIPNetworks.Clear();
+                options.KnownProxies.Clear();
+            }
+        }
+    );
 
 var isStrictHttpsEnv = !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing");
 
@@ -254,6 +257,29 @@ builder.Services.AddHsts(options =>
     options.IncludeSubDomains = builder.Configuration.GetValue("Security:HstsIncludeSubDomains", false);
     options.Preload = builder.Configuration.GetValue("Security:HstsPreload", false);
 });
+
+// Behind TLS-terminating proxies (such as Azure App Service Linux), Kestrel binds HTTP only;
+// explicitly set port 443 so plain http:// links redirect to https:// instead of hitting __Host- cookie 500s.
+builder
+    .Services.AddOptions<HttpsRedirectionOptions>()
+    .Configure<IHostEnvironment, IConfiguration>(
+        (options, env, config) =>
+        {
+            var strictHttps =
+                (!env.IsDevelopment() && !env.IsEnvironment("Testing"))
+                || config.GetValue("Security:ForceHttpsRedirection", false);
+            if (
+                strictHttps
+                && string.IsNullOrEmpty(config["HTTPS_PORTS"])
+                && string.IsNullOrEmpty(config["ASPNETCORE_HTTPS_PORT"])
+                && config.GetValue<int?>("HttpsRedirection:HttpsPort") is null
+            )
+            {
+                options.RedirectStatusCode = StatusCodes.Status308PermanentRedirect;
+                options.HttpsPort = 443;
+            }
+        }
+    );
 
 builder
     .Services.AddAuthorizationBuilder()
@@ -495,7 +521,13 @@ app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseResponseCompression();
 app.UseStatusCodePagesWithReExecute("/Error/{0}");
 app.UseSerilogRequestLogging();
-app.UseHttpsRedirection();
+app.UseWhen(
+    context =>
+        !string.Equals(context.Request.Host.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(context.Request.Host.Host, "127.0.0.1", StringComparison.Ordinal)
+        && !string.Equals(context.Request.Host.Host, "[::1]", StringComparison.Ordinal),
+    branch => branch.UseHttpsRedirection()
+);
 app.UseRouting();
 
 app.UseAuthentication();
