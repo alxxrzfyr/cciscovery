@@ -42,22 +42,22 @@
     <div class="cci-operations-field-grid">
         <div>
             <label asp-for="StartDateLocal" class="form-label">Start date and time</label>
-            <input asp-for="StartDateLocal" class="form-control" type="datetime-local" />
+            <input asp-for="StartDateLocal" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" />
             <span asp-validation-for="StartDateLocal" class="text-danger small"></span>
         </div>
         <div>
             <label asp-for="EndDateLocal" class="form-label">End date and time</label>
-            <input asp-for="EndDateLocal" class="form-control" type="datetime-local" />
+            <input asp-for="EndDateLocal" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" />
             <span asp-validation-for="EndDateLocal" class="text-danger small"></span>
         </div>
         <div>
             <label asp-for="RegistrationDeadlineLocal" class="form-label">Registration deadline</label>
-            <input asp-for="RegistrationDeadlineLocal" class="form-control" type="datetime-local" />
+            <input asp-for="RegistrationDeadlineLocal" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" />
             <span asp-validation-for="RegistrationDeadlineLocal" class="text-danger small"></span>
         </div>
         <div>
             <label asp-for="Capacity" class="form-label"></label>
-            <input asp-for="Capacity" class="form-control" type="number" min="1" />
+            <input asp-for="Capacity" class="form-control" type="number" min="1" max="10000" />
             <span asp-validation-for="Capacity" class="text-danger small"></span>
         </div>
     </div>

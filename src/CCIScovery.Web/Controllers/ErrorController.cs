@@ -11,7 +11,18 @@ public sealed class ErrorController : Controller
 {
     [Route("Error")]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Index() => View("Error", Build(500));
+    public IActionResult Index()
+    {
+        if (
+            HttpContext.Features.Get<IExceptionHandlerFeature>() is null
+            && HttpContext.Features.Get<IStatusCodeReExecuteFeature>() is null
+        )
+        {
+            Response.StatusCode = StatusCodes.Status500InternalServerError;
+        }
+
+        return View("Error", Build(StatusCodes.Status500InternalServerError));
+    }
 
     [Route("Error/{statusCode:int}")]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

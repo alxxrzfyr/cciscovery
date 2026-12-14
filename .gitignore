@@ -36,4 +36,5 @@ prototype/
 
 # Organizer-uploaded event posters (runtime data, never committed)
 src/CCIScovery.Web/wwwroot/uploads/
+src/CCIScovery.Web/App_Data/profiles/
 /landing-prototypes/

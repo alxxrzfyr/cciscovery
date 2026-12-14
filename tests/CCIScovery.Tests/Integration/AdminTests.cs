@@ -608,7 +608,13 @@ public sealed class AdminTests
         Assert.Contains("Approved events", all);
         Assert.Contains(DemoDataSeeder.FullEventTitle, all);
         Assert.Contains("AE Past Approved", all);
-        Assert.Contains($"/Events/Details/{pastId}", all);
+        Assert.Contains($"/Admin/Events/Details/{pastId}", all);
+
+        using var detailsResponse = await client.GetAsync($"/Admin/Events/Details/{pastId}");
+        Assert.Equal(HttpStatusCode.OK, detailsResponse.StatusCode);
+        var detailsHtml = await detailsResponse.Content.ReadAsStringAsync();
+        Assert.Contains("AE Past Approved", detailsHtml);
+        Assert.Contains("Event used to verify the administrator approved events view.", detailsHtml);
         Assert.True(
             all.IndexOf(DemoDataSeeder.FullEventTitle, StringComparison.Ordinal)
                 < all.IndexOf("AE Past Approved", StringComparison.Ordinal),
@@ -747,6 +753,169 @@ public sealed class AdminTests
         Assert.Contains("/Auth/AccessDenied", organizerPage.Headers.Location!.OriginalString);
     }
 
+    [Fact]
+    public async Task Administrator_saving_own_unchanged_role_keeps_admin_signed_in()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var adminId = await UserIdByEmailAsync(factory, DemoDataSeeder.AdminEmail);
+
+        using var response = await client.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = adminId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["role"] = AppRoles.Administrator,
+            },
+            tokenFromPage: "/Admin/Users"
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Admin/Users", response.Headers.Location!.OriginalString);
+        Assert.Equal(AppRoles.Administrator, await SingleRoleNameAsync(factory, adminId));
+
+        var usersHtml = await GetHtmlAsync(client, "/Admin/Users");
+        Assert.Contains("No role changes were needed.", usersHtml);
+
+        using var dashboard = await client.GetAsync("/Admin");
+        Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
+        Assert.Contains("Admin dashboard", await dashboard.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Administrator_cannot_approve_past_event_or_event_from_unverified_organization()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var now = DateTime.UtcNow;
+
+        var pastPendingId = await AddEventAsync(
+            factory,
+            "AE Past Pending Event",
+            EventStatus.PendingApproval,
+            now.AddDays(-2),
+            2
+        );
+        var pendingOrgEventId = await AddEventForOrganizationAsync(
+            factory,
+            "CNCP",
+            "AE Pending Org Event",
+            EventStatus.PendingApproval,
+            now.AddDays(5),
+            2
+        );
+
+        int suspendedOrgEventId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var creator = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.OrganizerEmail);
+            var suspendedOrg = new CCIScovery.Web.Models.Organization
+            {
+                Name = "Suspended Society",
+                ShortCode = "SUSP",
+                Description = "Suspended organization used for approval guard verification.",
+                Status = OrganizationStatus.Suspended,
+            };
+            db.Organizations.Add(suspendedOrg);
+            await db.SaveChangesAsync();
+
+            var startUtc = now.AddDays(6);
+            var suspendedEvent = new CCIScovery.Web.Models.Event
+            {
+                OrganizationId = suspendedOrg.OrganizationId,
+                CreatedByUserId = creator.Id,
+                Title = "AE Suspended Org Event",
+                Description = "Pending event owned by a suspended organization.",
+                Category = EventCategory.Seminar,
+                EventType = EventType.OnSite,
+                StartDateUtc = startUtc,
+                EndDateUtc = startUtc.AddHours(2),
+                RegistrationDeadlineUtc = startUtc.AddDays(-1),
+                Venue = "Lab 2",
+                Capacity = 25,
+                Status = EventStatus.PendingApproval,
+            };
+            db.Events.Add(suspendedEvent);
+            await db.SaveChangesAsync();
+            suspendedOrgEventId = suspendedEvent.EventId;
+        }
+
+        using var pastResponse = await client.PostFormAsync(
+            $"/Admin/Events/Approve/{pastPendingId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, pastResponse.StatusCode);
+        Assert.Equal(EventStatus.PendingApproval, await EventStatusByIdAsync(factory, pastPendingId));
+        Assert.Contains(
+            "This event has already ended and cannot be approved.",
+            await GetHtmlAsync(client, "/Admin/Events/Pending")
+        );
+
+        using var pendingOrgResponse = await client.PostFormAsync(
+            $"/Admin/Events/Approve/{pendingOrgEventId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, pendingOrgResponse.StatusCode);
+        Assert.Equal(EventStatus.PendingApproval, await EventStatusByIdAsync(factory, pendingOrgEventId));
+        Assert.Contains(
+            "Only events from verified organizations can be approved.",
+            await GetHtmlAsync(client, "/Admin/Events/Pending")
+        );
+
+        using var suspendedOrgResponse = await client.PostFormAsync(
+            $"/Admin/Events/Approve/{suspendedOrgEventId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Events/Pending"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, suspendedOrgResponse.StatusCode);
+        Assert.Equal(EventStatus.PendingApproval, await EventStatusByIdAsync(factory, suspendedOrgEventId));
+        Assert.Contains(
+            "Only events from verified organizations can be approved.",
+            await GetHtmlAsync(client, "/Admin/Events/Pending")
+        );
+    }
+
+    [Fact]
+    public async Task EventDetails_enforces_404_moderation_actions_and_returnScope_normalization()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/Admin/Events/Details/2147483647")).StatusCode);
+
+        var now = DateTime.UtcNow;
+        var pendingId = await AddEventAsync(
+            factory,
+            "AD Pending Detail",
+            EventStatus.PendingApproval,
+            now.AddDays(5),
+            2
+        );
+        var draftId = await AddEventAsync(factory, "AD Draft Detail", EventStatus.Draft, now.AddDays(6), 2);
+
+        var pendingHtml = await GetHtmlAsync(admin, $"/Admin/Events/Details/{pendingId}?returnScope=pending");
+        Assert.Contains($"/Admin/Events/Approve/{pendingId}", pendingHtml);
+        Assert.Contains($"/Admin/Events/Return/{pendingId}", pendingHtml);
+        Assert.Contains("href=\"/Admin/Events/Pending\"", pendingHtml);
+
+        var draftHtml = await GetHtmlAsync(admin, $"/Admin/Events/Details/{draftId}?returnScope=upcoming");
+        Assert.DoesNotContain($"/Admin/Events/Approve/{draftId}", draftHtml);
+        Assert.DoesNotContain($"/Admin/Events/Return/{draftId}", draftHtml);
+        Assert.Contains("Read-only administrator view", draftHtml);
+        Assert.Contains("href=\"/Admin/Events/Approved?scope=upcoming\"", draftHtml);
+
+        // Unknown / malicious returnScope falls back safely.
+        var evilHtml = await GetHtmlAsync(admin, $"/Admin/Events/Details/{draftId}?returnScope=https://evil.example");
+        Assert.DoesNotContain("evil.example", evilHtml);
+        Assert.Contains("href=\"/Admin/Events/Approved\"", evilHtml);
+    }
+
     private static async Task<string> GetHtmlAsync(HttpClient client, string url)
     {
         var response = await client.GetAsync(url);
@@ -754,8 +923,17 @@ public sealed class AdminTests
         return await response.Content.ReadAsStringAsync();
     }
 
-    private static async Task<int> AddEventAsync(
+    private static Task<int> AddEventAsync(
         CCIScoveryWebApplicationFactory factory,
+        string title,
+        EventStatus status,
+        DateTime startUtc,
+        int durationHours
+    ) => AddEventForOrganizationAsync(factory, "AWSCC", title, status, startUtc, durationHours);
+
+    private static async Task<int> AddEventForOrganizationAsync(
+        CCIScoveryWebApplicationFactory factory,
+        string organizationShortCode,
         string title,
         EventStatus status,
         DateTime startUtc,
@@ -764,7 +942,7 @@ public sealed class AdminTests
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var organization = await db.Organizations.SingleAsync(o => o.ShortCode == "AWSCC");
+        var organization = await db.Organizations.SingleAsync(o => o.ShortCode == organizationShortCode);
         var creator = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.OrganizerEmail);
         var evt = new CCIScovery.Web.Models.Event
         {

@@ -34,7 +34,7 @@ public static partial class DemoDataSeeder
         {
             if (!await roles.RoleExistsAsync(role))
             {
-                Ensure(await roles.CreateAsync(new IdentityRole<int>(role)));
+                Ensure(await roles.CreateAsync(new IdentityRole<int>(role)), "Role seeding failed");
             }
         }
     }
@@ -115,13 +115,13 @@ public static partial class DemoDataSeeder
             FullName = string.IsNullOrWhiteSpace(fullName) ? "CCIScovery Administrator" : fullName.Trim(),
         };
 
-        Ensure(await users.CreateAsync(user, password));
+        Ensure(await users.CreateAsync(user, password), "Bootstrap admin seeding failed");
 
         var roleResult = await users.AddToRoleAsync(user, AppRoles.Administrator);
         if (!roleResult.Succeeded)
         {
             await users.DeleteAsync(user);
-            Ensure(roleResult);
+            Ensure(roleResult, "Bootstrap admin seeding failed");
         }
     }
 
@@ -146,10 +146,19 @@ public static partial class DemoDataSeeder
         var creator = (await users.GetUsersInRoleAsync(AppRoles.Administrator)).OrderBy(u => u.Id).FirstOrDefault();
         if (creator is null)
         {
+            var logger = scope.ServiceProvider.GetService<ILoggerFactory>()?.CreateLogger(typeof(DemoDataSeeder));
+            if (logger is not null)
+            {
+                LogSampleEventsSkippedNoAdmin(logger);
+            }
             return;
         }
 
-        var byCode = await db.Organizations.ToDictionaryAsync(o => o.ShortCode, cancellationToken);
+        var byCode = await db.Organizations.ToDictionaryAsync(
+            o => o.ShortCode,
+            StringComparer.OrdinalIgnoreCase,
+            cancellationToken
+        );
         if (
             !byCode.TryGetValue("AWSCC", out var awscc)
             || !byCode.TryGetValue("GDG", out var gdg)
@@ -264,7 +273,7 @@ public static partial class DemoDataSeeder
         }
 
         var organizations = await db.Organizations.ToListAsync(cancellationToken);
-        var byCode = organizations.ToDictionary(o => o.ShortCode);
+        var byCode = organizations.ToDictionary(o => o.ShortCode, StringComparer.OrdinalIgnoreCase);
 
         var admin = await CreateUserAsync(
             users,
@@ -457,17 +466,17 @@ public static partial class DemoDataSeeder
             FullName = fullName,
             OrganizationId = organizationId,
         };
-        Ensure(await users.CreateAsync(user, password));
-        Ensure(await users.AddToRoleAsync(user, role));
+        Ensure(await users.CreateAsync(user, password), "Demo seeding failed");
+        Ensure(await users.AddToRoleAsync(user, role), "Demo seeding failed");
         return user;
     }
 
-    private static void Ensure(IdentityResult result)
+    private static void Ensure(IdentityResult result, string context)
     {
         if (!result.Succeeded)
         {
             throw new InvalidOperationException(
-                "Demo seeding failed: " + string.Join("; ", result.Errors.Select(e => e.Description))
+                $"{context}: {string.Join("; ", result.Errors.Select(e => e.Description))}"
             );
         }
     }
@@ -477,4 +486,10 @@ public static partial class DemoDataSeeder
         Message = "Bootstrap administrator account already exists without Administrator role; skipping role assignment."
     )]
     private static partial void LogBootstrapAdminMissingRole(ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "No Administrator account exists; skipping sample showcase event seeding."
+    )]
+    private static partial void LogSampleEventsSkippedNoAdmin(ILogger logger);
 }

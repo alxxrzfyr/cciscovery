@@ -55,6 +55,27 @@ public sealed partial class PosterStorage
         !string.IsNullOrEmpty(posterPath) && ManagedPathPattern().IsMatch(posterPath);
 
     /// <summary>Checks size, extension, declared content type and magic bytes. Returns the canonical extension when valid.</summary>
+    public static string? DetectContentType(ReadOnlySpan<byte> header)
+    {
+        if (MatchesSignature(PosterKind.Png, header))
+        {
+            return "image/png";
+        }
+
+        if (MatchesSignature(PosterKind.Jpeg, header))
+        {
+            return "image/jpeg";
+        }
+
+        if (MatchesSignature(PosterKind.WebP, header))
+        {
+            return "image/webp";
+        }
+
+        return null;
+    }
+
+    /// <summary>Checks size, extension, declared content type and magic bytes. Returns the canonical extension when valid.</summary>
     public static async Task<PosterValidationResult> ValidateAsync(IFormFile file, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);

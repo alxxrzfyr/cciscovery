@@ -69,6 +69,32 @@ else if (isStudent)
                     <span>My registrations</span>
                 </a>
             </li>
+            <li>
+                <a asp-controller="Profile" asp-action="Index" aria-current="@Current(controller == "Profile")">
+                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="6.5" r="3.5" /><path d="M3.5 17a6.5 6.5 0 0 1 13 0" /></svg>
+                    <span>My profile</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+}
+else
+{
+    <nav class="cci-app-nav" aria-label="Account">
+        <p class="cci-app-nav-title">Account</p>
+        <ul class="list-unstyled mb-0">
+            <li>
+                <a href="~/" aria-current="@Current(controller == "Events" && action == "Index")">
+                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 9.5 10 4l6.5 5.5V16a1 1 0 0 1-1 1h-3.5v-4.5h-4V17H4.5a1 1 0 0 1-1-1V9.5Z" /></svg>
+                    <span>Home</span>
+                </a>
+            </li>
+            <li>
+                <a asp-controller="Info" asp-action="Faq" aria-current="@Current(controller == "Info" && action == "Faq")">
+                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7" /><path d="M8 8a2 2 0 1 1 2.9 1.8c-.6.3-.9.7-.9 1.4v.3M10 14.2h.01" /></svg>
+                    <span>Help &amp; FAQ</span>
+                </a>
+            </li>
         </ul>
     </nav>
 }

@@ -48,6 +48,7 @@ else
                     @if (item.Status == OrganizationStatus.Pending)
                     {
                         <form asp-action="Verify" asp-route-id="@item.OrganizationId" method="post">
+                            <input type="hidden" name="page" value="@Model.Page" />
                             <button type="submit" class="btn btn-cci-gold">Verify organization</button>
                         </form>
                     }

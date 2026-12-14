@@ -32,6 +32,10 @@ public sealed class CachedDatabaseHealthCheck(IServiceScopeFactory scopeFactory,
         {
             healthy = await db.Database.CanConnectAsync(cancellationToken);
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch
         {
             healthy = false;

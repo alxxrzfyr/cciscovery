@@ -243,4 +243,112 @@ public sealed class AuthAndRbacTests(CCIScoveryWebApplicationFactory factory)
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         Assert.Null(await users.FindByEmailAsync("no.terms@example.test"));
     }
+
+    [Fact]
+    public async Task Admin_login_with_student_event_return_url_redirects_to_admin_dashboard()
+    {
+        var client = factory.CreateNoRedirectClient();
+        var token = await client.GetAntiforgeryTokenAsync("/Auth/Login?returnUrl=%2FEvents%2FDetails%2F1");
+
+        using var response = await client.PostAsync(
+            "/Auth/Login?returnUrl=%2FEvents%2FDetails%2F1",
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["Email"] = DemoDataSeeder.AdminEmail,
+                    ["Password"] = DemoDataSeeder.AdminPassword,
+                    ["ReturnUrl"] = "/Events/Details/1",
+                    ["__RequestVerificationToken"] = token,
+                }
+            )
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.True(response.IssuedAuthCookie());
+        Assert.Equal("/Admin", response.Headers.Location!.OriginalString);
+
+        using var dashboard = await client.GetAsync(response.Headers.Location);
+        Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
+    }
+
+    [Fact]
+    public async Task Signed_in_admin_requesting_login_with_self_referential_return_url_redirects_to_admin()
+    {
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+
+        using var response = await client.GetAsync("/Auth/Login?returnUrl=/Auth/Login");
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/Admin", response.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task Signed_in_admin_requesting_root_with_query_string_redirects_to_admin()
+    {
+        var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+
+        using var response = await client.GetAsync("/?utm_source=test");
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/Admin", response.Headers.Location!.OriginalString);
+    }
+
+    [Theory]
+    [InlineData(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword, "/Profile", "/Profile")]
+    [InlineData(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword, "/Admin", "/Events")]
+    [InlineData(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword, "/EventsFake", "/Events")]
+    [InlineData(
+        DemoDataSeeder.OrganizerEmail,
+        DemoDataSeeder.OrganizerPassword,
+        "/Organizations/Profile",
+        "/Organizations/Profile"
+    )]
+    [InlineData(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword, "/Events", "/Organizations/Manage")]
+    [InlineData(
+        DemoDataSeeder.OrganizerEmail,
+        DemoDataSeeder.OrganizerPassword,
+        "/OrganizationsEvil",
+        "/Organizations/Manage"
+    )]
+    [InlineData(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword, "/Admin/Users", "/Admin/Users")]
+    [InlineData(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword, "/AdminEvil", "/Admin")]
+    public async Task Login_filters_return_urls_by_role_and_prefix_boundary(
+        string email,
+        string password,
+        string returnUrl,
+        string expectedLocation
+    )
+    {
+        var client = factory.CreateNoRedirectClient();
+        var encoded = Uri.EscapeDataString(returnUrl);
+        var token = await client.GetAntiforgeryTokenAsync($"/Auth/Login?returnUrl={encoded}");
+
+        using var response = await client.PostAsync(
+            $"/Auth/Login?returnUrl={encoded}",
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["Email"] = email,
+                    ["Password"] = password,
+                    ["ReturnUrl"] = returnUrl,
+                    ["__RequestVerificationToken"] = token,
+                }
+            )
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(expectedLocation, response.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task Direct_error_page_request_returns_internal_server_error_status()
+    {
+        var client = factory.CreateNoRedirectClient();
+
+        using var response = await client.GetAsync("/Error");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+    }
 }

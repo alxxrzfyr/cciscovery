@@ -7,7 +7,6 @@ using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +24,7 @@ public sealed class SecurityAndRemediationTests
     [InlineData("/Admin")]
     [InlineData("/Admin/Events/Pending")]
     [InlineData("/Admin/Events/Approved")]
+    [InlineData("/Admin/Events/Details/1")]
     [InlineData("/Admin/Organizations")]
     [InlineData("/Admin/Users")]
     [InlineData("/Organizations/Manage")]
@@ -32,6 +32,10 @@ public sealed class SecurityAndRemediationTests
     [InlineData("/Organizations/Events/Edit/1")]
     [InlineData("/Organizations/Events/Participants/1")]
     [InlineData("/Organizations/Profile")]
+    [InlineData("/Organizations/Logo")]
+    [InlineData("/Profile")]
+    [InlineData("/Profile/Photo")]
+    [InlineData("/Profile/Logos/1")]
     [InlineData("/Registrations/Mine")]
     [InlineData("/Bookmarks/Mine")]
     [InlineData("/Schedule")]
@@ -67,13 +71,17 @@ public sealed class SecurityAndRemediationTests
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         Assert.Equal(HttpStatusCode.OK, (await student.GetAsync("/Events")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await student.GetAsync($"/Events/Details/{approvedEventId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await student.GetAsync("/Profile")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync("/Profile/Photo")).StatusCode);
         foreach (
             var path in new[]
             {
                 "/Admin",
+                "/Admin/Events/Details/1",
                 "/Admin/Users",
                 "/Organizations/Manage",
                 "/Organizations/Profile",
+                "/Organizations/Logo",
                 $"/Attendance/Scan/{approvedEventId}",
             }
         )
@@ -95,6 +103,9 @@ public sealed class SecurityAndRemediationTests
                 "/Registrations/Mine",
                 "/Bookmarks/Mine",
                 "/Schedule",
+                "/Profile",
+                "/Profile/Photo",
+                "/Profile/Logos/1",
             }
         )
         {
@@ -115,11 +126,15 @@ public sealed class SecurityAndRemediationTests
                 $"/Events/Details/{approvedEventId}",
                 "/Organizations/Manage",
                 "/Organizations/Profile",
+                "/Organizations/Logo",
                 "/Organizations/Events/Create",
                 $"/Attendance/Scan/{approvedEventId}",
                 "/Registrations/Mine",
                 "/Bookmarks/Mine",
                 "/Schedule",
+                "/Profile",
+                "/Profile/Photo",
+                "/Profile/Logos/1",
             }
         )
         {
@@ -368,21 +383,60 @@ public sealed class SecurityAndRemediationTests
     public async Task Registration_cancel_is_blocked_after_present_or_event_end()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
-        int regId;
+        int checkedInRegId;
+        int endedEventRegId;
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var reg = await db.Registrations.Include(r => r.Event).FirstAsync();
+            var studentUser = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.StudentEmail);
+            var organizer = await db
+                .Users.Where(u => u.Email == DemoDataSeeder.OrganizerEmail)
+                .Select(u => new { u.Id, u.OrganizationId })
+                .SingleAsync();
+
+            var reg = await db.Registrations.Include(r => r.Event).FirstAsync(r => r.UserId == studentUser.Id);
             reg.AttendanceStatus = AttendanceStatus.Present;
             reg.CheckedInAtUtc = DateTime.UtcNow;
+
+            var endedEvent = new Event
+            {
+                OrganizationId = organizer.OrganizationId!.Value,
+                CreatedByUserId = organizer.Id,
+                Title = "Ended Cancel Guard Event",
+                Description = "Already-ended event whose pending registration must not be cancellable.",
+                Category = EventCategory.Workshop,
+                EventType = EventType.OnSite,
+                StartDateUtc = DateTime.UtcNow.AddDays(-2),
+                EndDateUtc = DateTime.UtcNow.AddHours(-1),
+                RegistrationDeadlineUtc = DateTime.UtcNow.AddDays(-3),
+                Venue = "Lab 3",
+                Capacity = 30,
+                Status = EventStatus.Approved,
+            };
+            db.Events.Add(endedEvent);
             await db.SaveChangesAsync();
-            regId = reg.RegistrationId;
+
+            var endedReg = new Registration
+            {
+                EventId = endedEvent.EventId,
+                UserId = studentUser.Id,
+                Status = RegistrationStatus.Confirmed,
+                AttendanceStatus = AttendanceStatus.Pending,
+                CheckInToken = "FEDCBA9876543210FEDCBA9876543210",
+                RegisteredAtUtc = DateTime.UtcNow.AddDays(-4),
+            };
+            db.Registrations.Add(endedReg);
+            await db.SaveChangesAsync();
+
+            checkedInRegId = reg.RegistrationId;
+            endedEventRegId = endedReg.RegistrationId;
         }
 
         using var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
         using var cancelResp = await student.PostFormAsync(
-            $"/Registrations/Cancel/{regId}",
+            $"/Registrations/Cancel/{checkedInRegId}",
             new Dictionary<string, string>(),
             tokenFromPage: "/Events"
         );
@@ -391,6 +445,28 @@ public sealed class SecurityAndRemediationTests
             "Checked-in registrations cannot be cancelled.",
             await student.GetStringAsync("/Registrations/Mine")
         );
+
+        using var endedCancelResp = await student.PostFormAsync(
+            $"/Registrations/Cancel/{endedEventRegId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Events"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, endedCancelResp.StatusCode);
+        Assert.Contains(
+            "Registrations cannot be cancelled after the event has ended.",
+            await student.GetStringAsync("/Registrations/Mine")
+        );
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var checkedInReg = await db
+                .Registrations.AsNoTracking()
+                .SingleAsync(r => r.RegistrationId == checkedInRegId);
+            var endedReg = await db.Registrations.AsNoTracking().SingleAsync(r => r.RegistrationId == endedEventRegId);
+            Assert.Equal(RegistrationStatus.Confirmed, checkedInReg.Status);
+            Assert.Equal(RegistrationStatus.Confirmed, endedReg.Status);
+        }
     }
 
     [Fact]
@@ -531,10 +607,10 @@ public sealed class SecurityAndRemediationTests
         Assert.Contains("<a class=\"cci-footer-brand\" href=\"/\">", landingHtml);
 
         var loginHtml = await guest.GetStringAsync("/Auth/Login");
-        Assert.Contains("<a class=\"cci-auth-back\" href=\"/\">", loginHtml);
+        Assert.DoesNotContain("cci-public-header", loginHtml);
 
         var registerHtml = await guest.GetStringAsync("/Auth/Register");
-        Assert.Contains("<a class=\"cci-auth-back\" href=\"/\">", registerHtml);
+        Assert.DoesNotContain("cci-public-header", registerHtml);
 
         using var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
@@ -613,7 +689,8 @@ public sealed class SecurityAndRemediationTests
     [Fact]
     public async Task Security_stamp_validator_rejects_stale_cookie_without_in_memory_tracker_and_on_logout()
     {
-        using var factory = new CCIScoveryWebApplicationFactory().WithWebHostBuilder(builder =>
+        using var parent = new CCIScoveryWebApplicationFactory();
+        using var factory = parent.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
                 services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero)
             )
@@ -840,6 +917,7 @@ public sealed class SecurityAndRemediationTests
         }
 
         // SEC-14: Invalid enum values (999) fail validation on CreateEvent.
+        var futureStart = DateTime.UtcNow.AddDays(14);
         using var invalidEnumResp = await org.PostFormAsync(
             "/Organizations/Events/Create",
             new Dictionary<string, string>
@@ -848,20 +926,136 @@ public sealed class SecurityAndRemediationTests
                 ["Description"] = "Valid event description with enough characters.",
                 ["Category"] = "999",
                 ["EventType"] = "999",
-                ["StartDateLocal"] = "2027-01-10T09:00",
-                ["EndDateLocal"] = "2027-01-10T11:00",
-                ["RegistrationDeadlineLocal"] = "2027-01-09T18:00",
+                ["StartDateLocal"] = futureStart.ToString("yyyy-MM-dd'T'09:00", CultureInfo.InvariantCulture),
+                ["EndDateLocal"] = futureStart.ToString("yyyy-MM-dd'T'11:00", CultureInfo.InvariantCulture),
+                ["RegistrationDeadlineLocal"] = futureStart
+                    .AddDays(-1)
+                    .ToString("yyyy-MM-dd'T'18:00", CultureInfo.InvariantCulture),
                 ["Venue"] = "Main Hall",
                 ["Capacity"] = "25",
             },
             "/Organizations/Events/Create"
         );
         Assert.Equal(HttpStatusCode.OK, invalidEnumResp.StatusCode);
+        var invalidEnumHtml = await invalidEnumResp.Content.ReadAsStringAsync();
+        Assert.Contains("field-validation-error", invalidEnumHtml);
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             Assert.False(await db.Events.AnyAsync(e => e.Title == "Valid Event Title"));
         }
+    }
+
+    [Fact]
+    public async Task Suspended_organization_events_and_logos_are_hidden_across_public_and_student_endpoints()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var visitor = factory.CreateNoRedirectClient();
+        using var student = factory.CreateNoRedirectClient();
+        using var organizer = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        // Upload AWSCC logo while verified, then bookmark an AWSCC event.
+        using (var logoContent = new MultipartFormDataContent())
+        {
+            logoContent.Add(
+                new StringContent(await organizer.GetAntiforgeryTokenAsync("/Organizations/Profile")),
+                "__RequestVerificationToken"
+            );
+            var png = Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            );
+            var img = new ByteArrayContent(png);
+            img.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            logoContent.Add(img, "image", "logo.png");
+            using var uploadResp = await organizer.PostAsync("/Organizations/Logo", logoContent);
+            Assert.Equal(HttpStatusCode.Redirect, uploadResp.StatusCode);
+        }
+
+        int awsccId;
+        int awsccEventId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var org = await db.Organizations.SingleAsync(o => o.ShortCode == "AWSCC");
+            awsccId = org.OrganizationId;
+            awsccEventId = await db
+                .Events.Where(e =>
+                    e.OrganizationId == awsccId && e.Status == EventStatus.Approved && e.EndDateUtc > DateTime.UtcNow
+                )
+                .Select(e => e.EventId)
+                .FirstAsync();
+        }
+
+        await student.PostFormAsync(
+            "/Bookmarks/Toggle",
+            new Dictionary<string, string> { ["eventId"] = awsccEventId.ToString(CultureInfo.InvariantCulture) },
+            $"/Events/Details/{awsccEventId}"
+        );
+
+        // Suspend AWSCC.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var org = await db.Organizations.SingleAsync(o => o.OrganizationId == awsccId);
+            org.Status = OrganizationStatus.Suspended;
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync($"/Events/Details/{awsccEventId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync($"/Profile/Logos/{awsccId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await organizer.GetAsync("/Organizations/Logo")).StatusCode);
+        Assert.DoesNotContain($"/Events/Details/{awsccEventId}", await visitor.GetStringAsync("/sitemap.xml"));
+
+        // Creating registration fails with 404; removing existing bookmark still succeeds.
+        using var regResp = await student.PostFormAsync(
+            "/Registrations/Create",
+            new Dictionary<string, string> { ["eventId"] = awsccEventId.ToString(CultureInfo.InvariantCulture) },
+            "/Events"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, regResp.StatusCode);
+
+        using var removeBookmarkResp = await student.PostFormAsync(
+            "/Bookmarks/Toggle",
+            new Dictionary<string, string> { ["eventId"] = awsccEventId.ToString(CultureInfo.InvariantCulture) },
+            "/Bookmarks/Mine"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, removeBookmarkResp.StatusCode);
+
+        // Adding a new bookmark on a suspended org event returns 404.
+        using var addBookmarkResp = await student.PostFormAsync(
+            "/Bookmarks/Toggle",
+            new Dictionary<string, string> { ["eventId"] = awsccEventId.ToString(CultureInfo.InvariantCulture) },
+            "/Bookmarks/Mine"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, addBookmarkResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Error_endpoint_clamps_invalid_codes_and_output_cache_varies_by_host()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Error/404")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Error/200")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Error/999")).StatusCode);
+        using var rateLimited = await client.GetAsync("/Error/429");
+        Assert.Equal(HttpStatusCode.TooManyRequests, rateLimited.StatusCode);
+        Assert.Contains("cci-rate-limit-pass", await rateLimited.Content.ReadAsStringAsync());
+
+        using var reqA = new HttpRequestMessage(HttpMethod.Get, "/sitemap.xml");
+        reqA.Headers.Host = "localhost";
+        using var respA = await client.SendAsync(reqA);
+        Assert.Equal(HttpStatusCode.OK, respA.StatusCode);
+        Assert.Contains("localhost", await respA.Content.ReadAsStringAsync());
+
+        using var reqB = new HttpRequestMessage(HttpMethod.Get, "/sitemap.xml");
+        reqB.Headers.Host = "127.0.0.1";
+        using var respB = await client.SendAsync(reqB);
+        Assert.Equal(HttpStatusCode.OK, respB.StatusCode);
+        Assert.Contains("127.0.0.1", await respB.Content.ReadAsStringAsync());
     }
 
     [Theory]

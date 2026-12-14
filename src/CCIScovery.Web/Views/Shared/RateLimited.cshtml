@@ -46,7 +46,7 @@
 
     <div class="cci-pass-stub text-center">
         <p class="cci-ticket-code-label mb-2">Wait timer</p>
-        <p class="cci-rate-limit-count cci-figure mb-2" data-retry-countdown="@waitSeconds" aria-live="polite">@waitSeconds s</p>
+        <p class="cci-rate-limit-count cci-figure mb-2" data-retry-countdown="@waitSeconds" aria-live="off">@(waitSeconds)s</p>
         <p class="small text-muted mb-0">Retry-After: @waitSeconds seconds</p>
     </div>
 </article>

@@ -5,6 +5,7 @@
         400 => "Bad request",
         403 => "Access denied",
         404 => "Not found",
+        413 => "Upload too large",
         >= 500 => "Server error",
         _ => "Request error",
     };
@@ -14,6 +15,7 @@
         400 => "This request could not be processed",
         403 => "You do not have access to this page",
         404 => "Page or event not found",
+        413 => "Upload too large",
         >= 500 => "Unexpected server error",
         _ => "Unable to complete request",
     };
@@ -23,6 +25,7 @@
         400 => "The submitted form data or link was invalid or expired. Refresh the page and try again.",
         403 => "This area is restricted to another account role. Sign in with an authorized account or return to your workspace.",
         404 => "The page you requested may have moved, or the event is no longer publicly available.",
+        413 => "The uploaded file exceeds the 5 MB poster upload limit. Choose a smaller PNG, JPG, or WebP image and try again.",
         >= 500 => "An unexpected error interrupted this request. The incident has been recorded cleanly without exposing internal details.",
         _ => "We could not complete this request right now. Please try again in a moment.",
     };
@@ -31,6 +34,7 @@
     var isAdmin = User.IsInRole(AppRoles.Administrator);
     var isOrg = User.IsInRole(AppRoles.Organization);
     var isStudent = User.IsInRole(AppRoles.Student);
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
 }
 
 <section class="cci-card cci-error-card mx-auto" aria-labelledby="error-title">
@@ -60,6 +64,13 @@
         {
             <a class="btn btn-cci-gold" href="~/Events">Browse events</a>
             <a class="btn btn-outline-secondary" asp-controller="Bookmarks" asp-action="Schedule">Open calendar</a>
+        }
+        else if (isSignedIn)
+        {
+            <a class="btn btn-cci-gold" href="~/">Back to home</a>
+            <form asp-controller="Auth" asp-action="Logout" method="post" class="d-inline">
+                <button type="submit" class="btn btn-outline-secondary">Log out</button>
+            </form>
         }
         else
         {
