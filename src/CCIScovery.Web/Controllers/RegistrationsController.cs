@@ -39,25 +39,28 @@ public sealed class RegistrationsController(
         var count = await query.CountAsync(cancellationToken);
         var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)EventsController.PageSize));
         page = Math.Clamp(page, 1, totalPages);
-        var registrations = await query
-            .OrderBy(r => r.Event.EndDateUtc < nowUtc ? 1 : 0)
-            .ThenBy(r => r.Event.StartDateUtc)
-            .ThenBy(r => r.RegistrationId)
-            .Skip((page - 1) * EventsController.PageSize)
-            .Take(EventsController.PageSize)
-            .Select(r => new StudentRegistrationItemViewModel(
-                r.RegistrationId,
-                r.EventId,
-                r.Event.Title,
-                r.Event.Organization.ShortCode,
-                r.Event.StartDateUtc,
-                r.Event.EndDateUtc,
-                r.Event.Venue,
-                r.Status,
-                r.AttendanceStatus,
-                r.Event.PosterPath
-            ))
-            .ToListAsync(cancellationToken);
+        var registrations =
+            count == 0
+                ? []
+                : await query
+                    .OrderBy(r => r.Event.EndDateUtc < nowUtc ? 1 : 0)
+                    .ThenBy(r => r.Event.StartDateUtc)
+                    .ThenBy(r => r.RegistrationId)
+                    .Skip((page - 1) * EventsController.PageSize)
+                    .Take(EventsController.PageSize)
+                    .Select(r => new StudentRegistrationItemViewModel(
+                        r.RegistrationId,
+                        r.EventId,
+                        r.Event.Title,
+                        r.Event.Organization.ShortCode,
+                        r.Event.StartDateUtc,
+                        r.Event.EndDateUtc,
+                        r.Event.Venue,
+                        r.Status,
+                        r.AttendanceStatus,
+                        r.Event.PosterPath
+                    ))
+                    .ToListAsync(cancellationToken);
 
         ViewData["Page"] = page;
         ViewData["TotalPages"] = totalPages;
@@ -220,8 +223,15 @@ public sealed class RegistrationsController(
         }
 
         var registration = await db
-            .Registrations.Include(r => r.Event)
-            .SingleOrDefaultAsync(r => r.RegistrationId == id && r.UserId == userId, cancellationToken);
+            .Registrations.AsNoTracking()
+            .Where(r => r.RegistrationId == id && r.UserId == userId)
+            .Select(r => new
+            {
+                r.Status,
+                r.AttendanceStatus,
+                r.Event.EndDateUtc,
+            })
+            .SingleOrDefaultAsync(cancellationToken);
         if (registration is null)
         {
             return NotFound();
@@ -235,7 +245,7 @@ public sealed class RegistrationsController(
         {
             TempData["ErrorMessage"] = "Checked-in registrations cannot be cancelled.";
         }
-        else if (registration.Event.EndDateUtc <= clock.GetUtcNow().UtcDateTime)
+        else if (registration.EndDateUtc <= clock.GetUtcNow().UtcDateTime)
         {
             TempData["ErrorMessage"] = "Registrations cannot be cancelled after the event has ended.";
         }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
@@ -7,31 +8,79 @@ namespace CCIScovery.Web.Helpers;
 /// <summary>Keep profile images outside the static web root. Only server-resolved IDs can name files.</summary>
 public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguration configuration)
 {
+    private const int MaxCachedEntries = 10_000;
     private readonly string directory = Path.GetFullPath(
         configuration["Uploads:ProfileDirectory"] ?? Path.Combine(environment.ContentRootPath, "App_Data", "profiles")
     );
+    private readonly ConcurrentDictionary<string, ImageMeta> metadataCache = new(StringComparer.Ordinal);
 
-    public ImageFile Student(int id) =>
-        new(Path.Combine(directory, "student-" + id.ToString(CultureInfo.InvariantCulture) + ".image"));
-
-    public ImageFile Organization(int id) =>
-        new(Path.Combine(directory, "org-" + id.ToString(CultureInfo.InvariantCulture) + ".image"));
-
-    public sealed class ImageFile(string path)
+    public ImageFile Student(int id)
     {
-        public bool Exists => File.Exists(path);
+        var key = "student-" + id.ToString(CultureInfo.InvariantCulture);
+        return new(key, Path.Combine(directory, key + ".image"), metadataCache);
+    }
+
+    public ImageFile Organization(int id)
+    {
+        var key = "org-" + id.ToString(CultureInfo.InvariantCulture);
+        return new(key, Path.Combine(directory, key + ".image"), metadataCache);
+    }
+
+    public readonly record struct ImageMeta(bool Exists, long Length, long RawLastWriteUtcTicks, string? ContentType)
+    {
+        public static ImageMeta Missing => new(false, 0, 0, null);
+    }
+
+    public sealed class ImageFile(string key, string path, ConcurrentDictionary<string, ImageMeta> cache)
+    {
+        public bool Exists
+        {
+            get
+            {
+                if (cache.TryGetValue(key, out var cached))
+                {
+                    return cached.Exists;
+                }
+
+                var exists = File.Exists(path);
+                if (!exists)
+                {
+                    SetCache(ImageMeta.Missing);
+                }
+
+                return exists;
+            }
+        }
 
         /// <summary>
-        /// Reads the image fully into memory so no file handle outlives this call. A replace or delete can then never
-        /// race with a response that is still streaming from disk. The result carries an ETag and Last-Modified so a
-        /// browser can revalidate with a cheap 304 instead of downloading the image again.
+        /// Evaluates conditional request headers from cached or handle-bound metadata before allocating any full-file
+        /// buffer, then reads the image fully into memory so no file handle outlives this call.
         /// </summary>
-        public async Task<IActionResult> ReadAsync(CancellationToken cancellationToken)
+        public async Task<IActionResult> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
         {
+            if (cache.TryGetValue(key, out var cached))
+            {
+                if (!cached.Exists)
+                {
+                    return new NotFoundResult();
+                }
+
+                if (
+                    cached.ContentType is not null
+                    && IsNotModified(request, cached.Length, cached.RawLastWriteUtcTicks)
+                )
+                {
+                    return CreateNotModifiedResult(request, cached.Length, cached.RawLastWriteUtcTicks);
+                }
+            }
+
             try
             {
                 byte[] bytes;
-                DateTimeOffset modified;
+                string? type;
+                long rawTicks;
+                long length;
+
                 await using (
                     var stream = new FileStream(
                         path,
@@ -43,41 +92,49 @@ public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguratio
                     )
                 )
                 {
-                    if (stream.Length is <= 0 or > PosterStorage.MaxBytes)
+                    length = stream.Length;
+                    if (length is <= 0 or > PosterStorage.MaxBytes)
                     {
+                        SetCache(ImageMeta.Missing);
                         return new NotFoundResult();
                     }
-                    bytes = new byte[stream.Length];
-                    await stream.ReadExactlyAsync(bytes, cancellationToken);
-                    modified = File.GetLastWriteTimeUtc(path);
+
+                    rawTicks = File.GetLastWriteTimeUtc(stream.SafeFileHandle).Ticks;
+                    var header = new byte[12];
+                    var headerRead = await stream.ReadAtLeastAsync(
+                        header,
+                        header.Length,
+                        throwOnEndOfStream: false,
+                        cancellationToken
+                    );
+                    type = PosterStorage.DetectContentType(header.AsSpan(0, headerRead));
+                    if (type is null)
+                    {
+                        SetCache(ImageMeta.Missing);
+                        return new NotFoundResult();
+                    }
+
+                    SetCache(new ImageMeta(true, length, rawTicks, type));
+
+                    if (IsNotModified(request, length, rawTicks))
+                    {
+                        return CreateNotModifiedResult(request, length, rawTicks);
+                    }
+
+                    bytes = new byte[length];
+                    header.AsSpan(0, headerRead).CopyTo(bytes);
+                    if (headerRead < length)
+                    {
+                        await stream.ReadExactlyAsync(bytes.AsMemory(headerRead), cancellationToken);
+                    }
                 }
 
-                var type = bytes[0] switch
-                {
-                    0x89 => "image/png",
-                    0xFF => "image/jpeg",
-                    (byte)'R' => "image/webp",
-                    _ => null,
-                };
-                if (type is null)
-                {
-                    return new NotFoundResult();
-                }
-
-                // Truncate to whole seconds so the validator matches the Last-Modified header the client sends back.
-                modified = new DateTimeOffset(
-                    modified.Ticks - (modified.Ticks % TimeSpan.TicksPerSecond),
-                    TimeSpan.Zero
-                );
-                var tag = string.Create(CultureInfo.InvariantCulture, $"\"{bytes.Length:x}-{modified.UtcTicks:x}\"");
-                return new FileContentResult(bytes, type)
-                {
-                    LastModified = modified,
-                    EntityTag = new EntityTagHeaderValue(tag),
-                };
+                var (lastModified, etag) = BuildValidators(key, length, rawTicks);
+                return new FileContentResult(bytes, type) { LastModified = lastModified, EntityTag = etag };
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EndOfStreamException)
             {
+                SetCache(ImageMeta.Missing);
                 return new NotFoundResult();
             }
         }
@@ -89,7 +146,11 @@ public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguratio
                 if (remove)
                 {
                     // Reads never keep the file open, so deleting cannot collide with an in-flight response.
-                    File.Delete(path);
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                    }
+                    SetCache(ImageMeta.Missing);
                     return null;
                 }
 
@@ -117,10 +178,14 @@ public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguratio
                         await image.CopyToAsync(target, cancellationToken);
                     }
                     File.Move(temporary, path, true);
+                    cache.TryRemove(key, out _);
                 }
                 finally
                 {
-                    File.Delete(temporary);
+                    if (File.Exists(temporary))
+                    {
+                        File.Delete(temporary);
+                    }
                 }
                 return null;
             }
@@ -128,6 +193,48 @@ public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguratio
             {
                 return "Your image could not be updated. Please try again.";
             }
+        }
+
+        private void SetCache(ImageMeta meta)
+        {
+            if (cache.Count >= MaxCachedEntries && !cache.ContainsKey(key))
+            {
+                cache.Clear();
+            }
+            cache[key] = meta;
+        }
+
+        private bool IsNotModified(HttpRequest request, long length, long rawTicks)
+        {
+            var (lastModified, etag) = BuildValidators(key, length, rawTicks);
+            var headers = request.GetTypedHeaders();
+            if (headers.IfNoneMatch is { Count: > 0 } ifNoneMatch)
+            {
+                return ifNoneMatch.Any(tag => tag.Equals(EntityTagHeaderValue.Any) || tag.Equals(etag));
+            }
+
+            return headers.IfModifiedSince is { } since && lastModified <= since;
+        }
+
+        private StatusCodeResult CreateNotModifiedResult(HttpRequest request, long length, long rawTicks)
+        {
+            var (lastModified, etag) = BuildValidators(key, length, rawTicks);
+            var responseHeaders = request.HttpContext.Response.GetTypedHeaders();
+            responseHeaders.ETag = etag;
+            responseHeaders.LastModified = lastModified;
+            return new StatusCodeResult(StatusCodes.Status304NotModified);
+        }
+
+        private static (DateTimeOffset LastModified, EntityTagHeaderValue ETag) BuildValidators(
+            string key,
+            long length,
+            long rawTicks
+        )
+        {
+            // Truncate Last-Modified to whole seconds to match HTTP date precision; keep full ticks + key in ETag.
+            var modified = new DateTimeOffset(rawTicks - (rawTicks % TimeSpan.TicksPerSecond), TimeSpan.Zero);
+            var tag = string.Create(CultureInfo.InvariantCulture, $"\"{key}-{length:x}-{rawTicks:x}\"");
+            return (modified, new EntityTagHeaderValue(tag));
         }
     }
 }

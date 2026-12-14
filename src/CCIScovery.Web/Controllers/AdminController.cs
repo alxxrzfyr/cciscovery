@@ -643,8 +643,9 @@ public sealed partial class AdminController(
                     return SetRoleOutcome.Error("Could not update the user role.");
                 }
 
+                var validStamp = await users.GetSecurityStampAsync(target);
                 await transaction.CommitAsync(cancellationToken);
-                return SetRoleOutcome.Updated(target.Id, previousRoleSummary, resolvedOrganizationId);
+                return SetRoleOutcome.Updated(target.Id, previousRoleSummary, resolvedOrganizationId, validStamp);
             });
 
         switch (outcome.Kind)
@@ -658,7 +659,7 @@ public sealed partial class AdminController(
                 TempData["InfoMessage"] = "No role changes were needed.";
                 return RedirectToPage(nameof(Users), page);
             case SetRoleOutcomeKind.Updated:
-                revocationTracker.MarkRevoked(outcome.TargetUserId);
+                revocationTracker.MarkRevoked(outcome.TargetUserId, outcome.ValidSecurityStamp);
                 liveUpdates.NotifyAdminChanged();
                 liveUpdates.NotifyOrganizationsChanged();
                 liveUpdates.NotifyUserChanged(outcome.TargetUserId);
@@ -694,7 +695,8 @@ public sealed partial class AdminController(
         string? ErrorMessage = null,
         int TargetUserId = 0,
         string PreviousRoles = "",
-        int? OrganizationId = null
+        int? OrganizationId = null,
+        string? ValidSecurityStamp = null
     )
     {
         public static SetRoleOutcome NotFound() => new(SetRoleOutcomeKind.NotFound);
@@ -703,12 +705,18 @@ public sealed partial class AdminController(
 
         public static SetRoleOutcome Unchanged() => new(SetRoleOutcomeKind.Unchanged);
 
-        public static SetRoleOutcome Updated(int targetUserId, string previousRoles, int? organizationId) =>
+        public static SetRoleOutcome Updated(
+            int targetUserId,
+            string previousRoles,
+            int? organizationId,
+            string? validSecurityStamp
+        ) =>
             new(
                 SetRoleOutcomeKind.Updated,
                 TargetUserId: targetUserId,
                 PreviousRoles: previousRoles,
-                OrganizationId: organizationId
+                OrganizationId: organizationId,
+                ValidSecurityStamp: validSecurityStamp
             );
     }
 

@@ -116,7 +116,8 @@ public sealed class AttendanceController(
         }
 
         var events = AccessibleEvents(userId).Where(e => e.EventId == eventId);
-        if (!await events.AnyAsync(cancellationToken))
+        var eventEndUtc = await events.Select(e => (DateTime?)e.EndDateUtc).SingleOrDefaultAsync(cancellationToken);
+        if (eventEndUtc is null)
         {
             return NotFound();
         }
@@ -129,7 +130,7 @@ public sealed class AttendanceController(
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        if (!await events.AnyAsync(e => e.EndDateUtc > now, cancellationToken))
+        if (eventEndUtc.Value <= now)
         {
             TempData["ErrorMessage"] = "Attendance check-in is closed because this event has ended.";
             return RedirectToAction(nameof(Scan), new { eventId });
@@ -141,10 +142,9 @@ public sealed class AttendanceController(
             && r.CheckInToken == token
             && events.Any(e => e.EventId == r.EventId)
         );
-        var targetUserId = await registrations
+        var target = await registrations
             .AsNoTracking()
-            .Where(r => r.AttendanceStatus != AttendanceStatus.Present && r.Event.EndDateUtc > now)
-            .Select(r => (int?)r.UserId)
+            .Select(r => new { r.UserId, r.AttendanceStatus })
             .SingleOrDefaultAsync(cancellationToken);
 
         // Make the eligibility check and write one database operation, including on simultaneous scans.
@@ -162,14 +162,15 @@ public sealed class AttendanceController(
         {
             liveUpdates.NotifyOrganizationsChanged();
             liveUpdates.NotifyAdminChanged();
-            if (targetUserId is { } checkedInUserId)
+            if (target is not null)
             {
-                liveUpdates.NotifyUserChanged(checkedInUserId);
+                liveUpdates.NotifyUserChanged(target.UserId);
             }
             TempData["SuccessMessage"] = "Attendance recorded.";
         }
         else if (
-            await registrations
+            target?.AttendanceStatus == AttendanceStatus.Present
+            || await registrations
                 .AsNoTracking()
                 .AnyAsync(r => r.AttendanceStatus == AttendanceStatus.Present, cancellationToken)
         )

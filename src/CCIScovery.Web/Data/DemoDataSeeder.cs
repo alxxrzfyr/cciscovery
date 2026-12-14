@@ -154,7 +154,11 @@ public static partial class DemoDataSeeder
             return;
         }
 
-        var byCode = await db.Organizations.ToDictionaryAsync(o => o.ShortCode, cancellationToken);
+        var byCode = await db.Organizations.ToDictionaryAsync(
+            o => o.ShortCode,
+            StringComparer.OrdinalIgnoreCase,
+            cancellationToken
+        );
         if (
             !byCode.TryGetValue("AWSCC", out var awscc)
             || !byCode.TryGetValue("GDG", out var gdg)
@@ -269,7 +273,7 @@ public static partial class DemoDataSeeder
         }
 
         var organizations = await db.Organizations.ToListAsync(cancellationToken);
-        var byCode = organizations.ToDictionary(o => o.ShortCode);
+        var byCode = organizations.ToDictionary(o => o.ShortCode, StringComparer.OrdinalIgnoreCase);
 
         var admin = await CreateUserAsync(
             users,

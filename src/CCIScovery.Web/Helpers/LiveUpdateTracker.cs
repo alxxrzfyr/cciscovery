@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using CCIScovery.Web.Models.Enums;
 
 namespace CCIScovery.Web.Helpers;
@@ -78,25 +79,39 @@ public sealed class LiveUpdateTracker
         CancellationToken cancellationToken
     )
     {
-        Task waitTask;
-        lock (_signalLock)
+        var started = Stopwatch.GetTimestamp();
+
+        while (true)
         {
-            if (GetScopeVersion(role, userId) != observedVersion)
+            Task waitTask;
+            lock (_signalLock)
             {
-                return true;
+                if (GetScopeVersion(role, userId) != observedVersion)
+                {
+                    return true;
+                }
+
+                waitTask = _signal.Task;
             }
 
-            waitTask = _signal.Task;
-        }
+            var remaining = timeout - Stopwatch.GetElapsedTime(started);
+            if (remaining <= TimeSpan.Zero)
+            {
+                return false;
+            }
 
-        try
-        {
-            await waitTask.WaitAsync(timeout, cancellationToken);
-            return GetScopeVersion(role, userId) != observedVersion;
-        }
-        catch (TimeoutException)
-        {
-            return false;
+            try
+            {
+                await waitTask.WaitAsync(remaining, cancellationToken);
+                if (GetScopeVersion(role, userId) != observedVersion)
+                {
+                    return true;
+                }
+            }
+            catch (TimeoutException)
+            {
+                return false;
+            }
         }
     }
 

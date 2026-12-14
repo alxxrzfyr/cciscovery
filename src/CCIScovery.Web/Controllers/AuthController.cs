@@ -15,6 +15,7 @@ public sealed partial class AuthController(
     SignInManager<ApplicationUser> signIn,
     UnknownAccountLockoutTracker unknownLockout,
     RoleRevocationTracker revocationTracker,
+    LiveUpdateTracker liveUpdates,
     ILogger<AuthController> logger
 ) : Controller
 {
@@ -148,6 +149,7 @@ public sealed partial class AuthController(
         }
 
         await signIn.SignInAsync(user, isPersistent: false);
+        liveUpdates.NotifyAdminChanged();
         LogStudentRegistered(logger, user.Id);
         return RedirectAfterLogin(model.ReturnUrl, [AppRoles.Student]);
     }
@@ -159,7 +161,9 @@ public sealed partial class AuthController(
         if (currentUser is not null)
         {
             await users.UpdateSecurityStampAsync(currentUser);
-            revocationTracker.MarkRevoked(currentUser.Id);
+            var validStamp = await users.GetSecurityStampAsync(currentUser);
+            revocationTracker.MarkRevoked(currentUser.Id, validStamp);
+            liveUpdates.NotifyUserChanged(currentUser.Id);
             LogUserSignedOut(logger, currentUser.Id);
         }
 
@@ -255,6 +259,7 @@ public sealed partial class AuthController(
                 || MatchesPathPrefix(path, "/Registrations")
                 || MatchesPathPrefix(path, "/Bookmarks")
                 || MatchesPathPrefix(path, "/Schedule")
+                || MatchesPathPrefix(path, "/Profile")
                 || MatchesPathPrefix(path, "/Attendance/Ticket")
                 || MatchesPathPrefix(path, "/Info")
                 || MatchesPathPrefix(path, "/");

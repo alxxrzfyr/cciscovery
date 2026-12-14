@@ -4,24 +4,29 @@ using System.Text.Json;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models.Enums;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace CCIScovery.Web.Controllers;
 
 [AllowAnonymous]
-[DisableRateLimiting]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class LiveController(
     LiveUpdateTracker liveUpdates,
     RoleRevocationTracker revocationTracker,
+    IOptions<IdentityOptions> identityOptions,
+    TimeProvider clock,
     IHostApplicationLifetime lifetime
 ) : Controller
 {
     private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(25);
+    private static readonly TimeSpan MaxStreamLifetime = TimeSpan.FromMinutes(10);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [HttpGet("/live/version")]
+    [EnableRateLimiting("live-version")]
     public IActionResult Version()
     {
         var snapshot = BuildSnapshot();
@@ -29,6 +34,7 @@ public sealed class LiveController(
     }
 
     [HttpGet("/live/stream")]
+    [EnableRateLimiting("live-stream")]
     public async Task Stream(CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
@@ -42,22 +48,31 @@ public sealed class LiveController(
         Response.Headers.CacheControl = "no-cache, no-store";
         Response.Headers["X-Accel-Buffering"] = "no";
 
-        var initial = BuildSnapshot();
-        await WriteEventAsync(initial, ct);
+        var streamDeadline = clock.GetUtcNow() + MaxStreamLifetime;
 
-        var lastVersion = initial.Version;
-        var lastAuthenticated = initial.Authenticated;
-        var lastRole = initial.Role;
-
-        while (!ct.IsCancellationRequested)
+        try
         {
-            try
+            var initial = BuildSnapshot();
+            await WriteEventAsync(initial, ct);
+
+            var lastVersion = initial.Version;
+            var lastAuthenticated = initial.Authenticated;
+            var lastRole = initial.Role;
+
+            while (!ct.IsCancellationRequested && clock.GetUtcNow() < streamDeadline)
             {
+                var remaining = streamDeadline - clock.GetUtcNow();
+                var waitTimeout = remaining < HeartbeatInterval ? remaining : HeartbeatInterval;
+                if (waitTimeout <= TimeSpan.Zero)
+                {
+                    break;
+                }
+
                 var changed = await liveUpdates.WaitForChangeAsync(
                     lastVersion,
-                    ResolveRole(),
-                    ResolveUserId(),
-                    HeartbeatInterval,
+                    lastRole,
+                    lastAuthenticated ? ResolveUserId() : null,
+                    waitTimeout,
                     ct
                 );
 
@@ -69,10 +84,16 @@ public sealed class LiveController(
                     || !string.Equals(current.Role, lastRole, StringComparison.Ordinal)
                 )
                 {
+                    var wasAuthenticated = lastAuthenticated;
                     lastVersion = current.Version;
                     lastAuthenticated = current.Authenticated;
                     lastRole = current.Role;
                     await WriteEventAsync(current, ct);
+
+                    if (wasAuthenticated && !current.Authenticated)
+                    {
+                        break;
+                    }
                 }
                 else
                 {
@@ -80,18 +101,20 @@ public sealed class LiveController(
                     await Response.Body.FlushAsync(ct);
                 }
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                break;
-            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Normal client disconnect or application shutdown.
         }
     }
 
     private LiveSnapshot BuildSnapshot()
     {
         var userId = ResolveUserId();
+        var cookieStamp = User.FindFirstValue(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType);
         var isAuthenticated =
-            User.Identity?.IsAuthenticated == true && !(userId is { } id && revocationTracker.IsRevoked(id));
+            User.Identity?.IsAuthenticated == true
+            && !(userId is { } id && revocationTracker.IsStampRevoked(id, cookieStamp));
         var role = isAuthenticated ? ResolveRole() : string.Empty;
         var version = liveUpdates.GetScopeVersion(role, isAuthenticated ? userId : null);
         return new LiveSnapshot(version, isAuthenticated, role);

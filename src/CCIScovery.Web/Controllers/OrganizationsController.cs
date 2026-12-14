@@ -48,20 +48,23 @@ public sealed class OrganizationsController(
         var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)PageSize));
         page = Math.Clamp(page, 1, totalPages);
 
-        var events = await query
-            .OrderByDescending(e => e.CreatedAtUtc)
-            .ThenBy(e => e.EventId)
-            .Skip((page - 1) * PageSize)
-            .Take(PageSize)
-            .Select(e => new OrganizerEventRowViewModel(
-                e.EventId,
-                e.Title,
-                e.Status,
-                e.StartDateUtc,
-                e.Capacity,
-                e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed)
-            ))
-            .ToListAsync(cancellationToken);
+        var events =
+            count == 0
+                ? []
+                : await query
+                    .OrderByDescending(e => e.CreatedAtUtc)
+                    .ThenBy(e => e.EventId)
+                    .Skip((page - 1) * PageSize)
+                    .Take(PageSize)
+                    .Select(e => new OrganizerEventRowViewModel(
+                        e.EventId,
+                        e.Title,
+                        e.Status,
+                        e.StartDateUtc,
+                        e.Capacity,
+                        e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed)
+                    ))
+                    .ToListAsync(cancellationToken);
 
         var orgName = user.Organization?.Name;
         var orgStatus = user.Organization?.Status;
@@ -410,22 +413,25 @@ public sealed class OrganizationsController(
         var totalPages = Math.Max(1, (int)Math.Ceiling(row.ConfirmedCount / (double)PageSize));
         page = Math.Clamp(page, 1, totalPages);
 
-        var participants = await db
-            .Registrations.AsNoTracking()
-            .Where(r => r.EventId == id && r.Status == RegistrationStatus.Confirmed)
-            .OrderBy(r => r.RegisteredAtUtc)
-            .ThenBy(r => r.RegistrationId)
-            .Skip((page - 1) * PageSize)
-            .Take(PageSize)
-            .Select(r => new EventParticipantRowViewModel(
-                r.RegistrationId,
-                r.User.FullName,
-                r.User.StudentNumber,
-                r.User.ProgramCode,
-                r.AttendanceStatus,
-                r.RegisteredAtUtc
-            ))
-            .ToListAsync(cancellationToken);
+        var participants =
+            row.ConfirmedCount == 0
+                ? []
+                : await db
+                    .Registrations.AsNoTracking()
+                    .Where(r => r.EventId == id && r.Status == RegistrationStatus.Confirmed)
+                    .OrderBy(r => r.RegisteredAtUtc)
+                    .ThenBy(r => r.RegistrationId)
+                    .Skip((page - 1) * PageSize)
+                    .Take(PageSize)
+                    .Select(r => new EventParticipantRowViewModel(
+                        r.RegistrationId,
+                        r.User.FullName,
+                        r.User.StudentNumber,
+                        r.User.ProgramCode,
+                        r.AttendanceStatus,
+                        r.RegisteredAtUtc
+                    ))
+                    .ToListAsync(cancellationToken);
 
         return View(
             new EventParticipantsViewModel(
@@ -445,13 +451,17 @@ public sealed class OrganizationsController(
 
     [HttpGet("/Organizations/Logo")]
     [AllowPrivateRevalidation]
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.Client)]
     public async Task<IActionResult> Logo(CancellationToken cancellationToken)
     {
         var user = await GetCurrentUserAsync(cancellationToken);
-        return user is not null && TryGetManageableOrganizationId(user, out var id)
-            ? await images.Organization(id).ReadAsync(cancellationToken)
-            : NotFound();
+        if (user is null || !TryGetManageableOrganizationId(user, out var id))
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "private, no-cache, must-revalidate";
+        Response.Headers.Vary = "Cookie";
+        return await images.Organization(id).ReadAsync(Request, cancellationToken);
     }
 
     [HttpPost("/Organizations/Logo")]
@@ -461,11 +471,20 @@ public sealed class OrganizationsController(
     public async Task<IActionResult> Logo(IFormFile? image, bool remove, CancellationToken cancellationToken)
     {
         var user = await GetCurrentUserAsync(cancellationToken);
-        if (user is null || !TryGetManageableOrganizationId(user, out var id))
+        if (user is null)
+        {
+            return Challenge();
+        }
+        if (!TryGetManageableOrganizationId(user, out var id))
         {
             return Forbid();
         }
         var error = await images.Organization(id).UpdateAsync(image, remove, cancellationToken);
+        if (error is null)
+        {
+            liveUpdates.NotifyOrganizationsChanged();
+            liveUpdates.NotifyEventsChanged();
+        }
         TempData[error is null ? "SuccessMessage" : "ErrorMessage"] = error
             ?? (remove ? "Logo removed." : "Logo updated.");
         return RedirectToAction(nameof(Profile));
@@ -480,27 +499,12 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (EnsureManageableOrganization(user, out var targetId) is { } blocked)
+        if (EnsureManageableOrganization(user, out _) is { } blocked)
         {
             return blocked;
         }
 
-        var organization = await db
-            .Organizations.AsNoTracking()
-            .SingleOrDefaultAsync(o => o.OrganizationId == targetId, cancellationToken);
-        if (organization is null)
-        {
-            TempData["ErrorMessage"] = "Organization not found.";
-            return RedirectToAction(nameof(Manage));
-        }
-
-        if (organization.Status == OrganizationStatus.Suspended)
-        {
-            TempData["ErrorMessage"] = "Your organization is suspended and cannot manage events.";
-            return RedirectToAction(nameof(Manage));
-        }
-
-        return View(ToProfileInputModel(organization));
+        return View(ToProfileInputModel(user.Organization!));
     }
 
     [HttpPost("/Organizations/Profile")]
@@ -546,7 +550,7 @@ public sealed class OrganizationsController(
         }
 
         organization.Name = input.Name.Trim();
-        organization.ShortCode = input.ShortCode.Trim();
+        organization.ShortCode = input.ShortCode.Trim().ToUpperInvariant();
         organization.Description = input.Description.Trim();
         organization.ContactEmail = string.IsNullOrWhiteSpace(input.ContactEmail) ? null : input.ContactEmail.Trim();
 
@@ -627,10 +631,9 @@ public sealed class OrganizationsController(
         return null;
     }
 
-    // Boolean form kept for the Logo endpoints from the profile-images work; the stash replaced it with EnsureManageableOrganization elsewhere.
     private static bool TryGetManageableOrganizationId(ApplicationUser user, out int organizationId)
     {
-        if (user.OrganizationId is { } orgId && user.Organization?.Status != OrganizationStatus.Suspended)
+        if (user.OrganizationId is { } orgId && user.Organization is { Status: not OrganizationStatus.Suspended })
         {
             organizationId = orgId;
             return true;

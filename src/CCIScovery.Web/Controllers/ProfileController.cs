@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CCIScovery.Web.Controllers;
 
 [Authorize(Policy = AppPolicies.RequireStudent)]
-public sealed class ProfileController(AppDbContext db, ProfileImages images) : Controller
+public sealed class ProfileController(AppDbContext db, ProfileImages images, LiveUpdateTracker liveUpdates) : Controller
 {
     private int StudentId =>
         int.TryParse(
@@ -76,6 +76,9 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
             ModelState.AddModelError(string.Empty, "Your account changed. Reload your profile and try again.");
             return View(input);
         }
+        liveUpdates.NotifyUserChanged(id);
+        liveUpdates.NotifyOrganizationsChanged();
+        liveUpdates.NotifyAdminChanged();
         TempData["SuccessMessage"] = "Student profile updated.";
         return RedirectToAction(nameof(Index));
     }
@@ -83,9 +86,17 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
     // Private and revalidated: the ETag turns repeat views into 304s while a replaced photo shows up immediately.
     [HttpGet("/Profile/Photo")]
     [AllowPrivateRevalidation]
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.Client)]
-    public async Task<IActionResult> Photo(CancellationToken cancellationToken) =>
-        StudentId > 0 ? await images.Student(StudentId).ReadAsync(cancellationToken) : Challenge();
+    public async Task<IActionResult> Photo(CancellationToken cancellationToken)
+    {
+        if (StudentId <= 0)
+        {
+            return Challenge();
+        }
+
+        Response.Headers.CacheControl = "private, no-cache, must-revalidate";
+        Response.Headers.Vary = "Cookie";
+        return await images.Student(StudentId).ReadAsync(Request, cancellationToken);
+    }
 
     [HttpPost("/Profile/Photo")]
     [ValidateAntiForgeryToken]
@@ -100,6 +111,10 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
             return Challenge();
         }
         var error = await images.Student(id).UpdateAsync(image, remove, cancellationToken);
+        if (error is null)
+        {
+            liveUpdates.NotifyUserChanged(id);
+        }
         TempData[error is null ? "SuccessMessage" : "ErrorMessage"] = error
             ?? (remove ? "Photo removed." : "Photo updated.");
         return RedirectToAction(nameof(Index));
@@ -107,7 +122,6 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
 
     [HttpGet("/Profile/Logos/{id:int}")]
     [AllowPrivateRevalidation]
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.Client)]
     public async Task<IActionResult> Logo(int id, CancellationToken cancellationToken)
     {
         if (
@@ -118,7 +132,10 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
         {
             return NotFound();
         }
-        return await images.Organization(id).ReadAsync(cancellationToken);
+
+        Response.Headers.CacheControl = "private, no-cache, must-revalidate";
+        Response.Headers.Vary = "Cookie";
+        return await images.Organization(id).ReadAsync(Request, cancellationToken);
     }
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

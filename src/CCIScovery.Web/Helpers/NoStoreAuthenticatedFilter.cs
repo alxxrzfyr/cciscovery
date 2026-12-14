@@ -11,7 +11,8 @@ public sealed class NoStoreAuthenticatedFilter : IAlwaysRunResultFilter
     public void OnResultExecuting(ResultExecutingContext context)
     {
         if (
-            context.HttpContext.User.Identity?.IsAuthenticated == true
+            !context.HttpContext.Response.HasStarted
+            && context.HttpContext.User.Identity?.IsAuthenticated == true
             && !context.ActionDescriptor.EndpointMetadata.OfType<AllowPrivateRevalidationAttribute>().Any()
         )
         {
