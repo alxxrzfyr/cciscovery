@@ -30,9 +30,18 @@
             }
             <span class="cci-board-host" title="@Model.OrganizationName">@Model.OrganizationShortCode</span>
         </div>
-        <h3>
-            <a class="cci-ev-link" asp-controller="Events" asp-action="Details" asp-route-id="@Model.EventId" title="@Model.Title">@Model.Title</a>
-        </h3>
+        @if (ViewData["CardHeadingLevel"] is 2)
+        {
+            <h2>
+                <a class="cci-ev-link" asp-controller="Events" asp-action="Details" asp-route-id="@Model.EventId" title="@Model.Title">@Model.Title</a>
+            </h2>
+        }
+        else
+        {
+            <h3>
+                <a class="cci-ev-link" asp-controller="Events" asp-action="Details" asp-route-id="@Model.EventId" title="@Model.Title">@Model.Title</a>
+            </h3>
+        }
         <div class="cci-board-fact">
             <partial name="_EventIcon" model="@("calendar")" />
             <time datetime="@stamp" title="@start.ToString("MMMM d, yyyy h:mm tt", CultureInfo.InvariantCulture) – @end.ToString(endFormat, CultureInfo.InvariantCulture)">@start.ToString("ddd, MMM d · h:mm tt", CultureInfo.InvariantCulture)<span class="cci-board-end"> – @end.ToString(endFormat, CultureInfo.InvariantCulture)</span></time>

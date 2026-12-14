@@ -1,6 +1,7 @@
 /* The student workspace has one horizontal rail. At drawer widths site.js owns the menu.
    Admin and organization retain their persistent sidebar and mobile drawer. */
 .cci-app-account img.cci-app-avatar { object-fit: cover; }
+.cci-app-account > a { display: inline-flex; flex: none; border-radius: 50%; text-decoration: none; }
 .cci-student-shell .cci-app-content { margin-inline: auto; }
 .cci-student-shell .cci-app-legal { flex-wrap: wrap; }
 @media (min-width: 992px) {
@@ -111,7 +112,16 @@
 .cci-profile-picture input { margin-top: 1.35rem; font-size: .88rem; }
 .cci-profile-picture input::file-selector-button { font: inherit; font-weight: 650; }
 .cci-profile-picture input:focus-visible { outline: 2px solid var(--cci-accent); outline-offset: 3px; }
-.cci-profile-picture:has(input:valid) button[type="submit"]:not(.btn-link) { background: var(--cci-accent); color: #151719; }
+.cci-profile-picture:has(input:valid) button[type="submit"]:not(.btn-link) {
+  background: var(--cci-accent);
+  border-color: var(--cci-accent);
+  color: #151719;
+}
+.cci-profile-picture:has(input:valid) button[type="submit"]:not(.btn-link):hover {
+  background: var(--cci-accent-hover);
+  border-color: var(--cci-accent-hover);
+  color: #151719;
+}
 .cci-profile small:not(.text-danger) { display: block; color: #b7becd; margin-top: .55rem; }
 .cci-profile-picture .btn { width: 100%; margin-top: .95rem; }
 .cci-profile-picture .btn-link { margin-top: .35rem; }

@@ -10,7 +10,10 @@
     <div class="cci-profile-grid">
         <partial name="_ProfileImage" model="(false, Model.StudentId, Model.FullName)" />
         <form class="cci-profile-form" asp-action="Index" method="post">
-            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+            @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+            {
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small text-break" role="alert"></div>
+            }
             <fieldset>
                 <legend>Personal details</legend>
                 <label asp-for="FullName" class="form-label"></label>

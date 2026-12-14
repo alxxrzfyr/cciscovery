@@ -24,7 +24,7 @@
   --cci-text-brand: #eaf1ff;
   --cci-text-secondary: #d3d3d3;
   --cci-text-muted: #a3a3a8;
-  --cci-text-placeholder: rgb(234 241 255 / 50%);
+  --cci-text-placeholder: rgb(234 241 255 / 66%);
   --cci-border: #403f3e;
   --cci-control-border: rgb(213 224 242 / 40%);
   --cci-success-bg: #1d3125;
@@ -1607,6 +1607,11 @@ h4,
   backdrop-filter: blur(16px);
   animation: cci-toast-in 260ms var(--cci-ease) both;
   transition: opacity 200ms var(--cci-ease), transform 200ms var(--cci-ease);
+}
+
+.cci-toast.cci-toast-live {
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto 2rem;
+  align-items: center;
 }
 
 .cci-toast.is-leaving {

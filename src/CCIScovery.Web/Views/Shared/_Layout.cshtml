@@ -48,7 +48,8 @@
     var enableLiveSync = currentController is "Events" or "Registrations" or "Bookmarks" or "Attendance" or "Organizations" or "Admin";
     var isLiveEditorPage =
         (currentController == "Organizations" && currentAction is "CreateEvent" or "EditEvent" or "Profile")
-        || (currentController == "Attendance" && currentAction == "Scan");
+        || (currentController == "Attendance" && currentAction is "Scan" or "Ticket")
+        || (currentController == "Admin" && currentAction is "PendingEvents" or "EventDetails" or "Users");
     var liveRole = isAdmin ? AppRoles.Administrator : isOrg ? AppRoles.Organization : isStudent ? AppRoles.Student : string.Empty;
 }
 <!DOCTYPE html>
@@ -120,9 +121,18 @@
 
             <div class="cci-app-sidebar-foot">
                 <div class="cci-app-account">
-                    @if (hasPhoto)
+                    @if (isStudent)
                     {
-                        <a asp-controller="Profile" asp-action="Index" aria-label="My profile"><img class="cci-app-avatar" src="@Url.Action("Photo", "Profile")" width="36" height="36" alt="" /></a>
+                        <a asp-controller="Profile" asp-action="Index" aria-label="My profile">
+                            @if (hasPhoto)
+                            {
+                                <img class="cci-app-avatar" src="@Url.Action("Photo", "Profile")" width="36" height="36" alt="" />
+                            }
+                            else
+                            {
+                                <span class="cci-app-avatar" aria-hidden="true">@accountInitial</span>
+                            }
+                        </a>
                     }
                     else
                     {

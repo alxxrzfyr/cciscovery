@@ -8,6 +8,7 @@
     var refineCount = (c.OrganizationId.HasValue ? 1 : 0) + (c.EventType.HasValue ? 1 : 0) + (c.DateFrom.HasValue ? 1 : 0) + (c.DateTo.HasValue ? 1 : 0);
     var isLanding = Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
     ViewData["Title"] = isLanding ? "PUP CCIS campus events" : "Discover events";
+    ViewData["CardHeadingLevel"] = isLanding ? 3 : 2;
 }
 
 @if (isLanding)
@@ -15,7 +16,7 @@
     <partial name="_CampusLanding" model="Model" />
 }
 
-<section class="cci-discover cci-sheet-page cci-board-page@(isLanding ? " cci-discover-landing" : "")" aria-labelledby="discovery-title">
+<section class="cci-discover cci-sheet-page cci-board-page" aria-labelledby="discovery-title">
     <header id="discovery" class="cci-discover-head" tabindex="-1">
         <div class="cci-discover-heading">
             @if (isLanding)

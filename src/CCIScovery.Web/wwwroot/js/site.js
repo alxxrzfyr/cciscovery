@@ -48,7 +48,10 @@
       return;
     }
 
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
+      if (button.tagName === "A") {
+        event.preventDefault();
+      }
       if (target.classList.contains("collapsing")) {
         return;
       }
@@ -65,6 +68,17 @@
         const toggler = document.querySelector('[data-bs-toggle="collapse"][data-bs-target="#mainNav"]');
         if (toggler instanceof HTMLElement) {
           setCollapseState(toggler, mainNav, false);
+        } else {
+          mainNav.classList.remove("show");
+        }
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && mainNav.classList.contains("show")) {
+        const toggler = document.querySelector('[data-bs-toggle="collapse"][data-bs-target="#mainNav"]');
+        if (toggler instanceof HTMLElement) {
+          setCollapseState(toggler, mainNav, false);
+          toggler.focus();
         } else {
           mainNav.classList.remove("show");
         }
@@ -297,25 +311,6 @@
     });
   });
 
-  const orgTemplate = document.getElementById("cci-org-options");
-  if (orgTemplate instanceof HTMLTemplateElement) {
-    document.querySelectorAll("select[data-hydrate-orgs]").forEach((select) => {
-      if (!(select instanceof HTMLSelectElement)) {
-        return;
-      }
-      const existingValues = new Set(Array.from(select.options, (option) => option.value));
-      const fragment = orgTemplate.content.cloneNode(true);
-      fragment.querySelectorAll("option").forEach((option) => {
-        if (existingValues.has(option.value)) {
-          option.remove();
-        }
-      });
-      if (fragment.childElementCount > 0) {
-        select.appendChild(fragment);
-      }
-    });
-  }
-
   document.querySelectorAll("form[data-organization-role]").forEach((form) => {
     const role = form.elements.namedItem("role");
     const organization = form.elements.namedItem("organizationId");
@@ -369,16 +364,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const sidebar = document.querySelector("[data-app-sidebar]");
   const toggle = document.querySelector("[data-app-nav-toggle]");
   const backdrop = document.querySelector(".cci-app-backdrop");
+  const appMain = document.querySelector(".cci-app-main");
   if (!(sidebar instanceof HTMLElement) || !(toggle instanceof HTMLElement)) {
     return;
   }
 
+  const desktopQuery = window.matchMedia("(min-width: 992px)");
   const setOpen = (open) => {
     sidebar.classList.toggle("is-open", open);
     document.body.classList.toggle("cci-nav-open", open);
     toggle.setAttribute("aria-expanded", String(open));
     if (backdrop instanceof HTMLElement) {
       backdrop.hidden = !open;
+    }
+    if (appMain instanceof HTMLElement) {
+      appMain.inert = open && !desktopQuery.matches;
     }
     if (open) {
       const first = sidebar.querySelector("a[aria-current='page'], a[href]");
@@ -397,7 +397,7 @@ document.addEventListener("DOMContentLoaded", () => {
       setOpen(false);
     }
   });
-  window.matchMedia("(min-width: 992px)").addEventListener("change", (event) => {
+  desktopQuery.addEventListener("change", (event) => {
     if (event.matches) {
       setOpen(false);
     }
@@ -1078,9 +1078,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const mode = body.dataset.liveMode || "reload";
   const initialAuth = body.dataset.liveAuth === "1";
   const initialRole = body.dataset.liveRole || "";
+  const svgNs = "http://www.w3.org/2000/svg";
   let baselineVersion = null;
   let source = null;
   let reconnectTimer = null;
+  let reconnectAttempts = 0;
+  let versionCheckInFlight = false;
+  let lastVersionCheckAt = 0;
   let reloading = false;
   let formDirty = false;
   let bannerShown = false;
@@ -1101,6 +1105,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (mode === "notify" || formDirty) {
       return true;
     }
+    if (document.querySelector("details[open], .cci-app-sidebar.is-open")) {
+      return true;
+    }
     const active = document.activeElement;
     if (!(active instanceof HTMLElement)) {
       return false;
@@ -1115,39 +1122,81 @@ document.addEventListener("DOMContentLoaded", () => {
     return false;
   }
 
+  function createToastIcon(pathData) {
+    const svg = document.createElementNS(svgNs, "svg");
+    svg.setAttribute("viewBox", "0 0 20 20");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    const circle = document.createElementNS(svgNs, "circle");
+    circle.setAttribute("cx", "10");
+    circle.setAttribute("cy", "10");
+    circle.setAttribute("r", "7.25");
+    const path = document.createElementNS(svgNs, "path");
+    path.setAttribute("d", pathData);
+    svg.appendChild(circle);
+    svg.appendChild(path);
+    return svg;
+  }
+
   function showRefreshToast() {
     if (bannerShown) {
       return;
     }
     bannerShown = true;
 
-    let stack = document.querySelector(".cci-toast-stack");
-    if (!stack) {
-      stack = document.createElement("div");
-      stack.className = "cci-toast-stack";
-      document.body.appendChild(stack);
+    let region = document.querySelector(".cci-toast-region");
+    if (!region) {
+      region = document.createElement("div");
+      region.className = "cci-toast-region";
+      const container = document.getElementById("main-content") || document.body;
+      container.appendChild(region);
     }
 
     const toast = document.createElement("div");
-    toast.className = "cci-toast cci-toast-info";
+    toast.className = "cci-toast cci-toast-info cci-toast-live";
     toast.setAttribute("role", "status");
     toast.setAttribute("aria-live", "polite");
 
-    const text = document.createElement("span");
-    text.className = "cci-toast-body";
-    text.textContent = "New updates are available.";
+    const icon = createToastIcon("M10 9v4.6M10 6.6h.01");
+    icon.setAttribute("class", "cci-toast-icon");
+
+    const text = document.createElement("p");
+    text.className = "cci-toast-text";
 
     const refreshBtn = document.createElement("button");
     refreshBtn.type = "button";
-    refreshBtn.className = "btn btn-sm btn-cci-gold ms-2";
+    refreshBtn.className = "btn btn-sm btn-cci-gold";
     refreshBtn.textContent = "Refresh";
     refreshBtn.addEventListener("click", () => {
       window.location.reload();
     });
 
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "cci-toast-close";
+    closeBtn.setAttribute("aria-label", "Dismiss message");
+    const closeSvg = document.createElementNS(svgNs, "svg");
+    closeSvg.setAttribute("viewBox", "0 0 20 20");
+    closeSvg.setAttribute("aria-hidden", "true");
+    closeSvg.setAttribute("focusable", "false");
+    const closePath = document.createElementNS(svgNs, "path");
+    closePath.setAttribute("d", "m6 6 8 8M14 6l-8 8");
+    closeSvg.appendChild(closePath);
+    closeBtn.appendChild(closeSvg);
+    closeBtn.addEventListener("click", () => {
+      toast.remove();
+      bannerShown = false;
+    });
+
+    toast.appendChild(icon);
     toast.appendChild(text);
     toast.appendChild(refreshBtn);
-    stack.appendChild(toast);
+    toast.appendChild(closeBtn);
+    region.appendChild(toast);
+
+    window.requestAnimationFrame(() => {
+      text.textContent = "New updates are available.";
+    });
   }
 
   function triggerReload() {
@@ -1189,9 +1238,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function checkVersionNow() {
-    if (reloading || document.hidden) {
+    const now = Date.now();
+    if (reloading || document.hidden || versionCheckInFlight || now - lastVersionCheckAt < 500) {
       return;
     }
+    versionCheckInFlight = true;
+    lastVersionCheckAt = now;
     try {
       const response = await fetch("/live/version", {
         cache: "no-store",
@@ -1205,6 +1257,8 @@ document.addEventListener("DOMContentLoaded", () => {
       handleSnapshot(data);
     } catch {
       // Ignore transient offline errors; reconnect handles recovery.
+    } finally {
+      versionCheckInFlight = false;
     }
   }
 
@@ -1220,11 +1274,21 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function connect() {
-    if (reloading || document.hidden || source || typeof EventSource === "undefined") {
+    if (
+      reloading ||
+      document.hidden ||
+      source ||
+      typeof EventSource === "undefined" ||
+      navigator.onLine === false
+    ) {
       return;
     }
     source = new EventSource("/live/stream");
+    source.onopen = () => {
+      reconnectAttempts = 0;
+    };
     source.onmessage = (event) => {
+      reconnectAttempts = 0;
       try {
         handleSnapshot(JSON.parse(event.data));
       } catch {
@@ -1233,14 +1297,25 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     source.onerror = () => {
       disconnect();
-      if (!reloading && !document.hidden) {
+      if (!reloading && !document.hidden && navigator.onLine !== false) {
+        const baseDelay = Math.min(30000, 3000 * Math.pow(2, reconnectAttempts));
+        const jitter = Math.floor(Math.random() * 1000);
+        reconnectAttempts = Math.min(reconnectAttempts + 1, 4);
         reconnectTimer = window.setTimeout(() => {
           checkVersionNow();
           connect();
-        }, 3000);
+        }, baseDelay + jitter);
       }
     };
   }
+
+  window.addEventListener("online", () => {
+    reconnectAttempts = 0;
+    if (!document.hidden) {
+      checkVersionNow();
+      connect();
+    }
+  });
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {

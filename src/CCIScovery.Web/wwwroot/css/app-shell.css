@@ -772,7 +772,7 @@
 
 .cci-shell-auth .cci-auth-input {
   min-height: 48px;
-  border-color: rgb(250 249 246 / 16%);
+  border-color: rgb(250 249 246 / 34%);
   border-radius: 10px;
   background-color: #1d1d1d;
   color: var(--cci-text);
@@ -780,7 +780,13 @@
 }
 
 .cci-shell-auth .cci-auth-input:hover {
-  border-color: rgb(250 249 246 / 28%);
+  border-color: rgb(250 249 246 / 46%);
+}
+
+.cci-shell-auth .form-check-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
 }
 
 .cci-shell-auth .cci-auth-input:focus {

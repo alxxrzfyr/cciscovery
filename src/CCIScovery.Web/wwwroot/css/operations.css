@@ -212,7 +212,7 @@
 }
 
 .cci-operations-filters .cci-figure {
-  opacity: 0.7;
+  opacity: 0.92;
   font-variant-numeric: tabular-nums;
 }
 
@@ -662,6 +662,10 @@
   min-width: 0;
 }
 
+.cci-evd-action .cci-admin-meter {
+  flex: 0 0 auto;
+}
+
 .cci-admin-meter-label {
   color: var(--cci-text-muted);
   font-size: 0.8125rem;
@@ -717,7 +721,7 @@
   border-top: 1px solid var(--cci-admin-line);
 }
 
-.cci-admin-review-actions .cci-return-details summary {
+.cci-return-details summary {
   display: flex;
   align-items: center;
   gap: 0.375rem;
@@ -725,16 +729,16 @@
   list-style: none;
 }
 
-.cci-admin-review-actions .cci-return-details summary::-webkit-details-marker {
+.cci-return-details summary::-webkit-details-marker {
   display: none;
 }
 
-.cci-admin-review-actions .cci-return-details summary .cci-admin-icon {
+.cci-return-details summary .cci-admin-icon {
   color: var(--cci-text-muted);
   transition: transform 160ms var(--cci-ease);
 }
 
-.cci-admin-review-actions .cci-return-details[open] summary .cci-admin-icon {
+.cci-return-details[open] summary .cci-admin-icon {
   transform: rotate(90deg);
 }
 
@@ -912,7 +916,7 @@
 
 .cci-studio :is(.form-control, .form-select) {
   min-block-size: 2.75rem;
-  border: 1px solid rgb(255 255 255 / 14%);
+  border: 1px solid rgb(255 255 255 / 34%);
   border-radius: 0.75rem;
   background-color: rgb(255 255 255 / 4%);
   color: var(--cci-text);
@@ -926,14 +930,15 @@
 }
 
 .cci-studio :is(.form-control, .form-select):hover {
-  border-color: rgb(255 255 255 / 24%);
+  border-color: rgb(255 255 255 / 46%);
 }
 
 .cci-studio :is(.form-control, .form-select):focus {
   border-color: var(--cci-accent-ink);
   background-color: rgb(255 255 255 / 6%);
   box-shadow: 0 0 0 3px rgb(255 204 0 / 16%);
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
 .cci-studio-rail {
