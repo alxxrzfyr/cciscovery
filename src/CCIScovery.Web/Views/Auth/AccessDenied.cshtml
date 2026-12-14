@@ -3,12 +3,22 @@
     var isAdmin = User.IsInRole(AppRoles.Administrator);
     var isOrg = User.IsInRole(AppRoles.Organization);
     var isStudent = User.IsInRole(AppRoles.Student);
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
+    var detail = isAdmin
+        ? "Administrator accounts are scoped to the moderation console and do not open student or organization workspaces."
+        : isOrg
+            ? "Organization accounts are scoped to the organizer workspace and attendance scanner, and do not open student or administrator pages."
+            : isStudent
+                ? "Your student account does not have permission to open this page. Contact a CCIS administrator if you need elevated access."
+                : isSignedIn
+                    ? "Your account does not currently have an assigned workspace role. Contact a CCIS administrator or sign out to switch accounts."
+                    : "Your account does not have permission to open this page. Sign in with an authorized account or return to the home page.";
 }
 
 <section class="cci-card cci-error-card mx-auto" aria-labelledby="access-denied-title">
     <p class="cci-error-code">403</p>
     <h1 id="access-denied-title">Access denied</h1>
-    <p class="text-muted">Your account does not have permission to open this page. Contact a CCIS administrator if you need access.</p>
+    <p class="text-muted">@detail</p>
     <div class="d-flex flex-wrap gap-2 mt-4">
         @if (isAdmin)
         {
@@ -22,6 +32,13 @@
         {
             <a class="btn btn-cci-gold" href="~/Events">Browse events</a>
             <a class="btn btn-outline-secondary" asp-controller="Bookmarks" asp-action="Schedule">Open calendar</a>
+        }
+        else if (isSignedIn)
+        {
+            <a class="btn btn-cci-gold" href="~/">Back to home</a>
+            <form asp-controller="Auth" asp-action="Logout" method="post" class="d-inline">
+                <button type="submit" class="btn btn-outline-secondary">Log out</button>
+            </form>
         }
         else
         {

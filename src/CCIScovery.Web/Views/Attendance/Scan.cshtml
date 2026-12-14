@@ -23,30 +23,39 @@
     <section class="col-12 col-lg-7" aria-labelledby="scan-form-heading">
         <div class="cci-card p-3 p-md-4">
             <h2 id="scan-form-heading" class="h5 fw-semibold mb-2">Record attendance</h2>
-            <p id="scan-help" class="small text-muted mb-4">Scan the student's QR ticket with a handheld reader or enter the code printed below it.</p>
-
-            <form asp-action="CheckIn" method="post" class="cci-scan-form">
-                <input type="hidden" name="eventId" value="@Model.EventId" />
-                <div class="mb-3">
-                    <label for="token" class="form-label fw-semibold">Check-in code</label>
-                    <div class="cci-scan-input-row">
-                        <input id="token"
-                               name="token"
-                               value="@Model.Token"
-                               maxlength="64"
-                               autocomplete="off"
-                               autocapitalize="characters"
-                               spellcheck="false"
-                               aria-describedby="scan-help"
-                               required
-                               class="form-control form-control-lg cci-token-input"
-                               placeholder="Scan or enter code"
-                               data-autofocus-scan />
-                        <button type="submit" class="btn btn-cci-gold btn-lg cci-scan-submit">Check in</button>
-                    </div>
+            @if (Model.IsCheckInClosed)
+            {
+                <div class="alert alert-secondary mb-0" role="status">
+                    Attendance check-in is closed because this event has ended.
                 </div>
-                <p class="small text-muted mb-0">Press Enter after scanning. Repeat scans keep the original check-in timestamp.</p>
-            </form>
+            }
+            else
+            {
+                <p id="scan-help" class="small text-muted mb-4">Scan the student's QR ticket with a handheld reader or enter the code printed below it.</p>
+
+                <form asp-action="CheckIn" method="post" class="cci-scan-form">
+                    <input type="hidden" name="eventId" value="@Model.EventId" />
+                    <div class="mb-3">
+                        <label for="token" class="form-label fw-semibold">Check-in code</label>
+                        <div class="cci-scan-input-row">
+                            <input id="token"
+                                   name="token"
+                                   value="@Model.Token"
+                                   maxlength="64"
+                                   autocomplete="off"
+                                   autocapitalize="characters"
+                                   spellcheck="false"
+                                   aria-describedby="scan-help"
+                                   required
+                                   class="form-control form-control-lg cci-token-input"
+                                   placeholder="Scan or enter code"
+                                   data-autofocus-scan />
+                            <button type="submit" class="btn btn-cci-gold btn-lg cci-scan-submit">Check in</button>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0">Press Enter after scanning. Repeat scans keep the original check-in timestamp.</p>
+                </form>
+            }
         </div>
     </section>
 
@@ -62,11 +71,11 @@
 
             <dl class="cci-scan-stats mb-0">
                 <div class="cci-scan-stat">
-                    <dt class="small text-muted">Present</dt>
+                    <dt class="small cci-scan-stat-label">Present</dt>
                     <dd class="h4 mb-0 cci-figure cci-figure-present">@Model.PresentCount</dd>
                 </div>
                 <div class="cci-scan-stat">
-                    <dt class="small text-muted">Remaining</dt>
+                    <dt class="small cci-scan-stat-label">Remaining</dt>
                     <dd class="h4 mb-0 cci-figure">@remaining</dd>
                 </div>
             </dl>

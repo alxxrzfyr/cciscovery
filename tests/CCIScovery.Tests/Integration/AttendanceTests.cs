@@ -191,6 +191,120 @@ public sealed class AttendanceTests(CCIScoveryWebApplicationFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Ticket_renders_a_dark_event_pass_with_status_qr_code_and_actions()
+    {
+        var registration = await RegistrationAsync(AwsEvent);
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        var html = await student.GetStringAsync($"/Attendance/Ticket/{registration.RegistrationId}");
+
+        Assert.Contains("class=\"cci-evpass\" data-state=\"valid\"", html);
+        Assert.Contains("aria-labelledby=\"evpass-title\"", html);
+        Assert.Contains(AwsEvent, html);
+        Assert.Contains("Issued to", html);
+        Assert.Contains("Philippine time (UTC+8)", html);
+        Assert.Contains("alt=\"QR code for your check-in code\"", html);
+        Assert.Contains($"data-copy-token=\"{registration.CheckInToken}\"", html);
+        Assert.Contains("data-copy-status", html);
+        Assert.Contains("data-ticket-print", html);
+        Assert.Contains("/Registrations/Mine", html);
+        Assert.Contains($"/Events/Details/{registration.EventId}", html);
+        Assert.DoesNotContain("cci-pass", html);
+    }
+
+    [Theory]
+    [InlineData(AttendanceStatus.Present, "checked-in", "Checked in")]
+    [InlineData(AttendanceStatus.Absent, "absent", "Marked absent")]
+    public async Task Ticket_shows_the_attendance_state(AttendanceStatus status, string state, string label)
+    {
+        var registration = await RegistrationAsync(AwsEvent);
+        await SetAttendanceAsync(registration.RegistrationId, status);
+        try
+        {
+            using var student = factory.CreateNoRedirectClient();
+            await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+            var html = await student.GetStringAsync($"/Attendance/Ticket/{registration.RegistrationId}");
+
+            Assert.Contains($"class=\"cci-evpass\" data-state=\"{state}\"", html);
+            Assert.Contains(label, html);
+            Assert.Contains($"<code>{registration.CheckInToken}</code>", html);
+        }
+        finally
+        {
+            await SetAttendanceAsync(registration.RegistrationId, registration.AttendanceStatus);
+        }
+    }
+
+    private async Task SetAttendanceAsync(int registrationId, AttendanceStatus status)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var registration = await db.Registrations.SingleAsync(r => r.RegistrationId == registrationId);
+        registration.AttendanceStatus = status;
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Check_in_accepts_lowercase_token_and_marks_attendance_present()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var seeded = await db.Registrations.SingleAsync(r => r.Event.Title == AwsEvent);
+            seeded.CheckInToken = "ABCDEF0123456789ABCDEF0123456789";
+            await db.SaveChangesAsync();
+        }
+
+        var registration = await RegistrationAsync(AwsEvent, isolated);
+        var lowercaseToken = new string(registration.CheckInToken.Select(char.ToLowerInvariant).ToArray());
+        Assert.NotEqual(registration.CheckInToken, lowercaseToken);
+
+        using var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        var scanUrl = $"/Attendance/Scan/{registration.EventId}";
+        var fields = CheckInFields(registration);
+        fields["token"] = lowercaseToken;
+
+        using var response = await organizer.PostFormAsync("/Attendance/CheckIn", fields, scanUrl);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(scanUrl, response.Headers.Location!.OriginalString);
+
+        var checkedIn = await RegistrationAsync(AwsEvent, isolated);
+        Assert.Equal(AttendanceStatus.Present, checkedIn.AttendanceStatus);
+        Assert.NotNull(checkedIn.CheckedInAtUtc);
+    }
+
+    [Fact]
+    public async Task Scan_shows_closed_notice_and_omits_form_for_ended_event()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        int endedEventId;
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var evt = await db.Events.SingleAsync(e => e.Title == AwsEvent);
+            evt.StartDateUtc = DateTime.UtcNow.AddDays(-2);
+            evt.EndDateUtc = DateTime.UtcNow.AddDays(-1);
+            evt.RegistrationDeadlineUtc = DateTime.UtcNow.AddDays(-3);
+            await db.SaveChangesAsync();
+            endedEventId = evt.EventId;
+        }
+
+        using var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        using var response = await organizer.GetAsync($"/Attendance/Scan/{endedEventId}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Attendance check-in is closed because this event has ended.", html);
+        Assert.DoesNotContain("action=\"/Attendance/CheckIn\"", html);
+        Assert.DoesNotContain("name=\"token\"", html);
+    }
+
     private async Task<Registration> RegistrationAsync(
         string eventTitle,
         CCIScoveryWebApplicationFactory? application = null

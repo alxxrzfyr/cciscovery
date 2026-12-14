@@ -62,22 +62,23 @@ public sealed partial class DatabaseInitializer(
             LogBootstrapAdminIncomplete(logger);
         }
 
-        if (settings.SeedSampleEvents)
-        {
-            LogSeedingSampleEvents(logger);
-            await DemoDataSeeder.EnsureSampleEventsAsync(services, cancellationToken);
-        }
-
         if (settings.SeedDemoData)
         {
             if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
             {
                 LogSeedIgnoredOutsideDevAndTesting(logger);
-                return;
             }
+            else
+            {
+                LogSeedingDemoData(logger);
+                await DemoDataSeeder.SeedAsync(services, cancellationToken);
+            }
+        }
 
-            LogSeedingDemoData(logger);
-            await DemoDataSeeder.SeedAsync(services, cancellationToken);
+        if (settings.SeedSampleEvents)
+        {
+            LogSeedingSampleEvents(logger);
+            await DemoDataSeeder.EnsureSampleEventsAsync(services, cancellationToken);
         }
     }
 

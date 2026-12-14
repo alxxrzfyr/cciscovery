@@ -1,74 +1,107 @@
 @using System.Globalization
+@inject TimeProvider Clock
 @model CCIScovery.Web.Models.ViewModels.AttendanceTicketViewModel
 @{
     ViewData["Title"] = "Attendance ticket";
     var starts = PhilippineTime.ToLocal(Model.StartDateUtc);
+    var today = PhilippineTime.ToLocal(Clock.GetUtcNow().UtcDateTime).Date;
     var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
-    var statusBadgeClass = Model.AttendanceStatus switch
+    var isPast = starts.Date < today;
+    var state = Model.AttendanceStatus switch
     {
-        AttendanceStatus.Present => "cci-attendance-present",
-        AttendanceStatus.Pending => "cci-attendance-pending",
-        _ => "cci-attendance-absent",
+        AttendanceStatus.Present => "checked-in",
+        AttendanceStatus.Absent => "absent",
+        _ when isPast => "past",
+        _ => "valid",
     };
+    var statusLabel = state switch
+    {
+        "checked-in" => "Checked in",
+        "absent" => "Marked absent",
+        "past" => "Event ended",
+        _ => starts.Date == today ? "Valid today" : "Valid",
+    };
+    var statusNote = state switch
+    {
+        "checked-in" => "You're checked in. Scanning again keeps your original check-in time.",
+        "absent" => "The organizer marked this registration absent. Contact them if this looks wrong.",
+        "past" => "This event has already taken place. Keep this pass for your records.",
+        _ => "Open this pass at the venue and show the QR code to the organizer.",
+    };
+    var holder = User.Identity?.Name;
 }
 
-<header class="cci-workspace-head cci-ticket-head">
-    <div>
-        <h1 class="h2 fw-semibold mb-0">Attendance ticket</h1>
-    </div>
-    <a class="btn btn-outline-secondary py-2" asp-controller="Registrations" asp-action="Mine">Back to my registrations</a>
-</header>
+<div class="cci-evpass-page">
+    <header class="cci-evpass-head">
+        <div>
+            <p class="cci-evpass-eyebrow">Event pass</p>
+            <h1 class="cci-evpass-heading">Attendance ticket</h1>
+        </div>
+        <a class="btn btn-outline-secondary cci-evpass-back" asp-controller="Registrations" asp-action="Mine">
+            <partial name="_EventIcon" model="@("back")" />
+            <span>My registrations</span>
+        </a>
+    </header>
 
-<article class="cci-pass" aria-label="Digital event pass">
-    <div class="cci-pass-main">
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-            <span class="badge badge-org">@Model.OrganizationShortCode</span>
-            <span class="badge @statusBadgeClass">Attendance: @Model.AttendanceStatus.Label()</span>
+    <article class="cci-evpass" data-state="@state" aria-labelledby="evpass-title">
+        <div class="cci-evpass-main">
+            <div class="cci-evpass-top">
+                <span class="cci-evpass-org">@Model.OrganizationShortCode</span>
+                <span class="cci-evpass-status" data-state="@state"><span class="cci-evpass-dot" aria-hidden="true"></span>@statusLabel</span>
+            </div>
+
+            <h2 id="evpass-title" class="cci-evpass-title">@Model.EventTitle</h2>
+
+            <dl class="cci-evpass-facts">
+                <div class="cci-evpass-fact is-wide">
+                    <dt>Date &amp; time</dt>
+                    <dd>
+                        <time datetime="@startStamp">@starts.ToString("ddd, dd MMM yyyy · h:mm tt", CultureInfo.InvariantCulture)</time>
+                        <span class="cci-evpass-sub">Philippine time (UTC+8)</span>
+                    </dd>
+                </div>
+                <div class="cci-evpass-fact is-wide">
+                    <dt>Venue</dt>
+                    <dd>@Model.Venue</dd>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(holder))
+                {
+                    <div class="cci-evpass-fact">
+                        <dt>Issued to</dt>
+                        <dd class="cci-evpass-holder">@holder</dd>
+                    </div>
+                }
+                <div class="cci-evpass-fact">
+                    <dt>Pass reference</dt>
+                    <dd class="cci-figure">#@Model.RegistrationId</dd>
+                </div>
+            </dl>
+
+            <p class="cci-evpass-note">@statusNote</p>
+
+            <div class="cci-evpass-actions">
+                <a class="btn btn-outline-secondary" asp-controller="Events" asp-action="Details" asp-route-id="@Model.EventId">View event details</a>
+                <button type="button" class="btn btn-outline-secondary" data-ticket-print hidden>Print ticket</button>
+            </div>
         </div>
 
-        <h2 class="cci-pass-title h3 text-break mb-3">
-            @Model.EventTitle
-        </h2>
+        <div class="cci-evpass-perf" aria-hidden="true"></div>
 
-        <dl class="cci-pass-meta mb-3">
-            <div class="cci-pass-meta-item">
-                <dt>Date &amp; time</dt>
-                <dd>
-                    <time datetime="@startStamp">@starts.ToString("ddd, dd MMM yyyy · h:mm tt", CultureInfo.InvariantCulture)</time>
-                    <span class="d-block small text-muted mt-1">Philippine time (UTC+8)</span>
-                </dd>
+        <section class="cci-evpass-stub" aria-labelledby="evpass-code-title">
+            <h3 id="evpass-code-title" class="cci-evpass-stub-title">Show at check-in</h3>
+            @if (Model.QrSvgOrDataUri is { } qr)
+            {
+                <div class="cci-evpass-qr">
+                    <img src="@qr" width="220" height="220" alt="QR code for your check-in code" class="cci-evpass-qr-image" />
+                </div>
+            }
+
+            <div class="cci-evpass-code">
+                <span class="cci-evpass-code-label">Manual entry code</span>
+                <div class="cci-evpass-code-value"><code>@Model.CheckInToken</code></div>
+                <button type="button" class="btn btn-cci-gold cci-evpass-copy" data-copy-token="@Model.CheckInToken" aria-describedby="evpass-code-title">Copy code</button>
+                <span class="visually-hidden" aria-live="polite" data-copy-status></span>
             </div>
-            <div class="cci-pass-meta-item">
-                <dt>Venue</dt>
-                <dd class="text-break">@Model.Venue</dd>
-            </div>
-            <div class="cci-pass-meta-item">
-                <dt>Pass reference</dt>
-                <dd class="cci-figure">#@Model.RegistrationId</dd>
-            </div>
-        </dl>
-
-        <div class="cci-pass-actions">
-            <a class="btn btn-outline-secondary py-2" asp-controller="Events" asp-action="Details" asp-route-id="@Model.EventId">View event details</a>
-        </div>
-    </div>
-
-    <div class="cci-pass-divider" aria-hidden="true"></div>
-
-    <section class="cci-pass-stub" aria-label="Check-in code">
-        <p class="small fw-semibold text-center mb-3">Show this ticket at check-in.</p>
-        @if (Model.QrSvgOrDataUri is { } qr)
-        {
-            <div class="cci-qr-plate">
-                <img src="@qr" width="220" height="220" alt="Attendance check-in QR code" class="cci-qr-image" />
-            </div>
-        }
-
-        <div class="cci-ticket-code">
-            <span class="cci-ticket-code-label">Manual entry code</span>
-            <div class="cci-ticket-code-value"><code>@Model.CheckInToken</code></div>
-            <button type="button" class="btn btn-outline-secondary btn-sm w-100 mt-2 cci-copy-btn" data-copy-token="@Model.CheckInToken">Copy code</button>
-            <span class="visually-hidden" aria-live="polite" data-copy-status></span>
-        </div>
-    </section>
-</article>
+        </section>
+    </article>
+</div>

@@ -11,7 +11,10 @@
             <h1>Event participants</h1>
             <p>@Model.EventTitle</p>
         </div>
-        <a class="btn btn-cci-gold" asp-controller="Attendance" asp-action="Scan" asp-route-eventId="@Model.EventId">Check in attendees</a>
+        @if (Model.EventStatus == EventStatus.Approved && Model.OrganizationStatus == OrganizationStatus.Verified)
+        {
+            <a class="btn btn-cci-gold" asp-controller="Attendance" asp-action="Scan" asp-route-eventId="@Model.EventId">Check in attendees</a>
+        }
     </header>
 
     <dl class="cci-operations-metrics cci-participant-metrics" aria-label="Registration totals">
@@ -19,7 +22,7 @@
         <div><dt>Confirmed</dt><dd>@Model.ConfirmedCount</dd></div>
         <div>
             <dt>Seats left</dt>
-            <dd>@Model.RemainingSeats<span class="visually-hidden" aria-hidden="true">Remaining seats: @Model.RemainingSeats</span></dd>
+            <dd>@Model.RemainingSeats<span class="visually-hidden">Remaining seats: @Model.RemainingSeats</span></dd>
         </div>
     </dl>
 
@@ -48,12 +51,13 @@
                     @foreach (var participant in Model.Participants)
                     {
                         var registered = PhilippineTime.ToLocal(participant.RegisteredAtUtc);
+                        var registeredStamp = new DateTimeOffset(registered.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
                         <tr>
                             <td><span class="cci-roster-label" aria-hidden="true">Full name</span><strong>@participant.FullName</strong></td>
                             <td><span class="cci-roster-label" aria-hidden="true">Student number</span><span>@(participant.StudentNumber ?? "—")</span></td>
                             <td><span class="cci-roster-label" aria-hidden="true">Program</span><span>@(participant.ProgramCode ?? "—")</span></td>
                             <td><span class="cci-roster-label" aria-hidden="true">Attendance</span><span><span class="cci-operations-tag @(participant.AttendanceStatus == AttendanceStatus.Present ? "is-positive" : null)">@participant.AttendanceStatus.Label()</span></span></td>
-                            <td><span class="cci-roster-label" aria-hidden="true">Registered (PHT)</span><time datetime="@registered.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture)">@registered.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></td>
+                            <td><span class="cci-roster-label" aria-hidden="true">Registered (PHT)</span><time datetime="@registeredStamp">@registered.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></td>
                         </tr>
                     }
                     </tbody>

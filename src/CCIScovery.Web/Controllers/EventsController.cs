@@ -20,7 +20,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
     private const int MaxSearchLength = 100;
 
     [HttpGet("/")]
-    [HttpGet("/Events")]
+    [HttpGet("/Events", Name = "EventsIndex")]
     [OutputCache(PolicyName = "PublicAnonymous")]
     [EnableRateLimiting("search")]
     public async Task<IActionResult> Index(
@@ -30,11 +30,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
     {
         ArgumentNullException.ThrowIfNull(criteria);
 
-        if (
-            HttpContext.Request.Path == "/"
-            && !HttpContext.Request.QueryString.HasValue
-            && User.Identity?.IsAuthenticated == true
-        )
+        if (HttpContext.Request.Path == "/" && User.Identity?.IsAuthenticated == true)
         {
             if (User.IsInRole(AppRoles.Administrator))
             {
@@ -46,7 +42,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                 return RedirectToAction("Manage", "Organizations");
             }
 
-            if (User.IsInRole(AppRoles.Student))
+            if (User.IsInRole(AppRoles.Student) && !HttpContext.Request.QueryString.HasValue)
             {
                 return Redirect("/Events");
             }
@@ -58,7 +54,13 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
         }
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var query = db.Events.AsNoTracking().Where(e => e.Status == EventStatus.Approved && e.EndDateUtc >= nowUtc);
+        var query = db
+            .Events.AsNoTracking()
+            .Where(e =>
+                e.Status == EventStatus.Approved
+                && e.Organization.Status != OrganizationStatus.Suspended
+                && e.EndDateUtc >= nowUtc
+            );
 
         if (!string.IsNullOrWhiteSpace(criteria.Search))
         {
@@ -88,18 +90,32 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
 
         if (criteria.Category is { } category)
         {
-            query = query.Where(e => e.Category == category);
+            if (Enum.IsDefined(category))
+            {
+                query = query.Where(e => e.Category == category);
+            }
+            else
+            {
+                criteria.Category = null;
+            }
         }
 
         if (criteria.EventType is { } eventType)
         {
-            query = query.Where(e => e.EventType == eventType);
+            if (Enum.IsDefined(eventType))
+            {
+                query = query.Where(e => e.EventType == eventType);
+            }
+            else
+            {
+                criteria.EventType = null;
+            }
         }
 
         if (criteria.DateFrom is { } from)
         {
             var fromUtc = ToUtcStartOfDay(from);
-            query = query.Where(e => e.StartDateUtc >= fromUtc);
+            query = query.Where(e => e.EndDateUtc >= fromUtc);
         }
 
         if (criteria.DateTo is { } to)
@@ -129,6 +145,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                 {
                     e.EventId,
                     e.Title,
+                    OrganizationId = e.Organization.Status == OrganizationStatus.Verified ? e.OrganizationId : 0,
                     OrganizationName = e.Organization.Name,
                     OrganizationShortCode = e.Organization.ShortCode,
                     e.Category,
@@ -211,7 +228,10 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                         ),
                         e.PosterPath,
                         e.Description
-                    );
+                    )
+                    {
+                        OrganizationId = e.OrganizationId,
+                    };
                 })
                 .ToList();
         }
@@ -263,7 +283,11 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
 
         var row = await db
             .Events.AsNoTracking()
-            .Where(e => e.EventId == id && e.Status == EventStatus.Approved)
+            .Where(e =>
+                e.EventId == id
+                && e.Status == EventStatus.Approved
+                && e.Organization.Status != OrganizationStatus.Suspended
+            )
             .Select(e => new
             {
                 e.EventId,
@@ -288,6 +312,12 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                         .Select(r => (int?)r.RegistrationId)
                         .FirstOrDefault()
                     : null,
+                RegistrationAttendanceStatus = hasStudentUserId
+                    ? e
+                        .Registrations.Where(r => r.UserId == studentId && r.Status == RegistrationStatus.Confirmed)
+                        .Select(r => (AttendanceStatus?)r.AttendanceStatus)
+                        .FirstOrDefault()
+                    : null,
                 IsBookmarked = hasStudentUserId && e.Bookmarks.Any(b => b.UserId == studentId),
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -296,6 +326,10 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
         {
             return NotFound();
         }
+
+        var isRegistered = row.RegistrationId.HasValue;
+        var canCancelRegistration =
+            isRegistered && row.RegistrationAttendanceStatus != AttendanceStatus.Present && row.EndDateUtc > nowUtc;
 
         return View(
             new EventDetailViewModel
@@ -315,8 +349,10 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                 PosterPath = row.PosterPath,
                 Capacity = row.Capacity,
                 ConfirmedRegistrations = row.Confirmed,
-                IsRegistered = row.RegistrationId.HasValue,
+                IsRegistered = isRegistered,
                 CurrentRegistrationId = row.RegistrationId,
+                CurrentRegistrationAttendanceStatus = row.RegistrationAttendanceStatus,
+                CanCancelRegistration = canCancelRegistration,
                 IsBookmarked = row.IsBookmarked,
                 RegistrationOpen = EventCapacityCalculator.IsRegistrationOpen(
                     row.Status,

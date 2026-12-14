@@ -1,14 +1,15 @@
 @model CCIScovery.Web.Models.ViewModels.OrganizationEventInputModel
 @{
-    ViewData["Title"] = "Edit draft event";
+    var isReturned = Model.EventStatus == EventStatus.Rejected;
+    ViewData["Title"] = isReturned ? "Edit returned event" : "Edit draft event";
     ViewData["NeedsEventsCss"] = true;
 }
 
 <section class="cci-operations-panel cci-operations-editor cci-studio">
     <header class="cci-operations-head cci-studio-head">
         <a class="cci-operations-back" asp-action="Manage">← Organizer workspace</a>
-        <h1>Edit draft event</h1>
-        <p>Save your changes, then submit the event for approval from your workspace.</p>
+        <h1>@(isReturned ? "Edit returned event" : "Edit draft event")</h1>
+        <p>@(isReturned ? "Update your event details, then resubmit it for approval from your workspace." : "Save your changes, then submit the event for approval from your workspace.")</p>
     </header>
     <form asp-action="EditEvent" asp-route-id="@Model.EventId" method="post" enctype="multipart/form-data" class="cci-studio-form" data-poster-studio>
         <input asp-for="EventId" type="hidden" />
@@ -18,7 +19,7 @@
         <div class="cci-studio-rail">
             <partial name="_EventStudioPreview" model="Model" />
             <div class="cci-operations-form-actions cci-studio-actions">
-                <button type="submit" class="btn btn-cci-gold">Save draft</button>
+                <button type="submit" class="btn btn-cci-gold">@(isReturned ? "Save changes" : "Save draft")</button>
                 <a class="btn btn-outline-secondary" asp-action="Manage">Cancel</a>
             </div>
         </div>

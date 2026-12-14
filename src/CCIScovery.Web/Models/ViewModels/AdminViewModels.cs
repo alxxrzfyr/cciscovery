@@ -11,7 +11,11 @@ public sealed record PendingEventModerationItemViewModel(
     DateTime StartDateUtc,
     DateTime EndDateUtc,
     int Capacity,
-    string Venue
+    string Venue,
+    string Description = "",
+    EventType EventType = EventType.OnSite,
+    DateTime? RegistrationDeadlineUtc = null,
+    string? VenueMapUrl = null
 );
 
 public sealed class AdminPendingEventsViewModel
@@ -93,4 +97,29 @@ public sealed class AdminApprovedEventsViewModel
     public int PastCount { get; init; }
     public int Page { get; init; } = 1;
     public int TotalPages { get; init; } = 1;
+}
+
+public sealed class AdminEventDetailsViewModel
+{
+    public required int EventId { get; init; }
+    public required string Title { get; init; }
+    public required string Description { get; init; }
+    public required string OrganizationName { get; init; }
+    public required string OrganizationShortCode { get; init; }
+    public required OrganizationStatus OrganizationStatus { get; init; }
+    public required EventCategory Category { get; init; }
+    public required EventType EventType { get; init; }
+    public required EventStatus Status { get; init; }
+    public required DateTime StartDateUtc { get; init; }
+    public required DateTime EndDateUtc { get; init; }
+    public required DateTime RegistrationDeadlineUtc { get; init; }
+    public required string Venue { get; init; }
+    public string? VenueMapUrl { get; init; }
+    public string? PosterPath { get; init; }
+    public required int Capacity { get; init; }
+    public required int ConfirmedRegistrations { get; init; }
+    public required int PresentRegistrations { get; init; }
+    public required DateTime CreatedAtUtc { get; init; }
+    public DateTime? UpdatedAtUtc { get; init; }
+    public string? ReturnScope { get; init; }
 }

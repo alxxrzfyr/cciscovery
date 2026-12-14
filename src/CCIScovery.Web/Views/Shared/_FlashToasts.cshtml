@@ -1,4 +1,4 @@
-@* TempData feedback as calm toasts: polite live region, a line icon, a dismiss button.
+@* TempData feedback as calm toasts: per-toast live roles (alert for errors, status for success/info), a line icon, a dismiss button.
    Success and info leave on their own after a few seconds (paused on hover or focus); errors stay. *@
 @{
     var messages = new[]
@@ -10,7 +10,7 @@
 }
 @if (messages.Any(m => !string.IsNullOrWhiteSpace(m.Text)))
 {
-    <div class="cci-toast-region" aria-live="polite">
+    <div class="cci-toast-region">
         @foreach (var message in messages)
         {
             if (string.IsNullOrWhiteSpace(message.Text))

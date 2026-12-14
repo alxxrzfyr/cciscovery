@@ -44,6 +44,7 @@ public sealed record EventCardViewModel(
     string? Description = null
 )
 {
+    public int OrganizationId { get; init; }
     public int RemainingSeats => EventCapacityCalculator.RemainingSeats(Capacity, ConfirmedRegistrations);
 }
 
@@ -77,8 +78,9 @@ public sealed class EventDetailViewModel
     public required bool RegistrationOpen { get; init; }
     public bool IsRegistered { get; init; }
     public int? CurrentRegistrationId { get; init; }
+    public AttendanceStatus? CurrentRegistrationAttendanceStatus { get; init; }
+    public bool CanCancelRegistration { get; init; }
     public bool IsBookmarked { get; init; }
 
     public int RemainingSeats => EventCapacityCalculator.RemainingSeats(Capacity, ConfirmedRegistrations);
-    public int PercentFilled => Capacity <= 0 ? 100 : Math.Min(100, ConfirmedRegistrations * 100 / Capacity);
 }

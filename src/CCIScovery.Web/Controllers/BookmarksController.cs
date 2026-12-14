@@ -13,8 +13,12 @@ using Microsoft.EntityFrameworkCore;
 namespace CCIScovery.Web.Controllers;
 
 [Authorize(Policy = AppPolicies.RequireStudent)]
-public sealed class BookmarksController(AppDbContext db, UserManager<ApplicationUser> users, TimeProvider clock)
-    : Controller
+public sealed class BookmarksController(
+    AppDbContext db,
+    UserManager<ApplicationUser> users,
+    TimeProvider clock,
+    LiveUpdateTracker liveUpdates
+) : Controller
 {
     private const int PageSize = 12;
 
@@ -26,31 +30,37 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
             return Challenge();
         }
 
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
         var query = db
             .Bookmarks.AsNoTracking()
             .Where(b => b.UserId == userId && b.Event.Status == EventStatus.Approved);
         var count = await query.CountAsync(cancellationToken);
         var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)PageSize));
         page = Math.Clamp(page, 1, totalPages);
-        var bookmarks = await query
-            .OrderBy(b => b.Event.StartDateUtc)
-            .ThenBy(b => b.EventId)
-            .Skip((page - 1) * PageSize)
-            .Take(PageSize)
-            .Select(b => new BookmarkedEventItemViewModel(
-                b.EventId,
-                b.Event.Title,
-                b.Event.Organization.ShortCode,
-                b.Event.Category,
-                b.Event.StartDateUtc,
-                b.Event.EndDateUtc,
-                b.Event.Venue,
-                b.Event.Capacity,
-                b.Event.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
-                b.CreatedAtUtc,
-                b.Event.PosterPath
-            ))
-            .ToListAsync(cancellationToken);
+        var bookmarks =
+            count == 0
+                ? []
+                : await query
+                    .OrderBy(b => b.Event.EndDateUtc < nowUtc ? 1 : 0)
+                    .ThenBy(b => b.Event.StartDateUtc)
+                    .ThenBy(b => b.EventId)
+                    .Skip((page - 1) * PageSize)
+                    .Take(PageSize)
+                    .Select(b => new BookmarkedEventItemViewModel(
+                        b.EventId,
+                        b.Event.Title,
+                        b.Event.Organization.ShortCode,
+                        b.Event.Category,
+                        b.Event.StartDateUtc,
+                        b.Event.EndDateUtc,
+                        b.Event.Venue,
+                        b.Event.Capacity,
+                        b.Event.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
+                        b.CreatedAtUtc,
+                        b.Event.PosterPath,
+                        b.Event.RegistrationDeadlineUtc
+                    ))
+                    .ToListAsync(cancellationToken);
 
         ViewData["Page"] = page;
         ViewData["TotalPages"] = totalPages;
@@ -73,11 +83,10 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
                 r.UserId == userId
                 && r.Status == RegistrationStatus.Confirmed
                 && r.Event.Status == EventStatus.Approved
-                && r.Event.StartDateUtc >= nowUtc
+                && r.Event.EndDateUtc >= nowUtc
             )
             .OrderBy(r => r.Event.StartDateUtc)
             .ThenBy(r => r.EventId)
-            .Take(200)
             .Select(r => new
             {
                 r.EventId,
@@ -92,10 +101,9 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
 
         var bookmarkedRows = await db
             .Bookmarks.AsNoTracking()
-            .Where(b => b.UserId == userId && b.Event.Status == EventStatus.Approved && b.Event.StartDateUtc >= nowUtc)
+            .Where(b => b.UserId == userId && b.Event.Status == EventStatus.Approved && b.Event.EndDateUtc >= nowUtc)
             .OrderBy(b => b.Event.StartDateUtc)
             .ThenBy(b => b.EventId)
-            .Take(200)
             .Select(b => new
             {
                 b.EventId,
@@ -160,11 +168,12 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
             return Challenge();
         }
 
-        if (
-            !await db
-                .Events.AsNoTracking()
-                .AnyAsync(e => e.EventId == eventId && e.Status == EventStatus.Approved, cancellationToken)
-        )
+        var evt = await db
+            .Events.AsNoTracking()
+            .Where(e => e.EventId == eventId && e.Status == EventStatus.Approved)
+            .Select(e => new { e.EndDateUtc, OrganizationStatus = e.Organization.Status })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (evt is null)
         {
             return NotFound();
         }
@@ -173,12 +182,24 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
         var bookmark = await ownBookmarks.SingleOrDefaultAsync(cancellationToken);
         if (bookmark is null)
         {
+            if (evt.OrganizationStatus == OrganizationStatus.Suspended)
+            {
+                return NotFound();
+            }
+
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            if (evt.EndDateUtc <= nowUtc)
+            {
+                TempData["ErrorMessage"] = "Past events cannot be bookmarked.";
+                return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Mine));
+            }
+
             db.Bookmarks.Add(
                 new Bookmark
                 {
                     EventId = eventId,
                     UserId = userId,
-                    CreatedAtUtc = clock.GetUtcNow().UtcDateTime,
+                    CreatedAtUtc = nowUtc,
                 }
             );
         }
@@ -190,6 +211,7 @@ public sealed class BookmarksController(AppDbContext db, UserManager<Application
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            liveUpdates.NotifyUserChanged(userId);
             TempData["SuccessMessage"] = bookmark is null ? "Event bookmarked." : "Bookmark removed.";
         }
         catch (DbUpdateConcurrencyException) when (bookmark is not null)

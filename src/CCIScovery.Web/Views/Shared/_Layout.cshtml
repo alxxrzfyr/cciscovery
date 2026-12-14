@@ -1,4 +1,5 @@
 @inject TimeProvider Clock
+@inject ProfileImages Images
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
@@ -6,7 +7,6 @@
     var isOrg = User.IsInRole(AppRoles.Organization);
     var isStudent = User.IsInRole(AppRoles.Student);
     var isSignedIn = User.Identity?.IsAuthenticated == true;
-    var canBrowseEvents = !isAdmin && !isOrg;
     var brandHref = isAdmin
         ? Url.Action("Index", "Admin")
         : isOrg
@@ -14,7 +14,6 @@
             : isStudent
                 ? Url.Content("~/Events")
                 : Url.Content("~/");
-    var inEvents = currentController == "Events";
     var isAccountForm = currentController == "Auth" && currentAction is "Login" or "Register";
     var isRegister = isAccountForm && currentAction == "Register";
     var useAppShell = isSignedIn && !isAccountForm;
@@ -24,6 +23,7 @@
         "Organizations" => "cci-area-organizer",
         "Bookmarks" or "Registrations" => "cci-area-student",
         "Attendance" => "cci-area-attendance",
+        "Profile" => "cci-area-student",
         "Auth" => "cci-area-auth",
         _ => "cci-area-public",
     };
@@ -39,11 +39,18 @@
     var workspaceLabel = isAdmin ? "Admin console" : isOrg ? "Organizer" : isStudent ? "Student" : "Account";
     var accountName = User.Identity?.Name ?? string.Empty;
     var accountInitial = string.IsNullOrEmpty(accountName) ? "?" : accountName[..1].ToUpperInvariant();
+    var hasPhoto = isStudent && int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var studentId) && Images.Student(studentId).Exists;
     var accountRole = isAdmin ? "Administrator" : isOrg ? "Organization" : isStudent ? "Student" : "Signed in";
     var todayLabel = PhilippineTime.ToLocal(Clock.GetUtcNow().UtcDateTime).ToString("ddd, d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
     var inHelp = currentController == "Info";
     var needsEventsCss = currentController is "Events" or "Bookmarks" or "Registrations" || ViewData["NeedsEventsCss"] is true;
     var needsOperationsCss = currentController is "Admin" or "Organizations" or "Attendance";
+    var enableLiveSync = currentController is "Events" or "Registrations" or "Bookmarks" or "Attendance" or "Organizations" or "Admin";
+    var isLiveEditorPage =
+        (currentController == "Organizations" && currentAction is "CreateEvent" or "EditEvent" or "Profile")
+        || (currentController == "Attendance" && currentAction is "Scan" or "Ticket")
+        || (currentController == "Admin" && currentAction is "PendingEvents" or "EventDetails" or "Users");
+    var liveRole = isAdmin ? AppRoles.Administrator : isOrg ? AppRoles.Organization : isStudent ? AppRoles.Student : string.Empty;
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark" data-type="software">
@@ -85,13 +92,21 @@
         <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
     }
     <link rel="stylesheet" href="~/css/app-shell.css" asp-append-version="true" />
+    @if (useAppShell)
+    {
+        <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" />
+    }
 </head>
-<body class="d-flex flex-column min-vh-100 @area @shellClass @(isHome ? "cci-area-home" : null)">
+<body class="d-flex flex-column min-vh-100 @area @shellClass @(isHome ? "cci-area-home" : null)"
+      data-live-sync="@(enableLiveSync ? "true" : null)"
+      data-live-mode="@(enableLiveSync ? (isLiveEditorPage ? "notify" : "reload") : null)"
+      data-live-auth="@(enableLiveSync ? (isSignedIn ? "1" : "0") : null)"
+      data-live-role="@(enableLiveSync ? liveRole : null)">
 <a class="cci-skip-link visually-hidden-focusable" href="#main-content">Skip to main content</a>
 
 @if (useAppShell)
 {
-    <div class="cci-app">
+    <div class="cci-app @(isStudent ? "cci-student-shell" : null)">
         <aside id="appSidebar" class="cci-app-sidebar" aria-label="Workspace navigation" data-app-sidebar>
             <div class="cci-app-brand">
                 <a class="navbar-brand" href="@brandHref">
@@ -106,7 +121,23 @@
 
             <div class="cci-app-sidebar-foot">
                 <div class="cci-app-account">
-                    <span class="cci-app-avatar" aria-hidden="true">@accountInitial</span>
+                    @if (isStudent)
+                    {
+                        <a asp-controller="Profile" asp-action="Index" aria-label="My profile">
+                            @if (hasPhoto)
+                            {
+                                <img class="cci-app-avatar" src="@Url.Action("Photo", "Profile")" width="36" height="36" alt="" />
+                            }
+                            else
+                            {
+                                <span class="cci-app-avatar" aria-hidden="true">@accountInitial</span>
+                            }
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="cci-app-avatar" aria-hidden="true">@accountInitial</span>
+                    }
                     <span class="cci-app-account-text">
                         <span class="cci-app-account-name" title="@accountName">@accountName</span>
                         <span class="cci-app-account-role">@accountRole</span>
@@ -118,7 +149,8 @@
                         </button>
                     </form>
                 </div>
-                <nav class="cci-app-legal" aria-label="Legal">
+                <nav class="cci-app-legal" aria-label="Help and legal">
+                    <a asp-controller="Info" asp-action="Faq" aria-current="@(inHelp && currentAction == "Faq" ? "page" : null)">Help &amp; FAQ</a>
                     <a asp-controller="Info" asp-action="Privacy" aria-current="@(inHelp && currentAction == "Privacy" ? "page" : null)">Privacy</a>
                     <a asp-controller="Info" asp-action="Terms" aria-current="@(inHelp && currentAction == "Terms" ? "page" : null)">Terms</a>
                     <a asp-controller="Info" asp-action="Accessibility" aria-current="@(inHelp && currentAction == "Accessibility" ? "page" : null)">Accessibility</a>
@@ -160,6 +192,14 @@
                     @RenderBody()
                 }
             </main>
+            @if (isStudent)
+            {
+                <nav class="cci-student-links" aria-label="Student resources">
+                    <a asp-controller="Info" asp-action="Privacy">Privacy</a>
+                    <a asp-controller="Info" asp-action="Terms">Terms</a>
+                    <a asp-controller="Info" asp-action="Accessibility">Accessibility</a>
+                </nav>
+            }
         </div>
     </div>
 }
@@ -177,12 +217,6 @@ else if (isAccountForm)
             }
         </div>
         <div class="cci-auth-content">
-            <header class="cci-auth-topline">
-                <a class="cci-auth-back" href="@brandHref">
-                    <partial name="_BrandMark" />
-                </a>
-                <a class="cci-auth-topline-link" href="~/Events">Explore events</a>
-            </header>
             <main id="main-content" class="cci-auth-main" tabindex="-1">
                 <partial name="_FlashToasts" />
                 @RenderBody()
@@ -197,32 +231,7 @@ else if (isAccountForm)
 }
 else
 {
-    <header class="cci-site-header sticky-top">
-        <nav class="navbar navbar-expand-lg cci-navbar" aria-label="Main navigation">
-            <div class="container">
-                <a class="navbar-brand" href="@brandHref">
-                    <partial name="_BrandMark" />
-                </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-                        aria-controls="mainNav" aria-expanded="false" aria-label="Toggle main navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="collapse navbar-collapse" id="mainNav">
-                    <ul class="navbar-nav me-lg-auto">
-                        @if (canBrowseEvents)
-                        {
-                            <li class="nav-item"><a class="nav-link @(inEvents && !isHome ? "active" : null)" aria-current="@(inEvents && !isHome && currentAction == "Index" ? "page" : null)" href="~/Events">Events</a></li>
-                        }
-                        <li class="nav-item"><a class="nav-link @(currentController == "Info" ? "active" : null)" aria-current="@(currentController == "Info" && currentAction == "Faq" ? "page" : null)" asp-controller="Info" asp-action="Faq">Help</a></li>
-                    </ul>
-                    <ul class="navbar-nav cci-navbar-auth align-items-lg-center">
-                        <li class="nav-item"><a class="nav-link" asp-controller="Auth" asp-action="Login">Log in</a></li>
-                        <li class="nav-item"><a class="btn btn-cci-gold" asp-controller="Auth" asp-action="Register">Register</a></li>
-                    </ul>
-                </div>
-            </div>
-        </nav>
-    </header>
+    <partial name="_PublicHeader" model="brandHref" />
 
     <main id="main-content" class="@mainClass" tabindex="-1">
         <partial name="_FlashToasts" />
@@ -253,25 +262,8 @@ else
                         <section aria-labelledby="footer-account">
                             <h2 id="footer-account">Account</h2>
                             <ul>
-                                @if (isAdmin)
-                                {
-                                    <li><a asp-controller="Admin" asp-action="Index">Admin dashboard</a></li>
-                                }
-                                else if (isOrg)
-                                {
-                                    <li><a asp-controller="Organizations" asp-action="Manage">Organizer workspace</a></li>
-                                }
-                                else if (isStudent)
-                                {
-                                    <li><a asp-controller="Registrations" asp-action="Mine">My registrations</a></li>
-                                    <li><a asp-controller="Bookmarks" asp-action="Mine">Saved events</a></li>
-                                    <li><a asp-controller="Bookmarks" asp-action="Schedule">Calendar</a></li>
-                                }
-                                else
-                                {
-                                    <li><a asp-controller="Auth" asp-action="Login">Log in</a></li>
-                                    <li><a asp-controller="Auth" asp-action="Register">Create an account</a></li>
-                                }
+                                <li><a asp-controller="Auth" asp-action="Login">Log in</a></li>
+                                <li><a asp-controller="Auth" asp-action="Register">Create an account</a></li>
                             </ul>
                         </section>
                         <section aria-labelledby="footer-support">
