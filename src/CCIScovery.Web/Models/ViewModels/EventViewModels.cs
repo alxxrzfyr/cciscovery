@@ -83,6 +83,4 @@ public sealed class EventDetailViewModel
     public bool IsBookmarked { get; init; }
 
     public int RemainingSeats => EventCapacityCalculator.RemainingSeats(Capacity, ConfirmedRegistrations);
-    public int PercentFilled =>
-        Capacity <= 0 ? 0 : Math.Clamp((int)((long)ConfirmedRegistrations * 100 / Capacity), 0, 100);
 }

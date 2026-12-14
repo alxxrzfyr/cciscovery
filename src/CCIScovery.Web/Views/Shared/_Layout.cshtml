@@ -7,7 +7,6 @@
     var isOrg = User.IsInRole(AppRoles.Organization);
     var isStudent = User.IsInRole(AppRoles.Student);
     var isSignedIn = User.Identity?.IsAuthenticated == true;
-    var canBrowseEvents = !isAdmin && !isOrg;
     var brandHref = isAdmin
         ? Url.Action("Index", "Admin")
         : isOrg
@@ -15,7 +14,6 @@
             : isStudent
                 ? Url.Content("~/Events")
                 : Url.Content("~/");
-    var inEvents = currentController == "Events";
     var isAccountForm = currentController == "Auth" && currentAction is "Login" or "Register";
     var isRegister = isAccountForm && currentAction == "Register";
     var useAppShell = isSignedIn && !isAccountForm;

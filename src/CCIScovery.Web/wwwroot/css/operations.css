@@ -1,9 +1,5 @@
-.cci-admin-shell {
-  align-items: start;
-  gap: 0.875rem;
-}
 
-.cci-admin-shell .cci-admin-sidebar,
+
 .cci-admin-content,
 .cci-operations-panel {
   min-width: 0;
@@ -19,39 +15,6 @@
 
 .cci-admin-content {
   container-type: inline-size;
-}
-
-.cci-admin-shell .cci-admin-sidebar {
-  padding: 0.75rem;
-}
-
-.cci-admin-nav-title {
-  margin: 0.25rem 0.625rem 0.5rem;
-  color: var(--cci-text-muted);
-  font-size: 0.8125rem;
-  font-weight: 650;
-}
-
-.cci-admin-shell .cci-admin-sidebar ul {
-  margin-top: 0;
-}
-
-.cci-admin-shell .cci-admin-sidebar a {
-  padding-inline: 0.625rem;
-  border-radius: 0.5rem;
-  color: var(--cci-text-secondary);
-  font-weight: 550;
-}
-
-.cci-admin-shell .cci-admin-sidebar a:hover {
-  background: var(--cci-surface-raised);
-  color: var(--cci-text);
-}
-
-.cci-admin-shell .cci-admin-sidebar a[aria-current="page"] {
-  background: var(--cci-surface-active);
-  color: var(--cci-text-strong);
-  font-weight: 600;
 }
 
 .cci-operations-head {
@@ -427,19 +390,8 @@
 }
 
 @media (min-width: 992px) {
-  .cci-area-admin .cci-admin-shell {
-    grid-template-columns: clamp(11rem, 16vw, 14rem) minmax(0, 1fr);
-  }
 
-  .cci-admin-shell .cci-admin-sidebar {
-    align-self: stretch;
-    max-block-size: 36rem;
-    padding: 1rem;
-  }
 
-  .cci-admin-shell .cci-admin-sidebar ul {
-    grid-template-columns: minmax(0, 1fr);
-  }
 
   .cci-organizer-event > :first-child {
     flex: 1 1 15rem;

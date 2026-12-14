@@ -5,7 +5,6 @@ using CCIScovery.Tests.Infrastructure;
 using CCIScovery.Web.Data;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;

@@ -374,76 +374,7 @@
   object-fit: cover;
 }
 
-.cci-tile-print .cci-tile-face {
-  filter: saturate(0.9) brightness(0.88);
-}
-
-.cci-tile-tag {
-  position: absolute;
-  z-index: 2;
-  inset-block-start: calc(100% + 0.625rem);
-  inset-inline-start: 0.125rem;
-  display: grid;
-  gap: 0.125rem;
-  inline-size: max-content;
-  max-inline-size: 15rem;
-  padding: 0.5rem 0.75rem 0.5625rem;
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-radius: 0.75rem;
-  background: rgb(18 18 18 / 92%);
-  box-shadow: 0 0.75rem 1.5rem rgb(3 6 14 / 45%);
-  color: var(--hero-chalk);
-  font-size: 0.8125rem;
-  line-height: 1.25;
-  text-align: start;
-  opacity: 0;
-  transition: opacity 180ms var(--cci-ease);
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
 /* Tiles near the bottom edge show their caption above instead. */
-.cci-slot-1 .cci-tile-tag,
-.cci-slot-5 .cci-tile-tag,
-.cci-slot-10 .cci-tile-tag {
-  inset-block: auto calc(100% + 0.625rem);
-}
-
-.cci-slot-1 .cci-tile-tag,
-.cci-slot-3 .cci-tile-tag {
-  inset-inline-start: 3rem;
-}
-
-.cci-tile-tag strong {
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cci-tile-tag small {
-  color: var(--cci-text-secondary);
-  font-size: 0.75rem;
-}
-
-.cci-tile:focus-visible .cci-tile-tag {
-  opacity: 1;
-}
-
-@media (hover: hover) {
-  .cci-tile:hover .cci-tile-tag {
-    opacity: 1;
-  }
-
-  .cci-tile-print:hover .cci-tile-face {
-    filter: none;
-  }
-}
-
-.cci-tile-print:focus-visible .cci-tile-face {
-  filter: none;
-}
 
 /* Depth: the smaller outer tiles sit back, slightly softer, so the headline holds the focus. */
 .cci-slot-3 .cci-tile-face,
@@ -619,8 +550,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cci-tile-face,
-  .cci-tile-tag {
+  .cci-tile-face {
     transition: none;
   }
 }
@@ -1386,24 +1316,6 @@
 }
 
 /* ---------- Shared bits ---------- */
-.cci-ev-eyebrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.375rem;
-  margin: 0;
-  color: var(--cci-text-muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.cci-ev-host {
-  margin: 0;
-  color: var(--cci-text-secondary);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
 
 .cci-ev-link {
   color: inherit;
@@ -1420,25 +1332,6 @@
 
 .cci-ev-link:focus-visible {
   outline: none;
-}
-
-.cci-ev-seats {
-  color: var(--cci-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.cci-ev-seats.is-full {
-  color: var(--cci-warning-text);
-}
-
-.cci-ev-note {
-  color: var(--cci-text-muted);
-  font-size: 0.75rem;
-}
-
-.cci-ev-note.is-registered {
-  color: var(--cci-success-text);
-  font-weight: 500;
 }
 
 /* ---------- Student actions (bookmark + register) ---------- */
@@ -2384,7 +2277,6 @@
   }
 }
 
-
 /* ---------- Hero tiles: decorative showcase only (no links, no hover) ---------- */
 .cci-campus-gallery,
 .cci-campus-gallery * {
@@ -2433,7 +2325,6 @@
 .cci-tile-delay-9 {
   --i: 9;
 }
-
 
 /* ---------- Event details (B3) on desktop: centre the block in the space below the bar ----------
    The public <main> and the signed-in .cci-app-content both grow to fill the viewport, so making
