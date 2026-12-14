@@ -148,3 +148,12 @@ jobs:
           echo "GET /Admin -> HTTP $admin_status"
           [ "$admin_status" = "302" ]
           echo "$admin_headers" | grep -qi '^location:.*\/Auth\/Login'
+
+          if [[ "$BASE_URL" == https://* ]]; then
+            HTTP_URL="http://${BASE_URL#https://}"
+            http_headers=$(curl --silent --show-error --dump-header - --output /dev/null "${HTTP_URL}/Auth/Login")
+            http_status=$(echo "$http_headers" | awk 'NR==1 {print $2}')
+            echo "GET ${HTTP_URL}/Auth/Login -> HTTP $http_status"
+            [[ "$http_status" == "301" || "$http_status" == "307" || "$http_status" == "308" ]]
+            echo "$http_headers" | grep -qi '^location:[[:space:]]*https://'
+          fi
