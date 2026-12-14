@@ -94,4 +94,37 @@ public sealed class CloudReadinessTests
         var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
+
+    [Theory]
+    [InlineData("/Auth/Login")]
+    [InlineData("/Auth/Register")]
+    public async Task Forwarded_http_request_on_public_host_redirects_to_https_before_antiforgery(string path)
+    {
+        using var factory = CCIScoveryWebApplicationFactory.CreateWithConfiguration(
+            new Dictionary<string, string?>
+            {
+                ["Security:ForceHttpsRedirection"] = "true",
+                ["Security:TrustAllForwardedHeaders"] = "true",
+                ["AllowedHosts"] = "localhost;cciscovery.azurewebsites.net",
+            }
+        );
+        using var client = factory.CreateNoRedirectClient();
+
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Get, path);
+        httpRequest.Headers.Host = "cciscovery.azurewebsites.net";
+        httpRequest.Headers.Add("X-Forwarded-Proto", "http");
+        httpRequest.Headers.Add("X-Forwarded-For", "203.0.113.10");
+
+        using var redirectResponse = await client.SendAsync(httpRequest);
+        Assert.Equal(HttpStatusCode.PermanentRedirect, redirectResponse.StatusCode);
+        Assert.Equal($"https://cciscovery.azurewebsites.net{path}", redirectResponse.Headers.Location?.OriginalString);
+
+        using var httpsRequest = new HttpRequestMessage(HttpMethod.Get, path);
+        httpsRequest.Headers.Host = "cciscovery.azurewebsites.net";
+        httpsRequest.Headers.Add("X-Forwarded-Proto", "https");
+        httpsRequest.Headers.Add("X-Forwarded-For", "203.0.113.10");
+
+        using var okResponse = await client.SendAsync(httpsRequest);
+        Assert.Equal(HttpStatusCode.OK, okResponse.StatusCode);
+    }
 }
