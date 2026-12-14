@@ -60,4 +60,26 @@ public sealed class PhilippineTimeTests
         Assert.Equal(new DateTime(2026, 12, 14, 10, 30, 0, DateTimeKind.Utc), normalUtc);
         Assert.Equal(DateTimeKind.Utc, normalUtc.Kind);
     }
+
+    [Fact]
+    public void ToLocal_and_TryToUtc_preserve_year_rollover_and_min_max_boundaries()
+    {
+        var rolloverUtc = new DateTime(2026, 12, 31, 18, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(new DateTime(2027, 1, 1, 2, 0, 0, DateTimeKind.Unspecified), PhilippineTime.ToLocal(rolloverUtc));
+
+        Assert.Equal(
+            new DateTime(1, 1, 1, 8, 0, 0, DateTimeKind.Unspecified),
+            PhilippineTime.ToLocal(DateTime.MinValue)
+        );
+
+        var justBelowBoundary = DateTime.SpecifyKind(DateTime.MaxValue.AddHours(-8).AddTicks(-1), DateTimeKind.Utc);
+        Assert.Equal(
+            DateTime.SpecifyKind(justBelowBoundary.AddHours(8), DateTimeKind.Unspecified),
+            PhilippineTime.ToLocal(justBelowBoundary)
+        );
+
+        Assert.False(PhilippineTime.TryToUtc(new DateTime(1, 1, 1, 7, 59, 59).AddTicks(9_999_999), out _));
+        Assert.True(PhilippineTime.TryToUtc(DateTime.MaxValue, out var maxUtc));
+        Assert.Equal(DateTimeKind.Utc, maxUtc.Kind);
+    }
 }

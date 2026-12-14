@@ -21,7 +21,17 @@ public sealed class ProfileTests
     public async Task Public_discovery_uses_the_same_board_without_student_actions(string url)
     {
         using var factory = new CCIScoveryWebApplicationFactory();
+        using var organizer = factory.CreateNoRedirectClient();
+        using var student = factory.CreateNoRedirectClient();
         using var visitor = factory.CreateNoRedirectClient();
+
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        await UploadAsync(organizer, "/Organizations/Profile", "/Organizations/Logo", Picture);
+
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var studentHtml = await student.GetStringAsync("/Events");
+        Assert.Contains("/Profile/Logos/", studentHtml);
+
         var html = await visitor.GetStringAsync(url);
         Assert.Contains("cci-board-card", html);
         Assert.Contains("cci-board-details", html);
@@ -57,7 +67,14 @@ public sealed class ProfileTests
         };
         var response = await student.PostFormAsync("/Profile", fields, "/Profile");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Contains("Updated Student", await student.GetStringAsync("/Profile"));
+        var profileHtml = await student.GetStringAsync("/Profile");
+        Assert.Contains("Updated Student", profileHtml);
+        Assert.Contains("Student profile updated.", profileHtml);
+
+        fields["FullName"] = new string('A', 121);
+        using var overLengthResponse = await student.PostFormAsync("/Profile", fields, "/Profile");
+        Assert.Equal(HttpStatusCode.OK, overLengthResponse.StatusCode);
+
         fields["FullName"] = " ";
         response = await student.PostFormAsync("/Profile", fields, "/Profile");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -146,6 +163,9 @@ public sealed class ProfileTests
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.False(first.Headers.CacheControl?.NoStore ?? false);
         Assert.True(first.Headers.CacheControl?.Private);
+        Assert.True(first.Headers.CacheControl?.NoCache);
+        Assert.True(first.Headers.CacheControl?.MustRevalidate);
+        Assert.Contains("Cookie", first.Headers.Vary);
         Assert.NotNull(first.Headers.ETag);
         Assert.NotNull(first.Content.Headers.LastModified);
 
@@ -157,6 +177,149 @@ public sealed class ProfileTests
         // The page itself is never cached; only the image revalidates.
         using var page = await student.GetAsync("/Profile");
         Assert.True(page.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public async Task Replacing_image_across_formats_updates_content_type_and_invalidates_old_etag()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        var jpegBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01 };
+        var webpBytes = "RIFF\x12\x00\x00\x00WEBP"u8.ToArray();
+
+        await UploadAsync(student, "/Profile", "/Profile/Photo", Picture, "image/png", "avatar.png");
+        using var pngResponse = await student.GetAsync("/Profile/Photo");
+        Assert.Equal("image/png", pngResponse.Content.Headers.ContentType?.MediaType);
+        var pngTag = pngResponse.Headers.ETag!;
+
+        await UploadAsync(student, "/Profile", "/Profile/Photo", jpegBytes, "image/jpeg", "avatar.jpg");
+        using var staleCheck = new HttpRequestMessage(HttpMethod.Get, "/Profile/Photo");
+        staleCheck.Headers.IfNoneMatch.Add(pngTag);
+        using var jpegResponse = await student.SendAsync(staleCheck);
+        Assert.Equal(HttpStatusCode.OK, jpegResponse.StatusCode);
+        Assert.Equal("image/jpeg", jpegResponse.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(jpegBytes, await jpegResponse.Content.ReadAsByteArrayAsync());
+
+        await UploadAsync(student, "/Profile", "/Profile/Photo", webpBytes, "image/webp", "avatar.webp");
+        using var webpResponse = await student.GetAsync("/Profile/Photo");
+        Assert.Equal("image/webp", webpResponse.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(webpBytes, await webpResponse.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task Removing_photo_before_any_upload_succeeds_cleanly()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        using var removeResponse = await student.PostFormAsync(
+            "/Profile/Photo",
+            new Dictionary<string, string> { ["remove"] = "true" },
+            "/Profile"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, removeResponse.StatusCode);
+        var html = await student.GetStringAsync("/Profile");
+        Assert.Contains("Photo removed.", html);
+        Assert.DoesNotContain("could not be updated", html);
+    }
+
+    [Fact]
+    public async Task Student_photos_and_organization_logos_are_isolated_across_accounts()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var studentA = factory.CreateNoRedirectClient();
+        using var studentB = factory.CreateNoRedirectClient();
+        using var orgA = factory.CreateNoRedirectClient();
+        using var orgB = factory.CreateNoRedirectClient();
+
+        await studentA.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        await studentB.PostFormAsync(
+            "/Auth/Register",
+            new Dictionary<string, string>
+            {
+                ["FullName"] = "Second Student",
+                ["Email"] = "second.student@iskolarngbayan.pup.edu.ph",
+                ["Password"] = "StudentPass!234",
+                ["ConfirmPassword"] = "StudentPass!234",
+                ["AcceptTerms"] = "true",
+            },
+            "/Auth/Register"
+        );
+
+        await UploadAsync(studentA, "/Profile", "/Profile/Photo", Picture);
+        Assert.Equal(HttpStatusCode.NotFound, (await studentB.GetAsync("/Profile/Photo")).StatusCode);
+
+        var jpegBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01 };
+        await UploadAsync(studentB, "/Profile", "/Profile/Photo", jpegBytes, "image/jpeg", "b.jpg");
+        Assert.Equal(Picture, await studentA.GetByteArrayAsync("/Profile/Photo"));
+        Assert.Equal(jpegBytes, await studentB.GetByteArrayAsync("/Profile/Photo"));
+
+        await studentB.PostFormAsync(
+            "/Profile/Photo",
+            new Dictionary<string, string> { ["remove"] = "true" },
+            "/Profile"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, (await studentB.GetAsync("/Profile/Photo")).StatusCode);
+        Assert.Equal(Picture, await studentA.GetByteArrayAsync("/Profile/Photo"));
+
+        // Two-organization logo isolation
+        int gdgId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            gdgId = await db.Organizations.Where(o => o.ShortCode == "GDG").Select(o => o.OrganizationId).SingleAsync();
+        }
+        await orgB.PostFormAsync(
+            "/Auth/Register",
+            new Dictionary<string, string>
+            {
+                ["FullName"] = "GDG Organizer",
+                ["Email"] = "gdg.org@iskolarngbayan.pup.edu.ph",
+                ["Password"] = "OrgPass!234",
+                ["ConfirmPassword"] = "OrgPass!234",
+                ["AcceptTerms"] = "true",
+            },
+            "/Auth/Register"
+        );
+        using (var admin = factory.CreateNoRedirectClient())
+        {
+            await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var gdgUserId = await db
+                .Users.Where(u => u.Email == "gdg.org@iskolarngbayan.pup.edu.ph")
+                .Select(u => u.Id)
+                .SingleAsync();
+            await admin.PostFormAsync(
+                "/Admin/Users/SetRole",
+                new Dictionary<string, string>
+                {
+                    ["userId"] = gdgUserId.ToString(CultureInfo.InvariantCulture),
+                    ["role"] = "Organization",
+                    ["organizationId"] = gdgId.ToString(CultureInfo.InvariantCulture),
+                },
+                "/Admin/Users"
+            );
+        }
+        using var orgBClient = factory.CreateNoRedirectClient();
+        await orgBClient.LoginAsync("gdg.org@iskolarngbayan.pup.edu.ph", "OrgPass!234");
+        await orgA.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        await UploadAsync(orgA, "/Organizations/Profile", "/Organizations/Logo", Picture);
+        Assert.Equal(HttpStatusCode.NotFound, (await orgBClient.GetAsync("/Organizations/Logo")).StatusCode);
+        await UploadAsync(
+            orgBClient,
+            "/Organizations/Profile",
+            "/Organizations/Logo",
+            jpegBytes,
+            "image/jpeg",
+            "gdg.jpg"
+        );
+        Assert.Equal(Picture, await orgA.GetByteArrayAsync("/Organizations/Logo"));
+        Assert.Equal(jpegBytes, await orgBClient.GetByteArrayAsync("/Organizations/Logo"));
     }
 
     [Fact]
@@ -183,7 +346,22 @@ public sealed class ProfileTests
     {
         using var factory = new CCIScoveryWebApplicationFactory();
         using var student = factory.CreateNoRedirectClient();
+        using var otherStudent = factory.CreateNoRedirectClient();
+
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        await otherStudent.PostFormAsync(
+            "/Auth/Register",
+            new Dictionary<string, string>
+            {
+                ["FullName"] = "Other Rate Student",
+                ["Email"] = "other.rate@iskolarngbayan.pup.edu.ph",
+                ["Password"] = "StudentPass!234",
+                ["ConfirmPassword"] = "StudentPass!234",
+                ["AcceptTerms"] = "true",
+            },
+            "/Auth/Register"
+        );
+
         for (var upload = 0; upload < 10; upload++)
         {
             await UploadAsync(student, "/Profile", "/Profile/Photo", Picture);
@@ -200,6 +378,9 @@ public sealed class ProfileTests
         using var limited = await student.PostAsync("/Profile/Photo", content);
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.True(limited.Headers.Contains("Retry-After"));
+
+        // Another signed-in student is not affected by the first student's quota.
+        await UploadAsync(otherStudent, "/Profile", "/Profile/Photo", Picture);
     }
 
     [Fact]
@@ -270,14 +451,22 @@ public sealed class ProfileTests
         Assert.Equal(programCode, account.ProgramCode);
     }
 
-    private static async Task UploadAsync(HttpClient client, string page, string path, byte[] bytes)
+    private static async Task UploadAsync(
+        HttpClient client,
+        string page,
+        string path,
+        byte[] bytes,
+        string contentType = "image/png",
+        string fileName = "sample.png"
+    )
     {
         using var content = new MultipartFormDataContent();
         content.Add(new StringContent(await client.GetAntiforgeryTokenAsync(page)), "__RequestVerificationToken");
         content.Add(new StringContent("99999"), "OrganizationId");
         var image = new ByteArrayContent(bytes);
-        image.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-        content.Add(image, "image", "sample.png");
-        Assert.Equal(HttpStatusCode.Redirect, (await client.PostAsync(path, content)).StatusCode);
+        image.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        content.Add(image, "image", fileName);
+        using var response = await client.PostAsync(path, content);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
     }
 }

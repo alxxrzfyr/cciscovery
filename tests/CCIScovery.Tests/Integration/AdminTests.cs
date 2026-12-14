@@ -880,6 +880,42 @@ public sealed class AdminTests
         );
     }
 
+    [Fact]
+    public async Task EventDetails_enforces_404_moderation_actions_and_returnScope_normalization()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/Admin/Events/Details/2147483647")).StatusCode);
+
+        var now = DateTime.UtcNow;
+        var pendingId = await AddEventAsync(
+            factory,
+            "AD Pending Detail",
+            EventStatus.PendingApproval,
+            now.AddDays(5),
+            2
+        );
+        var draftId = await AddEventAsync(factory, "AD Draft Detail", EventStatus.Draft, now.AddDays(6), 2);
+
+        var pendingHtml = await GetHtmlAsync(admin, $"/Admin/Events/Details/{pendingId}?returnScope=pending");
+        Assert.Contains($"/Admin/Events/Approve/{pendingId}", pendingHtml);
+        Assert.Contains($"/Admin/Events/Return/{pendingId}", pendingHtml);
+        Assert.Contains("href=\"/Admin/Events/Pending\"", pendingHtml);
+
+        var draftHtml = await GetHtmlAsync(admin, $"/Admin/Events/Details/{draftId}?returnScope=upcoming");
+        Assert.DoesNotContain($"/Admin/Events/Approve/{draftId}", draftHtml);
+        Assert.DoesNotContain($"/Admin/Events/Return/{draftId}", draftHtml);
+        Assert.Contains("Read-only administrator view", draftHtml);
+        Assert.Contains("href=\"/Admin/Events/Approved?scope=upcoming\"", draftHtml);
+
+        // Unknown / malicious returnScope falls back safely.
+        var evilHtml = await GetHtmlAsync(admin, $"/Admin/Events/Details/{draftId}?returnScope=https://evil.example");
+        Assert.DoesNotContain("evil.example", evilHtml);
+        Assert.Contains("href=\"/Admin/Events/Approved\"", evilHtml);
+    }
+
     private static async Task<string> GetHtmlAsync(HttpClient client, string url)
     {
         var response = await client.GetAsync(url);

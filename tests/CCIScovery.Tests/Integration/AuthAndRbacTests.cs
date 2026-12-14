@@ -295,6 +295,53 @@ public sealed class AuthAndRbacTests(CCIScoveryWebApplicationFactory factory)
         Assert.Equal("/Admin", response.Headers.Location!.OriginalString);
     }
 
+    [Theory]
+    [InlineData(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword, "/Profile", "/Profile")]
+    [InlineData(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword, "/Admin", "/Events")]
+    [InlineData(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword, "/EventsFake", "/Events")]
+    [InlineData(
+        DemoDataSeeder.OrganizerEmail,
+        DemoDataSeeder.OrganizerPassword,
+        "/Organizations/Profile",
+        "/Organizations/Profile"
+    )]
+    [InlineData(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword, "/Events", "/Organizations/Manage")]
+    [InlineData(
+        DemoDataSeeder.OrganizerEmail,
+        DemoDataSeeder.OrganizerPassword,
+        "/OrganizationsEvil",
+        "/Organizations/Manage"
+    )]
+    [InlineData(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword, "/Admin/Users", "/Admin/Users")]
+    [InlineData(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword, "/AdminEvil", "/Admin")]
+    public async Task Login_filters_return_urls_by_role_and_prefix_boundary(
+        string email,
+        string password,
+        string returnUrl,
+        string expectedLocation
+    )
+    {
+        var client = factory.CreateNoRedirectClient();
+        var encoded = Uri.EscapeDataString(returnUrl);
+        var token = await client.GetAntiforgeryTokenAsync($"/Auth/Login?returnUrl={encoded}");
+
+        using var response = await client.PostAsync(
+            $"/Auth/Login?returnUrl={encoded}",
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["Email"] = email,
+                    ["Password"] = password,
+                    ["ReturnUrl"] = returnUrl,
+                    ["__RequestVerificationToken"] = token,
+                }
+            )
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(expectedLocation, response.Headers.Location!.OriginalString);
+    }
+
     [Fact]
     public async Task Direct_error_page_request_returns_internal_server_error_status()
     {

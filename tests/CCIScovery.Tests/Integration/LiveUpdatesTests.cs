@@ -71,35 +71,43 @@ public sealed class LiveUpdatesTests
             HttpCompletionOption.ResponseHeadersRead,
             sseCts.Token
         );
-        Assert.Equal(HttpStatusCode.OK, streamResponse.StatusCode);
-        Assert.Equal("text/event-stream", streamResponse.Content.Headers.ContentType?.MediaType);
+        try
+        {
+            Assert.Equal(HttpStatusCode.OK, streamResponse.StatusCode);
+            Assert.Equal("text/event-stream", streamResponse.Content.Headers.ContentType?.MediaType);
+            Assert.True(streamResponse.Headers.CacheControl?.NoCache);
+            Assert.True(streamResponse.Headers.CacheControl?.NoStore);
+            Assert.Equal("no", string.Join(",", streamResponse.Headers.GetValues("X-Accel-Buffering")));
 
-        await using var stream = await streamResponse.Content.ReadAsStreamAsync(sseCts.Token);
-        using var reader = new StreamReader(stream);
+            await using var stream = await streamResponse.Content.ReadAsStreamAsync(sseCts.Token);
+            using var reader = new StreamReader(stream);
 
-        var initialFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
-        Assert.Equal(studentBefore.Version, initialFrame.Version);
+            var initialFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
+            Assert.Equal(studentBefore.Version, initialFrame.Version);
 
-        // Admin approves the event while the Student SSE stream is open.
-        var approveResponse = await admin.PostFormAsync(
-            $"/Admin/Events/Approve/{pendingEventId}",
-            new Dictionary<string, string>(),
-            tokenFromPage: "/Admin/Events/Pending"
-        );
-        Assert.Equal(HttpStatusCode.Redirect, approveResponse.StatusCode);
+            // Admin approves the event while the Student SSE stream is open.
+            using var approveResponse = await admin.PostFormAsync(
+                $"/Admin/Events/Approve/{pendingEventId}",
+                new Dictionary<string, string>(),
+                tokenFromPage: "/Admin/Events/Pending"
+            );
+            Assert.Equal(HttpStatusCode.Redirect, approveResponse.StatusCode);
 
-        // Student SSE stream receives the live push immediately without polling.
-        var pushedFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
-        Assert.True(pushedFrame.Version > initialFrame.Version);
+            // Student SSE stream receives the live push immediately without polling.
+            var pushedFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
+            Assert.True(pushedFrame.Version > initialFrame.Version);
 
-        // Organization live version also bumped immediately, and public discovery already shows the event.
-        var orgAfter = await GetVersionAsync(organizer);
-        Assert.True(orgAfter.Version > orgBefore.Version);
+            // Organization live version also bumped immediately, and public discovery already shows the event.
+            var orgAfter = await GetVersionAsync(organizer);
+            Assert.True(orgAfter.Version > orgBefore.Version);
 
-        var discoveryHtml = await student.GetStringAsync("/Events", sseCts.Token);
-        Assert.Contains("Realtime Approval Push Event", discoveryHtml, StringComparison.Ordinal);
-
-        await sseCts.CancelAsync();
+            var discoveryHtml = await student.GetStringAsync("/Events", sseCts.Token);
+            Assert.Contains("Realtime Approval Push Event", discoveryHtml, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await sseCts.CancelAsync();
+        }
     }
 
     [Fact]
@@ -130,7 +138,7 @@ public sealed class LiveUpdatesTests
         var before = await GetVersionAsync(student);
         Assert.True(before.Authenticated);
 
-        var setRoleResponse = await admin.PostFormAsync(
+        using var setRoleResponse = await admin.PostFormAsync(
             "/Admin/Users/SetRole",
             new Dictionary<string, string>
             {
@@ -146,12 +154,146 @@ public sealed class LiveUpdatesTests
         var after = await GetVersionAsync(student);
         Assert.False(after.Authenticated);
         Assert.Equal(string.Empty, after.Role);
+
+        // Re-logging in within the 2-minute revocation window must immediately report authenticated=true (no reload loop).
+        using var freshClient = factory.CreateNoRedirectClient();
+        await freshClient.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var relogged = await GetVersionAsync(freshClient);
+        Assert.True(relogged.Authenticated);
+        Assert.Equal(AppRoles.Organization, relogged.Role);
+    }
+
+    [Fact]
+    public async Task Logout_then_immediate_relogin_does_not_mark_new_session_unauthenticated()
+    {
+        await using var factory = new CCIScoveryWebApplicationFactory();
+        using var student = factory.CreateNoRedirectClient();
+
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        using var logoutResponse = await student.PostFormAsync(
+            "/Auth/Logout",
+            new Dictionary<string, string>(),
+            "/Events"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, logoutResponse.StatusCode);
+
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var snapshot = await GetVersionAsync(student);
+        Assert.True(snapshot.Authenticated);
+        Assert.Equal(AppRoles.Student, snapshot.Role);
+    }
+
+    [Fact]
+    public async Task Open_sse_stream_pushes_revocation_and_closes_when_role_changes()
+    {
+        await using var factory = new CCIScoveryWebApplicationFactory();
+        using var admin = factory.CreateNoRedirectClient();
+        using var student = factory.CreateNoRedirectClient();
+
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        int studentId;
+        int orgId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            studentId = await db
+                .Users.Where(u => u.Email == DemoDataSeeder.StudentEmail)
+                .Select(u => u.Id)
+                .SingleAsync();
+            orgId = await db
+                .Organizations.Where(o => o.ShortCode == "AWSCC")
+                .Select(o => o.OrganizationId)
+                .SingleAsync();
+        }
+
+        using var sseCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var streamRequest = new HttpRequestMessage(HttpMethod.Get, "/live/stream");
+        using var streamResponse = await student.SendAsync(
+            streamRequest,
+            HttpCompletionOption.ResponseHeadersRead,
+            sseCts.Token
+        );
+        try
+        {
+            await using var stream = await streamResponse.Content.ReadAsStreamAsync(sseCts.Token);
+            using var reader = new StreamReader(stream);
+
+            var initialFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
+            Assert.True(initialFrame.Authenticated);
+            Assert.Equal(AppRoles.Student, initialFrame.Role);
+
+            using var setRoleResponse = await admin.PostFormAsync(
+                "/Admin/Users/SetRole",
+                new Dictionary<string, string>
+                {
+                    ["userId"] = studentId.ToString(CultureInfo.InvariantCulture),
+                    ["role"] = AppRoles.Organization,
+                    ["organizationId"] = orgId.ToString(CultureInfo.InvariantCulture),
+                },
+                tokenFromPage: "/Admin/Users"
+            );
+            Assert.Equal(HttpStatusCode.Redirect, setRoleResponse.StatusCode);
+
+            var revokedFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
+            Assert.False(revokedFrame.Authenticated);
+            Assert.Equal(string.Empty, revokedFrame.Role);
+
+            // Stream must terminate cleanly after pushing revocation (trailing SSE blank line, then EOF).
+            Assert.Equal(string.Empty, await reader.ReadLineAsync(sseCts.Token));
+            Assert.Null(await reader.ReadLineAsync(sseCts.Token));
+        }
+        finally
+        {
+            await sseCts.CancelAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Anonymous_and_admin_live_versions_respect_scope_isolation_and_rate_limits()
+    {
+        await using var factory = new CCIScoveryWebApplicationFactory();
+        using var anon = factory.CreateNoRedirectClient();
+        using var admin = factory.CreateNoRedirectClient();
+
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+
+        var anonSnapshot = await GetVersionAsync(anon);
+        Assert.False(anonSnapshot.Authenticated);
+        Assert.Equal(string.Empty, anonSnapshot.Role);
+
+        var adminBefore = await GetVersionAsync(admin);
+        Assert.True(adminBefore.Authenticated);
+        Assert.Equal(AppRoles.Administrator, adminBefore.Role);
+
+        // Registering a new student bumps Admin version without bumping anonymous events version.
+        using var guest = factory.CreateNoRedirectClient();
+        using var registerResponse = await guest.PostFormAsync(
+            "/Auth/Register",
+            new Dictionary<string, string>
+            {
+                ["FullName"] = "Live Scope Student",
+                ["Email"] = "livescope@iskolarngbayan.pup.edu.ph",
+                ["Password"] = "StudentPass!234",
+                ["ConfirmPassword"] = "StudentPass!234",
+                ["AcceptTerms"] = "true",
+            },
+            tokenFromPage: "/Auth/Register"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, registerResponse.StatusCode);
+
+        var anonAfter = await GetVersionAsync(anon);
+        var adminAfter = await GetVersionAsync(admin);
+        Assert.Equal(anonSnapshot.Version, anonAfter.Version);
+        Assert.True(adminAfter.Version > adminBefore.Version);
     }
 
     private static async Task<LiveSnapshotPayload> GetVersionAsync(HttpClient client)
     {
-        var response = await client.GetAsync("/live/version");
+        using var response = await client.GetAsync("/live/version");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
         var json = await response.Content.ReadAsStringAsync();
         return JsonSerializer.Deserialize<LiveSnapshotPayload>(json, JsonOptions)!;
     }
