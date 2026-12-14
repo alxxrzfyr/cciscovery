@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
 using CCIScovery.Tests.Infrastructure;
 using CCIScovery.Web.Data;
 using Microsoft.EntityFrameworkCore;
@@ -79,7 +80,8 @@ public sealed class ProfileTests
         await UploadAsync(student, "/Profile", path, Picture);
         await UploadAsync(student, "/Profile", path, "incorrect signature"u8.ToArray());
         var photo = await student.GetAsync(path);
-        Assert.True(photo.Headers.CacheControl?.NoStore);
+        Assert.False(photo.Headers.CacheControl?.NoStore ?? false);
+        Assert.True(photo.Headers.CacheControl?.Private);
         Assert.Equal(Picture, await photo.Content.ReadAsByteArrayAsync());
         Assert.Contains("Remove photo", await student.GetStringAsync("/Profile"));
         await student.PostFormAsync(path, new Dictionary<string, string> { ["remove"] = "true" }, "/Profile");
@@ -130,6 +132,142 @@ public sealed class ProfileTests
         Assert.Equal(HttpStatusCode.BadRequest, (await student.PostAsync("/Profile", null)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await student.PostAsync("/Profile/Photo", null)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await organizer.PostAsync("/Organizations/Logo", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Photo_is_revalidated_with_an_etag_instead_of_downloaded_on_every_view()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        await UploadAsync(student, "/Profile", "/Profile/Photo", Picture);
+
+        using var first = await student.GetAsync("/Profile/Photo");
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.False(first.Headers.CacheControl?.NoStore ?? false);
+        Assert.True(first.Headers.CacheControl?.Private);
+        Assert.NotNull(first.Headers.ETag);
+        Assert.NotNull(first.Content.Headers.LastModified);
+
+        using var conditional = new HttpRequestMessage(HttpMethod.Get, "/Profile/Photo");
+        conditional.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+        using var second = await student.SendAsync(conditional);
+        Assert.Equal(HttpStatusCode.NotModified, second.StatusCode);
+
+        // The page itself is never cached; only the image revalidates.
+        using var page = await student.GetAsync("/Profile");
+        Assert.True(page.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public async Task Photo_can_be_replaced_and_removed_while_a_previous_read_has_finished()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            await UploadAsync(student, "/Profile", "/Profile/Photo", Picture);
+            Assert.Equal(Picture, await student.GetByteArrayAsync("/Profile/Photo"));
+        }
+        await student.PostFormAsync(
+            "/Profile/Photo",
+            new Dictionary<string, string> { ["remove"] = "true" },
+            "/Profile"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync("/Profile/Photo")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Profile_image_uploads_are_rate_limited_per_user()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        for (var upload = 0; upload < 10; upload++)
+        {
+            await UploadAsync(student, "/Profile", "/Profile/Photo", Picture);
+        }
+
+        using var content = new MultipartFormDataContent();
+        content.Add(
+            new StringContent(await student.GetAntiforgeryTokenAsync("/Profile")),
+            "__RequestVerificationToken"
+        );
+        var image = new ByteArrayContent(Picture);
+        image.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        content.Add(image, "image", "sample.png");
+        using var limited = await student.PostAsync("/Profile/Photo", content);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.True(limited.Headers.Contains("Retry-After"));
+    }
+
+    [Fact]
+    public async Task Blank_optional_profile_fields_are_stored_as_null()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var fields = new Dictionary<string, string>
+        {
+            ["FullName"] = "Blank Fields",
+            ["StudentNumber"] = " 2022-00001 ",
+            ["ProgramCode"] = "BSIT",
+        };
+        Assert.Equal(HttpStatusCode.Redirect, (await student.PostFormAsync("/Profile", fields, "/Profile")).StatusCode);
+        await AssertStoredAsync(factory, "2022-00001", "BSIT");
+
+        fields["StudentNumber"] = "   ";
+        fields["ProgramCode"] = "\t ";
+        Assert.Equal(HttpStatusCode.Redirect, (await student.PostFormAsync("/Profile", fields, "/Profile")).StatusCode);
+        await AssertStoredAsync(factory, null, null);
+    }
+
+    [Theory]
+    [InlineData(true, "/Profile")]
+    [InlineData(false, "/Organizations/Profile")]
+    public async Task Profile_pages_use_no_inline_styles_so_the_style_src_self_policy_holds(bool student, string path)
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+        await (
+            student
+                ? client.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword)
+                : client.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword)
+        );
+
+        var html = await client.GetStringAsync(path);
+
+        Assert.DoesNotMatch(new Regex(@"\sstyle\s*=", RegexOptions.IgnoreCase), html);
+        Assert.DoesNotContain("<style", html, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Student_profile_renders_in_the_student_area_and_app_shell()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        var html = await student.GetStringAsync("/Profile");
+
+        Assert.Contains("cci-area-student", html);
+        Assert.Contains("cci-shell-app", html);
+        Assert.DoesNotContain("cci-area-public", html);
+        Assert.DoesNotContain("cci-public-header", html);
+    }
+
+    private static async Task AssertStoredAsync(
+        CCIScoveryWebApplicationFactory factory,
+        string? studentNumber,
+        string? programCode
+    )
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var account = await db.Users.AsNoTracking().SingleAsync(u => u.Email == DemoDataSeeder.StudentEmail);
+        Assert.Equal(studentNumber, account.StudentNumber);
+        Assert.Equal(programCode, account.ProgramCode);
     }
 
     private static async Task UploadAsync(HttpClient client, string page, string path, byte[] bytes)

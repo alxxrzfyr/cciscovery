@@ -32,6 +32,9 @@ public sealed class SecurityAndRemediationTests
     [InlineData("/Organizations/Events/Edit/1")]
     [InlineData("/Organizations/Events/Participants/1")]
     [InlineData("/Organizations/Profile")]
+    [InlineData("/Profile")]
+    [InlineData("/Profile/Photo")]
+    [InlineData("/Profile/Logos/1")]
     [InlineData("/Registrations/Mine")]
     [InlineData("/Bookmarks/Mine")]
     [InlineData("/Schedule")]
@@ -67,6 +70,8 @@ public sealed class SecurityAndRemediationTests
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         Assert.Equal(HttpStatusCode.OK, (await student.GetAsync("/Events")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await student.GetAsync($"/Events/Details/{approvedEventId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await student.GetAsync("/Profile")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync("/Profile/Photo")).StatusCode);
         foreach (
             var path in new[]
             {
@@ -95,6 +100,9 @@ public sealed class SecurityAndRemediationTests
                 "/Registrations/Mine",
                 "/Bookmarks/Mine",
                 "/Schedule",
+                "/Profile",
+                "/Profile/Photo",
+                "/Profile/Logos/1",
             }
         )
         {
@@ -120,6 +128,9 @@ public sealed class SecurityAndRemediationTests
                 "/Registrations/Mine",
                 "/Bookmarks/Mine",
                 "/Schedule",
+                "/Profile",
+                "/Profile/Photo",
+                "/Profile/Logos/1",
             }
         )
         {

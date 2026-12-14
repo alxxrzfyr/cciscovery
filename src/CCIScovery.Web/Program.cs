@@ -401,6 +401,16 @@ builder.Services.AddRateLimiter(options =>
         })
     );
 
+    // Photo and logo uploads (up to 5 MB each) are the heaviest writes a signed-in user can trigger.
+    options.AddPolicy("profile-image", ctx =>
+        RateLimitPartition.GetSlidingWindowLimiter(GetActorPartition(ctx), _ => new SlidingWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            SegmentsPerWindow = 4,
+        })
+    );
+
     options.AddPolicy("health", ctx =>
         RateLimitPartition.GetFixedWindowLimiter($"health:{GetClientIp(ctx)}", _ => new FixedWindowRateLimiterOptions
         {

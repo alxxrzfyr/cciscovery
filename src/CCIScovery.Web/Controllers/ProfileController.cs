@@ -6,12 +6,12 @@ using CCIScovery.Web.Models.Enums;
 using CCIScovery.Web.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
 
 [Authorize(Policy = AppPolicies.RequireStudent)]
-[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class ProfileController(AppDbContext db, ProfileImages images) : Controller
 {
     private int StudentId =>
@@ -25,6 +25,7 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
             : 0;
 
     [HttpGet("/Profile")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var id = StudentId;
@@ -45,6 +46,7 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
 
     [HttpPost("/Profile")]
     [ValidateAntiForgeryToken]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Index(StudentProfileInputModel input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -62,8 +64,9 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
         }
 
         student.FullName = input.FullName.Trim();
-        student.StudentNumber = input.StudentNumber?.Trim();
-        student.ProgramCode = input.ProgramCode?.Trim();
+        // Whitespace-only optional fields mean "not provided", so store null rather than an empty string.
+        student.StudentNumber = NullIfBlank(input.StudentNumber);
+        student.ProgramCode = NullIfBlank(input.ProgramCode);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -77,11 +80,17 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
         return RedirectToAction(nameof(Index));
     }
 
+    // Private and revalidated: the ETag turns repeat views into 304s while a replaced photo shows up immediately.
     [HttpGet("/Profile/Photo")]
-    public IActionResult Photo() => StudentId > 0 ? images.Student(StudentId).Read() : Challenge();
+    [AllowPrivateRevalidation]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.Client)]
+    public async Task<IActionResult> Photo(CancellationToken cancellationToken) =>
+        StudentId > 0 ? await images.Student(StudentId).ReadAsync(cancellationToken) : Challenge();
 
     [HttpPost("/Profile/Photo")]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("profile-image")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [RequestSizeLimit(PosterStorage.MaxRequestBytes)]
     public async Task<IActionResult> Photo(IFormFile? image, bool remove, CancellationToken cancellationToken)
     {
@@ -97,6 +106,8 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
     }
 
     [HttpGet("/Profile/Logos/{id:int}")]
+    [AllowPrivateRevalidation]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.Client)]
     public async Task<IActionResult> Logo(int id, CancellationToken cancellationToken)
     {
         if (
@@ -107,6 +118,8 @@ public sealed class ProfileController(AppDbContext db, ProfileImages images) : C
         {
             return NotFound();
         }
-        return images.Organization(id).Read();
+        return await images.Organization(id).ReadAsync(cancellationToken);
     }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

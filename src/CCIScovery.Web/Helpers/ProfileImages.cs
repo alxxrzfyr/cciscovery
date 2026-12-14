@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace CCIScovery.Web.Helpers;
 
@@ -20,27 +21,62 @@ public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguratio
     {
         public bool Exists => File.Exists(path);
 
-        public IActionResult Read()
+        /// <summary>
+        /// Reads the image fully into memory so no file handle outlives this call. A replace or delete can then never
+        /// race with a response that is still streaming from disk. The result carries an ETag and Last-Modified so a
+        /// browser can revalidate with a cheap 304 instead of downloading the image again.
+        /// </summary>
+        public async Task<IActionResult> ReadAsync(CancellationToken cancellationToken)
         {
             try
             {
-                var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-                var type = stream.ReadByte() switch
+                byte[] bytes;
+                DateTimeOffset modified;
+                await using (
+                    var stream = new FileStream(
+                        path,
+                        FileMode.Open,
+                        FileAccess.Read,
+                        FileShare.ReadWrite | FileShare.Delete,
+                        4096,
+                        true
+                    )
+                )
+                {
+                    if (stream.Length is <= 0 or > PosterStorage.MaxBytes)
+                    {
+                        return new NotFoundResult();
+                    }
+                    bytes = new byte[stream.Length];
+                    await stream.ReadExactlyAsync(bytes, cancellationToken);
+                    modified = File.GetLastWriteTimeUtc(path);
+                }
+
+                var type = bytes[0] switch
                 {
                     0x89 => "image/png",
                     0xFF => "image/jpeg",
-                    'R' => "image/webp",
+                    (byte)'R' => "image/webp",
                     _ => null,
                 };
                 if (type is null)
                 {
-                    stream.Dispose();
                     return new NotFoundResult();
                 }
-                stream.Position = 0;
-                return new FileStreamResult(stream, type);
+
+                // Truncate to whole seconds so the validator matches the Last-Modified header the client sends back.
+                modified = new DateTimeOffset(
+                    modified.Ticks - (modified.Ticks % TimeSpan.TicksPerSecond),
+                    TimeSpan.Zero
+                );
+                var tag = string.Create(CultureInfo.InvariantCulture, $"\"{bytes.Length:x}-{modified.UtcTicks:x}\"");
+                return new FileContentResult(bytes, type)
+                {
+                    LastModified = modified,
+                    EntityTag = new EntityTagHeaderValue(tag),
+                };
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EndOfStreamException)
             {
                 return new NotFoundResult();
             }
@@ -52,10 +88,8 @@ public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguratio
             {
                 if (remove)
                 {
-                    if (Exists)
-                    {
-                        File.Delete(path);
-                    }
+                    // Reads never keep the file open, so deleting cannot collide with an in-flight response.
+                    File.Delete(path);
                     return null;
                 }
 

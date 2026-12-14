@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -443,17 +444,19 @@ public sealed class OrganizationsController(
     }
 
     [HttpGet("/Organizations/Logo")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [AllowPrivateRevalidation]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.Client)]
     public async Task<IActionResult> Logo(CancellationToken cancellationToken)
     {
         var user = await GetCurrentUserAsync(cancellationToken);
         return user is not null && TryGetManageableOrganizationId(user, out var id)
-            ? images.Organization(id).Read()
+            ? await images.Organization(id).ReadAsync(cancellationToken)
             : NotFound();
     }
 
     [HttpPost("/Organizations/Logo")]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("profile-image")]
     [RequestSizeLimit(PosterStorage.MaxRequestBytes)]
     public async Task<IActionResult> Logo(IFormFile? image, bool remove, CancellationToken cancellationToken)
     {
