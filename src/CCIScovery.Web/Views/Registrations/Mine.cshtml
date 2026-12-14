@@ -62,6 +62,7 @@ else
                         @if (registration.EndDateUtc > nowUtc && registration.AttendanceStatus != AttendanceStatus.Present)
                         {
                             <form asp-action="Cancel" asp-route-id="@registration.RegistrationId" method="post" class="m-0">
+                                <input type="hidden" name="returnUrl" value="@Url.Action("Mine", new { page })" />
                                 <button type="submit" class="btn btn-outline-danger w-100 py-2">Cancel registration</button>
                             </form>
                         }

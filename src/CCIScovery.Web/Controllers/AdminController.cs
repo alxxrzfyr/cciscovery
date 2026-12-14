@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Claims;
 using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
@@ -20,6 +19,7 @@ public sealed partial class AdminController(
     TimeProvider clock,
     UserManager<ApplicationUser> users,
     RoleRevocationTracker revocationTracker,
+    LiveUpdateTracker liveUpdates,
     IMemoryCache cache,
     IOutputCacheStore outputCache,
     ILogger<AdminController> logger
@@ -27,6 +27,7 @@ public sealed partial class AdminController(
 {
     public const int PageSize = 25;
 
+    [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var orgCounts = await db
@@ -77,7 +78,11 @@ public sealed partial class AdminController(
                         e.StartDateUtc,
                         e.EndDateUtc,
                         e.Capacity,
-                        e.Venue
+                        e.Venue,
+                        e.Description,
+                        e.EventType,
+                        e.RegistrationDeadlineUtc,
+                        e.VenueMapUrl
                     ))
                     .ToListAsync(cancellationToken);
 
@@ -180,11 +185,74 @@ public sealed partial class AdminController(
         );
     }
 
+    [HttpGet("/Admin/Events/Details/{id:int}")]
+    public async Task<IActionResult> EventDetails(
+        int id,
+        string? returnScope = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        string? normalizedReturnScope = null;
+        if (!string.IsNullOrWhiteSpace(returnScope))
+        {
+            normalizedReturnScope = string.Equals(returnScope.Trim(), "pending", StringComparison.OrdinalIgnoreCase)
+                ? "pending"
+                : ApprovedEventScopes.Normalize(returnScope);
+        }
+
+        var model = await db
+            .Events.AsNoTracking()
+            .Where(e => e.EventId == id)
+            .Select(e => new AdminEventDetailsViewModel
+            {
+                EventId = e.EventId,
+                Title = e.Title,
+                Description = e.Description,
+                OrganizationName = e.Organization.Name,
+                OrganizationShortCode = e.Organization.ShortCode,
+                OrganizationStatus = e.Organization.Status,
+                Category = e.Category,
+                EventType = e.EventType,
+                Status = e.Status,
+                StartDateUtc = e.StartDateUtc,
+                EndDateUtc = e.EndDateUtc,
+                RegistrationDeadlineUtc = e.RegistrationDeadlineUtc,
+                Venue = e.Venue,
+                VenueMapUrl = e.VenueMapUrl,
+                PosterPath = e.PosterPath,
+                Capacity = e.Capacity,
+                ConfirmedRegistrations = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
+                PresentRegistrations = e.Registrations.Count(r =>
+                    r.Status == RegistrationStatus.Confirmed && r.AttendanceStatus == AttendanceStatus.Present
+                ),
+                CreatedAtUtc = e.CreatedAtUtc,
+                UpdatedAtUtc = e.UpdatedAtUtc,
+                ReturnScope = normalizedReturnScope,
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (model is null)
+        {
+            return NotFound();
+        }
+
+        return View(model);
+    }
+
     [HttpPost("/Admin/Events/Approve/{id:int}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Approve(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Approve(int id, int? page = null, CancellationToken cancellationToken = default)
     {
-        var evt = await db.Events.SingleOrDefaultAsync(e => e.EventId == id, cancellationToken);
+        var evt = await db
+            .Events.AsNoTracking()
+            .Where(e => e.EventId == id)
+            .Select(e => new
+            {
+                e.Status,
+                OrganizationStatus = e.Organization.Status,
+                e.EndDateUtc,
+            })
+            .SingleOrDefaultAsync(cancellationToken);
         if (evt is null)
         {
             return NotFound();
@@ -193,27 +261,43 @@ public sealed partial class AdminController(
         if (evt.Status != EventStatus.PendingApproval)
         {
             TempData["ErrorMessage"] = "Only events awaiting approval can be approved.";
-            return RedirectToAction(nameof(PendingEvents));
+            return RedirectToPage(nameof(PendingEvents), page);
         }
 
-        var updatedAtUtc = clock.GetUtcNow().UtcDateTime;
+        if (evt.OrganizationStatus != OrganizationStatus.Verified)
+        {
+            TempData["ErrorMessage"] = "Only events from verified organizations can be approved.";
+            return RedirectToPage(nameof(PendingEvents), page);
+        }
+
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (evt.EndDateUtc <= nowUtc)
+        {
+            TempData["ErrorMessage"] = "This event has already ended and cannot be approved.";
+            return RedirectToPage(nameof(PendingEvents), page);
+        }
+
         var updated = await db
-            .Events.Where(e => e.EventId == id && e.Status == EventStatus.PendingApproval)
+            .Events.Where(e =>
+                e.EventId == id
+                && e.Status == EventStatus.PendingApproval
+                && e.Organization.Status == OrganizationStatus.Verified
+                && e.EndDateUtc > nowUtc
+            )
             .ExecuteUpdateAsync(
                 setters =>
-                    setters
-                        .SetProperty(e => e.Status, EventStatus.Approved)
-                        .SetProperty(e => e.UpdatedAtUtc, updatedAtUtc),
+                    setters.SetProperty(e => e.Status, EventStatus.Approved).SetProperty(e => e.UpdatedAtUtc, nowUtc),
                 cancellationToken
             );
 
         if (updated == 0)
         {
             TempData["ErrorMessage"] = "Only events awaiting approval can be approved.";
-            return RedirectToAction(nameof(PendingEvents));
+            return RedirectToPage(nameof(PendingEvents), page);
         }
 
-        await outputCache.EvictByTagAsync("public-events", cancellationToken);
+        await outputCache.EvictByTagAsync(CacheKeys.PublicEventsTag, cancellationToken);
+        liveUpdates.NotifyAllWorkspacesChanged();
 
         _ = int.TryParse(
             users.GetUserId(User),
@@ -223,36 +307,45 @@ public sealed partial class AdminController(
         );
         LogEventApproved(logger, adminUserId, id);
         TempData["SuccessMessage"] = "Event approved.";
-        return RedirectToAction(nameof(PendingEvents));
+        return RedirectToPage(nameof(PendingEvents), page);
     }
 
     [HttpPost("/Admin/Events/Return/{id:int}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Return(int id, string? reason, CancellationToken cancellationToken)
+    public async Task<IActionResult> Return(
+        int id,
+        string? reason,
+        int? page = null,
+        CancellationToken cancellationToken = default
+    )
     {
+        var evt = await db
+            .Events.AsNoTracking()
+            .Where(e => e.EventId == id)
+            .Select(e => new { e.Status })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (evt is null)
+        {
+            return NotFound();
+        }
+
         if (string.IsNullOrWhiteSpace(reason))
         {
             TempData["ErrorMessage"] = "A return reason is required.";
-            return RedirectToAction(nameof(PendingEvents));
+            return RedirectToPage(nameof(PendingEvents), page);
         }
 
         var trimmedReason = reason.Trim();
         if (trimmedReason.Length > 1000)
         {
             TempData["ErrorMessage"] = "Return reason is too long.";
-            return RedirectToAction(nameof(PendingEvents));
-        }
-
-        var evt = await db.Events.SingleOrDefaultAsync(e => e.EventId == id, cancellationToken);
-        if (evt is null)
-        {
-            return NotFound();
+            return RedirectToPage(nameof(PendingEvents), page);
         }
 
         if (evt.Status != EventStatus.PendingApproval)
         {
             TempData["ErrorMessage"] = "Only events awaiting approval can be returned.";
-            return RedirectToAction(nameof(PendingEvents));
+            return RedirectToPage(nameof(PendingEvents), page);
         }
 
         var updatedAtUtc = clock.GetUtcNow().UtcDateTime;
@@ -269,7 +362,7 @@ public sealed partial class AdminController(
         if (updated == 0)
         {
             TempData["ErrorMessage"] = "Only events awaiting approval can be returned.";
-            return RedirectToAction(nameof(PendingEvents));
+            return RedirectToPage(nameof(PendingEvents), page);
         }
 
         _ = int.TryParse(
@@ -281,9 +374,11 @@ public sealed partial class AdminController(
         var sanitizedReason = new string(
             trimmedReason.Select(c => c == '\r' || c == '\n' || char.IsControl(c) ? ' ' : c).ToArray()
         );
+        liveUpdates.NotifyOrganizationsChanged();
+        liveUpdates.NotifyAdminChanged();
         LogEventReturned(logger, adminUserId, id, sanitizedReason);
         TempData["InfoMessage"] = "Event returned to the organization.";
-        return RedirectToAction(nameof(PendingEvents));
+        return RedirectToPage(nameof(PendingEvents), page);
     }
 
     [HttpGet("/Admin/Organizations")]
@@ -295,7 +390,11 @@ public sealed partial class AdminController(
         page = Math.Clamp(page, 1, totalPages);
 
         var organizations = await query
-            .OrderBy(o => o.Status)
+            .OrderBy(o =>
+                o.Status == OrganizationStatus.Pending ? 0
+                : o.Status == OrganizationStatus.Verified ? 1
+                : 2
+            )
             .ThenBy(o => o.Name)
             .ThenBy(o => o.OrganizationId)
             .Skip((page - 1) * PageSize)
@@ -323,7 +422,7 @@ public sealed partial class AdminController(
 
     [HttpPost("/Admin/Organizations/Verify/{id:int}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Verify(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Verify(int id, int? page = null, CancellationToken cancellationToken = default)
     {
         var organization = await db
             .Organizations.AsNoTracking()
@@ -336,7 +435,7 @@ public sealed partial class AdminController(
         if (organization.Status != OrganizationStatus.Pending)
         {
             TempData["ErrorMessage"] = "Only pending organizations can be verified.";
-            return RedirectToAction(nameof(Organizations));
+            return RedirectToPage(nameof(Organizations), page);
         }
 
         var updated = await db
@@ -349,11 +448,12 @@ public sealed partial class AdminController(
         if (updated == 0)
         {
             TempData["ErrorMessage"] = "Only pending organizations can be verified.";
-            return RedirectToAction(nameof(Organizations));
+            return RedirectToPage(nameof(Organizations), page);
         }
 
         cache.Remove(CacheKeys.VerifiedOrganizations);
-        await outputCache.EvictByTagAsync("public-events", cancellationToken);
+        await outputCache.EvictByTagAsync(CacheKeys.PublicEventsTag, cancellationToken);
+        liveUpdates.NotifyAllWorkspacesChanged();
 
         _ = int.TryParse(
             users.GetUserId(User),
@@ -363,7 +463,7 @@ public sealed partial class AdminController(
         );
         LogOrganizationVerified(logger, adminUserId, id);
         TempData["SuccessMessage"] = "Organization verified.";
-        return RedirectToAction(nameof(Organizations));
+        return RedirectToPage(nameof(Organizations), page);
     }
 
     [HttpGet("/Admin/Users")]
@@ -420,69 +520,104 @@ public sealed partial class AdminController(
         int userId,
         string? role,
         int? organizationId,
-        CancellationToken cancellationToken
+        int? page = null,
+        CancellationToken cancellationToken = default
     )
     {
+        if (
+            !int.TryParse(
+                users.GetUserId(User),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var currentUserId
+            )
+        )
+        {
+            return Challenge();
+        }
+
         var selectedRole = role?.Trim() ?? string.Empty;
         if (!AppRoles.All.Contains(selectedRole))
         {
             TempData["ErrorMessage"] = "Select a valid role.";
-            return RedirectToAction(nameof(Users));
+            return RedirectToPage(nameof(Users), page);
         }
 
-        var target = await users.FindByIdAsync(userId.ToString(CultureInfo.InvariantCulture));
-        if (target is null)
-        {
-            return NotFound();
-        }
-
-        var currentUserIdValue = users.GetUserId(User);
-        _ = int.TryParse(currentUserIdValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var currentUserId);
-        if (target.Id == currentUserId && selectedRole != AppRoles.Administrator)
-        {
-            TempData["ErrorMessage"] = "You cannot remove your own Administrator role.";
-            return RedirectToAction(nameof(Users));
-        }
-
-        int? selectedOrganizationId = null;
-        if (selectedRole == AppRoles.Organization)
-        {
-            if (organizationId is null)
-            {
-                TempData["ErrorMessage"] = "Select an organization for the Organization role.";
-                return RedirectToAction(nameof(Users));
-            }
-
-            var organizationExists = await db.Organizations.AnyAsync(
-                o => o.OrganizationId == organizationId.Value,
-                cancellationToken
-            );
-            if (!organizationExists)
-            {
-                TempData["ErrorMessage"] = "Select a valid organization.";
-                return RedirectToAction(nameof(Users));
-            }
-
-            selectedOrganizationId = organizationId.Value;
-        }
-
-        var existingRoles = await users.GetRolesAsync(target);
-        var previousRoleSummary = string.Join(",", existingRoles);
-
-        var errorMessage = await db
+        var outcome = await db
             .Database.CreateExecutionStrategy()
             .ExecuteAsync(async () =>
             {
+                db.ChangeTracker.Clear();
+
+                var target = await users.FindByIdAsync(userId.ToString(CultureInfo.InvariantCulture));
+                if (target is null)
+                {
+                    return SetRoleOutcome.NotFound();
+                }
+
+                if (target.Id == currentUserId && selectedRole != AppRoles.Administrator)
+                {
+                    return SetRoleOutcome.Error("You cannot remove your own Administrator role.");
+                }
+
+                int? resolvedOrganizationId = null;
+                if (selectedRole == AppRoles.Organization)
+                {
+                    if (organizationId is null)
+                    {
+                        return SetRoleOutcome.Error("Select an organization for the Organization role.");
+                    }
+
+                    var organizationExists = await db
+                        .Organizations.AsNoTracking()
+                        .AnyAsync(o => o.OrganizationId == organizationId.Value, cancellationToken);
+                    if (!organizationExists)
+                    {
+                        return SetRoleOutcome.Error("Select a valid organization.");
+                    }
+
+                    resolvedOrganizationId = organizationId.Value;
+                }
+
                 await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
                 var currentRoles = await users.GetRolesAsync(target);
+                if (
+                    currentRoles.Count == 1
+                    && string.Equals(currentRoles[0], selectedRole, StringComparison.Ordinal)
+                    && target.OrganizationId == resolvedOrganizationId
+                )
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return SetRoleOutcome.Unchanged();
+                }
+
+                if (
+                    currentRoles.Contains(AppRoles.Administrator, StringComparer.Ordinal)
+                    && selectedRole != AppRoles.Administrator
+                )
+                {
+                    var hasOtherAdmin = await db
+                        .UserRoles.AsNoTracking()
+                        .Where(ur => ur.UserId != target.Id)
+                        .Join(db.Roles.AsNoTracking(), ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                        .AnyAsync(name => name == AppRoles.Administrator, cancellationToken);
+                    if (!hasOtherAdmin)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return SetRoleOutcome.Error("At least one administrator account must remain.");
+                    }
+                }
+
+                var previousRoleSummary = string.Join(",", currentRoles);
+
                 if (currentRoles.Count > 0)
                 {
                     var removeResult = await users.RemoveFromRolesAsync(target, currentRoles);
                     if (!removeResult.Succeeded)
                     {
                         await transaction.RollbackAsync(cancellationToken);
-                        return "Could not update the user role.";
+                        return SetRoleOutcome.Error("Could not update the user role.");
                     }
                 }
 
@@ -490,38 +625,99 @@ public sealed partial class AdminController(
                 if (!addResult.Succeeded)
                 {
                     await transaction.RollbackAsync(cancellationToken);
-                    return "Could not update the user role.";
+                    return SetRoleOutcome.Error("Could not update the user role.");
                 }
 
-                target.OrganizationId = selectedOrganizationId;
+                target.OrganizationId = resolvedOrganizationId;
                 var updateResult = await users.UpdateAsync(target);
                 if (!updateResult.Succeeded)
                 {
                     await transaction.RollbackAsync(cancellationToken);
-                    return "Could not update the user role.";
+                    return SetRoleOutcome.Error("Could not update the user role.");
                 }
 
                 var stampResult = await users.UpdateSecurityStampAsync(target);
                 if (!stampResult.Succeeded)
                 {
                     await transaction.RollbackAsync(cancellationToken);
-                    return "Could not update the user role.";
+                    return SetRoleOutcome.Error("Could not update the user role.");
                 }
 
+                var validStamp = await users.GetSecurityStampAsync(target);
                 await transaction.CommitAsync(cancellationToken);
-                return null;
+                return SetRoleOutcome.Updated(target.Id, previousRoleSummary, resolvedOrganizationId, validStamp);
             });
 
-        if (errorMessage is not null)
+        switch (outcome.Kind)
         {
-            TempData["ErrorMessage"] = errorMessage;
-            return RedirectToAction(nameof(Users));
+            case SetRoleOutcomeKind.NotFound:
+                return NotFound();
+            case SetRoleOutcomeKind.Error:
+                TempData["ErrorMessage"] = outcome.ErrorMessage;
+                return RedirectToPage(nameof(Users), page);
+            case SetRoleOutcomeKind.Unchanged:
+                TempData["InfoMessage"] = "No role changes were needed.";
+                return RedirectToPage(nameof(Users), page);
+            case SetRoleOutcomeKind.Updated:
+                revocationTracker.MarkRevoked(outcome.TargetUserId, outcome.ValidSecurityStamp);
+                liveUpdates.NotifyAdminChanged();
+                liveUpdates.NotifyOrganizationsChanged();
+                liveUpdates.NotifyUserChanged(outcome.TargetUserId);
+                LogUserRoleUpdated(
+                    logger,
+                    currentUserId,
+                    outcome.TargetUserId,
+                    outcome.PreviousRoles,
+                    selectedRole,
+                    outcome.OrganizationId
+                );
+                TempData["SuccessMessage"] = "User role updated.";
+                return RedirectToPage(nameof(Users), page);
+            default:
+                TempData["ErrorMessage"] = "Could not update the user role.";
+                return RedirectToPage(nameof(Users), page);
         }
+    }
 
-        revocationTracker.MarkRevoked(target.Id);
-        LogUserRoleUpdated(logger, currentUserId, target.Id, previousRoleSummary, selectedRole, selectedOrganizationId);
-        TempData["SuccessMessage"] = "User role updated.";
-        return RedirectToAction(nameof(Users));
+    private RedirectToActionResult RedirectToPage(string actionName, int? page) =>
+        page is > 1 ? RedirectToAction(actionName, new { page = page.Value }) : RedirectToAction(actionName);
+
+    private enum SetRoleOutcomeKind
+    {
+        NotFound,
+        Error,
+        Unchanged,
+        Updated,
+    }
+
+    private sealed record SetRoleOutcome(
+        SetRoleOutcomeKind Kind,
+        string? ErrorMessage = null,
+        int TargetUserId = 0,
+        string PreviousRoles = "",
+        int? OrganizationId = null,
+        string? ValidSecurityStamp = null
+    )
+    {
+        public static SetRoleOutcome NotFound() => new(SetRoleOutcomeKind.NotFound);
+
+        public static SetRoleOutcome Error(string message) => new(SetRoleOutcomeKind.Error, ErrorMessage: message);
+
+        public static SetRoleOutcome Unchanged() => new(SetRoleOutcomeKind.Unchanged);
+
+        public static SetRoleOutcome Updated(
+            int targetUserId,
+            string previousRoles,
+            int? organizationId,
+            string? validSecurityStamp
+        ) =>
+            new(
+                SetRoleOutcomeKind.Updated,
+                TargetUserId: targetUserId,
+                PreviousRoles: previousRoles,
+                OrganizationId: organizationId,
+                ValidSecurityStamp: validSecurityStamp
+            );
     }
 
     [LoggerMessage(

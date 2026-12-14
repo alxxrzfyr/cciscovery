@@ -9,10 +9,10 @@
 </header>
 
 <dl class="cci-operations-metrics cci-admin-metrics" aria-label="Program totals">
-    <div><dt>Pending events</dt><dd>@Model.PendingEvents</dd></div>
+    <div><dt><a class="cci-metric-link" asp-action="PendingEvents">Pending events</a></dt><dd>@Model.PendingEvents</dd></div>
     <div><dt><a class="cci-metric-link" asp-action="ApprovedEvents">Approved events</a></dt><dd>@Model.ApprovedEvents</dd></div>
-    <div><dt>Organizations</dt><dd>@Model.Organizations</dd></div>
-    <div><dt>Accounts</dt><dd>@Model.Users</dd></div>
+    <div><dt><a class="cci-metric-link" asp-action="Organizations">Organizations</a></dt><dd>@Model.Organizations</dd></div>
+    <div><dt><a class="cci-metric-link" asp-action="Users">Accounts</a></dt><dd>@Model.Users</dd></div>
 </dl>
 
 <section class="cci-operations-section" aria-labelledby="moderation-actions">
@@ -38,6 +38,13 @@
                 <p class="cci-admin-subtitle"><span class="cci-figure">@Model.PendingOrganizations</span> pending verification</p>
             </div>
             <a class="btn btn-outline-secondary" asp-action="Organizations">View organizations</a>
+        </li>
+        <li class="cci-admin-card cci-admin-queue">
+            <div>
+                <h3 class="cci-admin-card-title">Users &amp; roles</h3>
+                <p class="cci-admin-subtitle"><span class="cci-figure">@Model.Users</span> registered @(Model.Users == 1 ? "account" : "accounts")</p>
+            </div>
+            <a class="btn btn-outline-secondary" asp-action="Users">Manage users</a>
         </li>
     </ul>
 </section>

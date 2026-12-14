@@ -56,6 +56,7 @@ public sealed class CCIScoveryWebApplicationFactory : WebApplicationFactory<Prog
                     ["Database:AutoMigrate"] = "true",
                     ["Database:SeedDemoData"] = _seedDemoData.ToString(),
                     ["Uploads:PosterDirectory"] = PosterDirectory,
+                    ["Uploads:ProfileDirectory"] = Path.Combine(PosterDirectory, "profiles"),
                 };
 
                 if (_configOverrides is not null)

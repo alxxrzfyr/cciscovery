@@ -1,0 +1,31 @@
+@model (bool Organization, int OwnerId, string Name)
+@inject ProfileImages Images
+@{
+    var image = Model.Organization ? Images.Organization(Model.OwnerId) : Images.Student(Model.OwnerId);
+    var exists = image.Exists;
+    var action = Model.Organization ? "Logo" : "Photo";
+    var label = Model.Organization ? "Organization logo" : "Profile photo";
+    var initial = string.IsNullOrWhiteSpace(Model.Name) ? "?" : Model.Name.Trim()[..1].ToUpperInvariant();
+}
+<section class="cci-profile-picture" aria-labelledby="picture-label" data-profile-picture>
+    <div class="cci-profile-preview @(Model.Organization ? "is-logo" : "")">
+        <span aria-hidden="true">@initial</span>
+        <img src="@(exists ? Url.Action(action) : null)" hidden="@(!exists)" alt="@label" width="112" height="112" />
+    </div>
+    <h2 id="picture-label">@label</h2>
+    <p>@(Model.Organization ? "Students see your logo on published events." : "Only you can see this photo.")</p>
+    <form method="post" asp-action="@action" enctype="multipart/form-data">
+        <label class="visually-hidden" for="profile-image">Choose @label.ToLowerInvariant()</label>
+        <input class="form-control" id="profile-image" name="image" type="file" accept="@PosterStorage.AcceptAttribute" required aria-describedby="image-help" />
+        <small id="image-help">PNG, JPG or WebP up to 5 MB. A square image works best.</small>
+        <p class="text-danger" aria-live="polite" data-image-error></p>
+        <button class="btn btn-outline-secondary" type="submit">Save @action.ToLowerInvariant()</button>
+    </form>
+    @if (exists)
+    {
+        <form method="post" asp-action="@action">
+            <input type="hidden" name="remove" value="true" />
+            <button class="btn btn-link text-danger" type="submit">Remove @action.ToLowerInvariant()</button>
+        </form>
+    }
+</section>

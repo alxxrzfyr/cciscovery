@@ -48,7 +48,10 @@
       return;
     }
 
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
+      if (button.tagName === "A") {
+        event.preventDefault();
+      }
       if (target.classList.contains("collapsing")) {
         return;
       }
@@ -56,31 +59,26 @@
     });
   });
 
-  document.querySelectorAll('[data-bs-dismiss="alert"]').forEach((button) => {
-    const alert = button.closest(".alert");
-    if (!(alert instanceof HTMLElement)) {
-      return;
-    }
-
-    button.addEventListener("click", () => {
-      alert.classList.remove("show");
-      if (prefersReducedMotion || !alert.classList.contains("fade")) {
-        alert.remove();
-        return;
-      }
-      window.setTimeout(() => alert.remove(), 150);
-    });
-  });
-
   const mainNav = document.getElementById("mainNav");
   if (mainNav) {
     mainNav.addEventListener("click", (event) => {
-      const link = event.target.closest("a[href]");
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (link?.hash && link.pathname === window.location.pathname &&
           link.search === window.location.search && mainNav.classList.contains("show")) {
         const toggler = document.querySelector('[data-bs-toggle="collapse"][data-bs-target="#mainNav"]');
         if (toggler instanceof HTMLElement) {
           setCollapseState(toggler, mainNav, false);
+        } else {
+          mainNav.classList.remove("show");
+        }
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && mainNav.classList.contains("show")) {
+        const toggler = document.querySelector('[data-bs-toggle="collapse"][data-bs-target="#mainNav"]');
+        if (toggler instanceof HTMLElement) {
+          setCollapseState(toggler, mainNav, false);
+          toggler.focus();
         } else {
           mainNav.classList.remove("show");
         }
@@ -171,28 +169,73 @@
   const formatStudentNumber = (input) => {
     const value = input.value;
     const selectionStart = input.selectionStart ?? value.length;
-    let formatted = "";
-    let caret = 0;
-    let characters = 0;
+    const firstLetterIndex = value.search(/[A-Za-z]/);
 
-    for (let index = 0; index < value.length && characters < 12; index++) {
-      const character = value[index];
-      const isLetterSlot = characters === 9 || characters === 10;
-      const allowed = isLetterSlot ? /[A-Za-z]/ : /[0-9]/;
-      if (!allowed.test(character)) {
-        continue;
-      }
+    const yearChars = [];
+    const seqChars = [];
+    const campusChars = [];
+    const suffixChars = [];
 
-      if (characters === 4 || characters === 9 || characters === 11) {
-        formatted += "-";
-      }
-
-      formatted += character.toUpperCase();
-      characters++;
-      if (index < selectionStart) {
-        caret = formatted.length;
+    const prefixEnd = firstLetterIndex === -1 ? value.length : firstLetterIndex;
+    const prefix = value.slice(0, prefixEnd);
+    const dashIndex = prefix.indexOf("-");
+    const prefixDigits = [];
+    for (let i = 0; i < prefixEnd; i++) {
+      if (/[0-9]/.test(value[i])) {
+        prefixDigits.push({ ch: value[i], idx: i });
       }
     }
+
+    if (dashIndex !== -1) {
+      const beforeDash = prefixDigits.filter((d) => d.idx < dashIndex);
+      const afterDash = prefixDigits.filter((d) => d.idx > dashIndex);
+      if (beforeDash.length <= 4 && afterDash.length <= 5) {
+        yearChars.push(...beforeDash);
+        seqChars.push(...afterDash);
+      } else {
+        yearChars.push(...prefixDigits.slice(0, 4));
+        seqChars.push(...prefixDigits.slice(4, 9));
+      }
+    } else {
+      yearChars.push(...prefixDigits.slice(0, 4));
+      seqChars.push(...prefixDigits.slice(4, 9));
+    }
+
+    if (firstLetterIndex !== -1) {
+      let collectingSuffix = false;
+      for (let i = firstLetterIndex; i < value.length; i++) {
+        const ch = value[i];
+        if (!collectingSuffix && /[A-Za-z]/.test(ch)) {
+          if (campusChars.length < 2) {
+            campusChars.push({ ch: ch.toUpperCase(), idx: i });
+          }
+          if (campusChars.length === 2) {
+            collectingSuffix = true;
+          }
+        } else if (/[0-9]/.test(ch)) {
+          collectingSuffix = true;
+          if (suffixChars.length < 1) {
+            suffixChars.push({ ch, idx: i });
+          }
+        }
+      }
+    }
+
+    const parts = [yearChars, seqChars, campusChars, suffixChars].filter((part) => part.length > 0);
+    let formatted = "";
+    let caret = 0;
+
+    parts.forEach((part, partIndex) => {
+      if (partIndex > 0) {
+        formatted += "-";
+      }
+      for (const item of part) {
+        formatted += item.ch;
+        if (item.idx < selectionStart) {
+          caret = formatted.length;
+        }
+      }
+    });
 
     if (formatted !== value) {
       input.value = formatted;
@@ -228,6 +271,11 @@
     });
   });
 
+  document.querySelectorAll("button[data-ticket-print]").forEach((button) => {
+    button.hidden = false;
+    button.addEventListener("click", () => window.print());
+  });
+
   document.querySelectorAll("button[data-copy-token]").forEach((button) => {
     const token = button.dataset.copyToken;
     if (!token || !navigator.clipboard?.writeText) {
@@ -244,11 +292,13 @@
         await navigator.clipboard.writeText(token);
         window.clearTimeout(resetTimer);
         button.textContent = "Copied";
+        button.dataset.copied = "true";
         if (statusNode) {
           statusNode.textContent = "Check-in code copied to clipboard.";
         }
         resetTimer = window.setTimeout(() => {
           button.textContent = defaultLabel;
+          delete button.dataset.copied;
           if (statusNode) {
             statusNode.textContent = "";
           }
@@ -261,23 +311,6 @@
     });
   });
 
-  const orgTemplate = document.getElementById("cci-org-options");
-  if (orgTemplate instanceof HTMLTemplateElement) {
-    document.querySelectorAll("select[data-hydrate-orgs]").forEach((select) => {
-      if (!(select instanceof HTMLSelectElement)) {
-        return;
-      }
-      const selected = select.getAttribute("data-selected-org") || "";
-      const fragment = orgTemplate.content.cloneNode(true);
-      fragment.querySelectorAll("option").forEach((option) => {
-        if (option.value === selected) {
-          option.remove();
-        }
-      });
-      select.appendChild(fragment);
-    });
-  }
-
   document.querySelectorAll("form[data-organization-role]").forEach((form) => {
     const role = form.elements.namedItem("role");
     const organization = form.elements.namedItem("organizationId");
@@ -289,6 +322,9 @@
       const needsOrganization = role.value === form.dataset.organizationRole;
       organization.disabled = !needsOrganization;
       organization.required = needsOrganization;
+      if (!needsOrganization) {
+        organization.value = "";
+      }
     };
 
     role.addEventListener("change", syncOrganization);
@@ -309,6 +345,9 @@
       return;
     }
 
+    const unit = /\s+s\s*$/i.test(node.textContent || "") ? " s" : "s";
+    node.textContent = `${remaining}${unit}`;
+
     const timer = window.setInterval(() => {
       remaining -= 1;
       if (remaining <= 0) {
@@ -316,83 +355,30 @@
         node.textContent = "Ready";
         return;
       }
-      node.textContent = `${remaining}s`;
+      node.textContent = `${remaining}${unit}`;
     }, 1000);
   });
-
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const finePointer = window.matchMedia("(pointer: fine)").matches;
-  if (!reducedMotion && finePointer) {
-    document.querySelectorAll("[data-parallax-scene]").forEach((scene) => {
-      const items = Array.from(scene.querySelectorAll("[data-parallax-depth]"));
-      if (items.length === 0) {
-        return;
-      }
-
-      let targetX = 0;
-      let targetY = 0;
-      let currentX = 0;
-      let currentY = 0;
-      let rafId = 0;
-
-      const tick = () => {
-        currentX += (targetX - currentX) * 0.09;
-        currentY += (targetY - currentY) * 0.09;
-
-        items.forEach((item) => {
-          const depth = Number.parseFloat(item.getAttribute("data-parallax-depth") || "0.75");
-          item.style.setProperty("--px", `${(currentX * depth).toFixed(2)}px`);
-          item.style.setProperty("--py", `${(currentY * depth).toFixed(2)}px`);
-        });
-
-        if (Math.abs(targetX - currentX) > 0.05 || Math.abs(targetY - currentY) > 0.05) {
-          rafId = window.requestAnimationFrame(tick);
-        } else {
-          rafId = 0;
-        }
-      };
-
-      const schedule = () => {
-        if (!rafId) {
-          rafId = window.requestAnimationFrame(tick);
-        }
-      };
-
-      scene.addEventListener("pointermove", (event) => {
-        const rect = scene.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) {
-          return;
-        }
-        const normX = (event.clientX - rect.left) / rect.width - 0.5;
-        const normY = (event.clientY - rect.top) / rect.height - 0.5;
-        targetX = normX * 22;
-        targetY = normY * 18;
-        schedule();
-      });
-
-      scene.addEventListener("pointerleave", () => {
-        targetX = 0;
-        targetY = 0;
-        schedule();
-      });
-    });
-  }
 });
 
 document.addEventListener("DOMContentLoaded", () => {
   const sidebar = document.querySelector("[data-app-sidebar]");
   const toggle = document.querySelector("[data-app-nav-toggle]");
   const backdrop = document.querySelector(".cci-app-backdrop");
+  const appMain = document.querySelector(".cci-app-main");
   if (!(sidebar instanceof HTMLElement) || !(toggle instanceof HTMLElement)) {
     return;
   }
 
+  const desktopQuery = window.matchMedia("(min-width: 992px)");
   const setOpen = (open) => {
     sidebar.classList.toggle("is-open", open);
     document.body.classList.toggle("cci-nav-open", open);
     toggle.setAttribute("aria-expanded", String(open));
     if (backdrop instanceof HTMLElement) {
       backdrop.hidden = !open;
+    }
+    if (appMain instanceof HTMLElement) {
+      appMain.inert = open && !desktopQuery.matches;
     }
     if (open) {
       const first = sidebar.querySelector("a[aria-current='page'], a[href]");
@@ -411,7 +397,7 @@ document.addEventListener("DOMContentLoaded", () => {
       setOpen(false);
     }
   });
-  window.matchMedia("(min-width: 992px)").addEventListener("change", (event) => {
+  desktopQuery.addEventListener("change", (event) => {
     if (event.matches) {
       setOpen(false);
     }
@@ -572,20 +558,49 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!Number.isFinite(remaining) || remaining <= 0) {
       return;
     }
-    let startedAt = Date.now();
+    let startedAt = 0;
+    let isHovered = false;
+    let isFocused = false;
+    let isPaused = true;
+
+    const pause = () => {
+      if (isPaused) {
+        return;
+      }
+      isPaused = true;
+      window.clearTimeout(timer);
+      timer = 0;
+      remaining = Math.max(0, remaining - (Date.now() - startedAt));
+    };
+
     const resume = () => {
+      if (isHovered || isFocused || !isPaused) {
+        return;
+      }
+      isPaused = false;
       window.clearTimeout(timer);
       startedAt = Date.now();
       timer = window.setTimeout(close, Math.max(remaining, 1500));
     };
-    const pause = () => {
-      window.clearTimeout(timer);
-      remaining -= Date.now() - startedAt;
-    };
-    toast.addEventListener("mouseenter", pause);
-    toast.addEventListener("mouseleave", resume);
-    toast.addEventListener("focusin", pause);
-    toast.addEventListener("focusout", resume);
+
+    toast.addEventListener("mouseenter", () => {
+      isHovered = true;
+      pause();
+    });
+    toast.addEventListener("mouseleave", () => {
+      isHovered = false;
+      resume();
+    });
+    toast.addEventListener("focusin", () => {
+      isFocused = true;
+      pause();
+    });
+    toast.addEventListener("focusout", (event) => {
+      if (!(event.relatedTarget instanceof Node) || !toast.contains(event.relatedTarget)) {
+        isFocused = false;
+        resume();
+      }
+    });
     resume();
   });
 
@@ -653,6 +668,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const removeButton = upload.querySelector("[data-poster-remove]");
+    const undoButton = preview.querySelector("[data-poster-undo]");
     const removeFlag = upload.querySelector("[data-poster-remove-flag]");
     const pickLabel = upload.querySelector("[data-poster-pick-label]");
     const titleNode = upload.querySelector("[data-poster-upload-title]");
@@ -710,6 +726,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (removeButton instanceof HTMLElement) {
         removeButton.hidden = !hasPhoto;
       }
+      if (undoButton instanceof HTMLElement) {
+        undoButton.hidden = !(savedSrc && removingSaved() && !hasPhoto);
+      }
       if (pickLabel) {
         pickLabel.textContent = hasPhoto ? "Change poster" : "Upload poster";
       }
@@ -734,8 +753,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const problemWith = (file) => {
       const name = file.name.toLowerCase();
       const extension = name.includes(".") ? name.slice(name.lastIndexOf(".")) : "";
-      const allowedExtension = Object.values(types).some((list) => list.includes(extension));
-      if (!allowedExtension || (file.type && !(file.type in types))) {
+      const mime = (file.type || "").split(";")[0].trim().toLowerCase();
+      const allowedForMime = mime ? types[mime] : null;
+      const validType = mime
+        ? Array.isArray(allowedForMime) && allowedForMime.includes(extension)
+        : Object.values(types).some((list) => list.includes(extension));
+      if (!validType) {
         return "Choose a PNG, JPG, or WebP image.";
       }
       if (file.size === 0) {
@@ -745,6 +768,21 @@ document.addEventListener("DOMContentLoaded", () => {
         return `That image is ${size(file.size)}. Posters can be up to 5 MB.`;
       }
       return "";
+    };
+
+    const snapshotFiles = (files) => {
+      if (!files || files.length === 0) {
+        return null;
+      }
+      try {
+        const transfer = new DataTransfer();
+        for (const item of files) {
+          transfer.items.add(item);
+        }
+        return transfer.files;
+      } catch {
+        return null;
+      }
     };
 
     const usePoster = (file) => {
@@ -760,8 +798,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const restoreInput = () => {
       try {
-        if (lastGoodFiles) {
-          fileInput.files = lastGoodFiles;
+        const restored = snapshotFiles(lastGoodFiles);
+        if (restored) {
+          fileInput.files = restored;
         } else {
           fileInput.value = "";
         }
@@ -769,6 +808,10 @@ document.addEventListener("DOMContentLoaded", () => {
         fileInput.value = "";
       }
     };
+
+    if (undoButton instanceof HTMLElement) {
+      undoButton.hidden = !(savedSrc && removingSaved() && photo.hidden);
+    }
 
     fileInput.addEventListener("change", () => {
       const file = fileInput.files && fileInput.files[0];
@@ -784,7 +827,7 @@ document.addEventListener("DOMContentLoaded", () => {
         say(problem, "error");
         return;
       }
-      lastGoodFiles = fileInput.files;
+      lastGoodFiles = snapshotFiles(fileInput.files);
       usePoster(file);
     });
 
@@ -806,6 +849,26 @@ document.addEventListener("DOMContentLoaded", () => {
           say(savedSrc ? "The saved poster will be removed when you save." : "", "");
         }
         fileInput.focus({ preventScroll: true });
+      });
+    }
+
+    if (undoButton instanceof HTMLButtonElement) {
+      undoButton.addEventListener("click", () => {
+        if (!savedSrc) {
+          return;
+        }
+        fileInput.value = "";
+        lastGoodFiles = null;
+        revoke();
+        if (removeFlag instanceof HTMLInputElement) {
+          removeFlag.value = "false";
+        }
+        clearServerError();
+        render(savedSrc, "Custom poster", defaultHint);
+        say("", "");
+        if (removeButton instanceof HTMLElement) {
+          removeButton.focus({ preventScroll: true });
+        }
       });
     }
 
@@ -853,7 +916,7 @@ document.addEventListener("DOMContentLoaded", () => {
         say("Drag and drop isn't supported here. Use Upload poster instead.", "error");
         return;
       }
-      lastGoodFiles = fileInput.files;
+      lastGoodFiles = snapshotFiles(fileInput.files);
       usePoster(file);
     });
 
@@ -987,13 +1050,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   hosts.addEventListener("focusin", (event) => {
-    if (!expanded && event.target.matches(".cci-host:focus-visible")) {
+    if (!expanded && event.target instanceof Element && event.target.matches(".cci-host:focus-visible")) {
       updateLayout();
       event.target.scrollIntoView({ block: "nearest" });
     }
   });
   hosts.addEventListener("focusout", (event) => {
-    if (expanded && !hosts.contains(event.relatedTarget)) {
+    if (expanded && (!(event.relatedTarget instanceof Node) || !hosts.contains(event.relatedTarget))) {
       updateLayout();
     }
   });
@@ -1004,4 +1067,283 @@ document.addEventListener("DOMContentLoaded", () => {
   }).observe(hosts);
   updateLayout();
 });
+})();
+
+(function () {
+  const body = document.body;
+  if (!body || body.dataset.liveSync !== "true") {
+    return;
+  }
+
+  const mode = body.dataset.liveMode || "reload";
+  const initialAuth = body.dataset.liveAuth === "1";
+  const initialRole = body.dataset.liveRole || "";
+  const svgNs = "http://www.w3.org/2000/svg";
+  let baselineVersion = null;
+  let source = null;
+  let reconnectTimer = null;
+  let reconnectAttempts = 0;
+  let versionCheckInFlight = false;
+  let lastVersionCheckAt = 0;
+  let reloading = false;
+  let formDirty = false;
+  let bannerShown = false;
+
+  document.addEventListener("input", (event) => {
+    if (event.target instanceof Element && event.target.closest("form")) {
+      formDirty = true;
+    }
+  });
+
+  document.addEventListener("change", (event) => {
+    if (event.target instanceof Element && event.target.closest("form")) {
+      formDirty = true;
+    }
+  });
+
+  function isEditingForm() {
+    if (mode === "notify" || formDirty) {
+      return true;
+    }
+    if (document.querySelector("details[open], .cci-app-sidebar.is-open")) {
+      return true;
+    }
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) {
+      return false;
+    }
+    if (active.tagName === "TEXTAREA" || active.tagName === "SELECT") {
+      return Boolean(active.closest("form"));
+    }
+    if (active.tagName === "INPUT") {
+      const type = (active.getAttribute("type") || "text").toLowerCase();
+      return type !== "submit" && type !== "button" && type !== "hidden" && Boolean(active.closest("form"));
+    }
+    return false;
+  }
+
+  function createToastIcon(pathData) {
+    const svg = document.createElementNS(svgNs, "svg");
+    svg.setAttribute("viewBox", "0 0 20 20");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    const circle = document.createElementNS(svgNs, "circle");
+    circle.setAttribute("cx", "10");
+    circle.setAttribute("cy", "10");
+    circle.setAttribute("r", "7.25");
+    const path = document.createElementNS(svgNs, "path");
+    path.setAttribute("d", pathData);
+    svg.appendChild(circle);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function showRefreshToast() {
+    if (bannerShown) {
+      return;
+    }
+    bannerShown = true;
+
+    let region = document.querySelector(".cci-toast-region");
+    if (!region) {
+      region = document.createElement("div");
+      region.className = "cci-toast-region";
+      const container = document.getElementById("main-content") || document.body;
+      container.appendChild(region);
+    }
+
+    const toast = document.createElement("div");
+    toast.className = "cci-toast cci-toast-info cci-toast-live";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+
+    const icon = createToastIcon("M10 9v4.6M10 6.6h.01");
+    icon.setAttribute("class", "cci-toast-icon");
+
+    const text = document.createElement("p");
+    text.className = "cci-toast-text";
+
+    const refreshBtn = document.createElement("button");
+    refreshBtn.type = "button";
+    refreshBtn.className = "btn btn-sm btn-cci-gold";
+    refreshBtn.textContent = "Refresh";
+    refreshBtn.addEventListener("click", () => {
+      window.location.reload();
+    });
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "cci-toast-close";
+    closeBtn.setAttribute("aria-label", "Dismiss message");
+    const closeSvg = document.createElementNS(svgNs, "svg");
+    closeSvg.setAttribute("viewBox", "0 0 20 20");
+    closeSvg.setAttribute("aria-hidden", "true");
+    closeSvg.setAttribute("focusable", "false");
+    const closePath = document.createElementNS(svgNs, "path");
+    closePath.setAttribute("d", "m6 6 8 8M14 6l-8 8");
+    closeSvg.appendChild(closePath);
+    closeBtn.appendChild(closeSvg);
+    closeBtn.addEventListener("click", () => {
+      toast.remove();
+      bannerShown = false;
+    });
+
+    toast.appendChild(icon);
+    toast.appendChild(text);
+    toast.appendChild(refreshBtn);
+    toast.appendChild(closeBtn);
+    region.appendChild(toast);
+
+    window.requestAnimationFrame(() => {
+      text.textContent = "New updates are available.";
+    });
+  }
+
+  function triggerReload() {
+    if (reloading) {
+      return;
+    }
+    reloading = true;
+    disconnect();
+    window.location.reload();
+  }
+
+  function handleSnapshot(snapshot) {
+    if (!snapshot || typeof snapshot.version !== "number") {
+      return;
+    }
+
+    const authChanged =
+      Boolean(snapshot.authenticated) !== initialAuth ||
+      (snapshot.role || "") !== initialRole;
+
+    if (authChanged) {
+      triggerReload();
+      return;
+    }
+
+    if (baselineVersion === null) {
+      baselineVersion = snapshot.version;
+      return;
+    }
+
+    if (snapshot.version !== baselineVersion) {
+      baselineVersion = snapshot.version;
+      if (isEditingForm()) {
+        showRefreshToast();
+      } else {
+        triggerReload();
+      }
+    }
+  }
+
+  async function checkVersionNow() {
+    const now = Date.now();
+    if (reloading || document.hidden || versionCheckInFlight || now - lastVersionCheckAt < 500) {
+      return;
+    }
+    versionCheckInFlight = true;
+    lastVersionCheckAt = now;
+    try {
+      const response = await fetch("/live/version", {
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) {
+        return;
+      }
+      const data = await response.json();
+      handleSnapshot(data);
+    } catch {
+      // Ignore transient offline errors; reconnect handles recovery.
+    } finally {
+      versionCheckInFlight = false;
+    }
+  }
+
+  function disconnect() {
+    if (reconnectTimer) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (source) {
+      source.close();
+      source = null;
+    }
+  }
+
+  function connect() {
+    if (
+      reloading ||
+      document.hidden ||
+      source ||
+      typeof EventSource === "undefined" ||
+      navigator.onLine === false
+    ) {
+      return;
+    }
+    source = new EventSource("/live/stream");
+    source.onopen = () => {
+      reconnectAttempts = 0;
+    };
+    source.onmessage = (event) => {
+      reconnectAttempts = 0;
+      try {
+        handleSnapshot(JSON.parse(event.data));
+      } catch {
+        // Ignore malformed payloads.
+      }
+    };
+    source.onerror = () => {
+      disconnect();
+      if (!reloading && !document.hidden && navigator.onLine !== false) {
+        const baseDelay = Math.min(30000, 3000 * Math.pow(2, reconnectAttempts));
+        const jitter = Math.floor(Math.random() * 1000);
+        reconnectAttempts = Math.min(reconnectAttempts + 1, 4);
+        reconnectTimer = window.setTimeout(() => {
+          checkVersionNow();
+          connect();
+        }, baseDelay + jitter);
+      }
+    };
+  }
+
+  window.addEventListener("online", () => {
+    reconnectAttempts = 0;
+    if (!document.hidden) {
+      checkVersionNow();
+      connect();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      disconnect();
+    } else {
+      checkVersionNow();
+      connect();
+    }
+  });
+
+  window.addEventListener("focus", () => {
+    if (!document.hidden) {
+      checkVersionNow();
+    }
+  });
+
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      checkVersionNow();
+    }
+    if (!document.hidden) {
+      connect();
+    }
+  });
+
+  window.addEventListener("pagehide", disconnect);
+
+  if (!document.hidden) {
+    connect();
+  }
 })();

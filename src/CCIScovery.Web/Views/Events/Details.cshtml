@@ -1,6 +1,7 @@
 @using System.Globalization
 @using System.Text.Json
 @model CCIScovery.Web.Models.ViewModels.EventDetailViewModel
+@inject TimeProvider Clock
 @{
     ViewData["Title"] = Model.Title;
     var summary = Model.Description.Length > 160 ? $"{Model.Description[..157]}..." : Model.Description;
@@ -45,6 +46,8 @@
     var endFormat = starts.Date == ends.Date ? timeFormat : "ddd, MMM d, h:mm tt";
     var isStudent = User.IsInRole(AppRoles.Student);
     var isFull = Model.RemainingSeats == 0;
+    var nowUtc = Clock.GetUtcNow().UtcDateTime;
+    var isEnded = Model.EndDateUtc <= nowUtc;
 }
 
 <div class="cci-evd">
@@ -116,23 +119,40 @@
                 {
                     <p class="cci-evd-status is-registered" role="status"><strong>You're registered</strong> <span aria-hidden="true">&middot;</span> @starts.ToString("ddd, MMM d", CultureInfo.InvariantCulture)</p>
                     <a class="btn btn-cci-gold cci-evd-cta" asp-controller="Attendance" asp-action="Ticket" asp-route-registrationId="@registrationId">View ticket</a>
+                    @if (!Model.CanCancelRegistration)
+                    {
+                        @if (Model.CurrentRegistrationAttendanceStatus == AttendanceStatus.Present)
+                        {
+                            <p class="cci-evd-note" role="status">Checked in</p>
+                        }
+                        @if (isEnded)
+                        {
+                            <p class="cci-evd-note" role="status">Event has ended</p>
+                        }
+                    }
                     <div class="cci-evd-more">
-                        <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
-                            <input type="hidden" name="eventId" value="@Model.EventId" />
-                            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-                            <button type="submit" class="cci-evd-quiet @(Model.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(Model.IsBookmarked ? "true" : "false")">@(Model.IsBookmarked ? "Bookmarked" : "Bookmark")</button>
-                        </form>
+                        @if (Model.IsBookmarked || !isEnded)
+                        {
+                            <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
+                                <input type="hidden" name="eventId" value="@Model.EventId" />
+                                <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                                <button type="submit" class="cci-evd-quiet @(Model.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(Model.IsBookmarked ? "true" : "false")">@(Model.IsBookmarked ? "Bookmarked" : "Bookmark")</button>
+                            </form>
+                        }
                         <a class="cci-evd-quiet" asp-controller="Registrations" asp-action="Mine">My registrations</a>
-                        <form asp-controller="Registrations" asp-action="Cancel" asp-route-id="@registrationId" method="post">
-                            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-                            <button type="submit" class="cci-evd-quiet is-danger">Cancel registration</button>
-                        </form>
+                        @if (Model.CanCancelRegistration)
+                        {
+                            <form asp-controller="Registrations" asp-action="Cancel" asp-route-id="@registrationId" method="post">
+                                <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                                <button type="submit" class="cci-evd-quiet is-danger">Cancel registration</button>
+                            </form>
+                        }
                     </div>
                 }
                 else if (!Model.RegistrationOpen)
                 {
-                    <p class="cci-evd-status is-closed" role="status"><strong>Registration closed</strong>@(isFull ? " · All seats are taken" : null)</p>
-                    @if (isStudent)
+                    <p class="cci-evd-status is-closed" role="status"><strong>Registration closed</strong>@(isEnded ? " · Event has ended" : isFull ? " · All seats are taken" : null)</p>
+                    @if (isStudent && (Model.IsBookmarked || !isEnded))
                     {
                         <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
                             <input type="hidden" name="eventId" value="@Model.EventId" />
@@ -142,7 +162,7 @@
                             </button>
                         </form>
                     }
-                    else
+                    else if (!isStudent)
                     {
                         <a class="btn cci-evd-pill" href="~/Events#discovery">Browse other events</a>
                     }
@@ -157,13 +177,16 @@
                             <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
                             <button type="submit" class="btn btn-cci-gold cci-evd-cta">Register for this event</button>
                         </form>
-                        <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
-                            <input type="hidden" name="eventId" value="@Model.EventId" />
-                            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-                            <button type="submit" class="cci-evd-quiet @(Model.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(Model.IsBookmarked ? "true" : "false")">
-                                @(Model.IsBookmarked ? "Remove bookmark" : "Bookmark this event")
-                            </button>
-                        </form>
+                        @if (Model.IsBookmarked || !isEnded)
+                        {
+                            <form asp-controller="Bookmarks" asp-action="Toggle" method="post">
+                                <input type="hidden" name="eventId" value="@Model.EventId" />
+                                <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                                <button type="submit" class="cci-evd-quiet @(Model.IsBookmarked ? "cci-bookmarked" : null)" aria-pressed="@(Model.IsBookmarked ? "true" : "false")">
+                                    @(Model.IsBookmarked ? "Remove bookmark" : "Bookmark this event")
+                                </button>
+                            </form>
+                        }
                     }
                     else if (User.Identity?.IsAuthenticated == true)
                     {

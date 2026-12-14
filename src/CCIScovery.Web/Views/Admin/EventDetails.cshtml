@@ -1,0 +1,175 @@
+@using System.Globalization
+@model CCIScovery.Web.Models.ViewModels.AdminEventDetailsViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["NeedsEventsCss"] = true;
+    var culture = CultureInfo.InvariantCulture;
+    var deadline = PhilippineTime.ToLocal(Model.RegistrationDeadlineUtc);
+    var created = PhilippineTime.ToLocal(Model.CreatedAtUtc);
+    var updated = Model.UpdatedAtUtc is { } updatedUtc ? PhilippineTime.ToLocal(updatedUtc) : (DateTime?)null;
+    string Stamp(DateTime local) =>
+        new DateTimeOffset(local.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", culture);
+    var safeMapUrl =
+        Model.VenueMapUrl is { } url
+        && Uri.TryCreate(url, UriKind.Absolute, out var mapUri)
+        && mapUri.Scheme == Uri.UriSchemeHttps
+            ? mapUri.AbsoluteUri
+            : null;
+    var backToPending =
+        string.Equals(Model.ReturnScope, "pending", StringComparison.OrdinalIgnoreCase)
+        || (Model.ReturnScope is null && Model.Status == EventStatus.PendingApproval);
+    var approvedScope =
+        !backToPending && Model.ReturnScope is not null && Model.ReturnScope != ApprovedEventScopes.All
+            ? Model.ReturnScope
+            : null;
+    var eventStatusClass = Model.Status switch
+    {
+        EventStatus.Approved or EventStatus.Completed => "is-positive",
+        EventStatus.PendingApproval => "is-pending",
+        EventStatus.Rejected or EventStatus.Cancelled => "is-attention",
+        _ => "is-muted",
+    };
+    var orgStatusClass = Model.OrganizationStatus switch
+    {
+        OrganizationStatus.Verified => "is-positive",
+        OrganizationStatus.Pending => "is-pending",
+        _ => "is-attention",
+    };
+}
+
+<div class="cci-evd">
+    @if (backToPending)
+    {
+        <a class="cci-evd-back" asp-controller="Admin" asp-action="PendingEvents">
+            <partial name="_EventIcon" model='@("back")' /> Back to pending events
+        </a>
+    }
+    else
+    {
+        <a class="cci-evd-back" asp-controller="Admin" asp-action="ApprovedEvents" asp-route-scope="@approvedScope">
+            <partial name="_EventIcon" model='@("back")' /> Back to approved events
+        </a>
+    }
+
+    <article class="cci-evd-twin" aria-labelledby="admin-event-title">
+        <div class="cci-evd-main">
+            <div class="cci-evd-head">
+                <p class="cci-admin-eyebrow">
+                    <span class="cci-admin-code">@Model.OrganizationShortCode</span>
+                    <span>@Model.Category.Label()</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span>@Model.EventType.Label()</span>
+                    <span class="cci-admin-status @eventStatusClass">@Model.Status.Label()</span>
+                </p>
+                <h1 id="admin-event-title" class="cci-display cci-evd-title">@Model.Title</h1>
+                <p class="cci-evd-host">
+                    Hosted by <strong>@Model.OrganizationName</strong>
+                    <span aria-hidden="true">&middot;</span>
+                    <span class="cci-admin-status @orgStatusClass">@Model.OrganizationStatus.Label()</span>
+                </p>
+                <section class="cci-evd-about" aria-labelledby="admin-event-about-title">
+                    <h2 id="admin-event-about-title" class="visually-hidden">About this event</h2>
+                    <p>@Model.Description</p>
+                </section>
+            </div>
+
+            <dl class="cci-evd-sheet">
+                <div class="cci-evd-row">
+                    <dt class="cci-evd-label">Schedule</dt>
+                    <dd class="cci-evd-value">
+                        <strong><partial name="_AdminSchedule" model="(Model.StartDateUtc, Model.EndDateUtc)" /></strong>
+                        <span class="cci-evd-sub">Philippine time (UTC+8)</span>
+                    </dd>
+                </div>
+                <div class="cci-evd-row">
+                    <dt class="cci-evd-label">Register by</dt>
+                    <dd class="cci-evd-value">
+                        <strong><time datetime="@Stamp(deadline)">@deadline.ToString("ddd, d MMM yyyy, h:mm tt", culture)</time></strong>
+                        <span class="cci-evd-sub">Philippine time (UTC+8)</span>
+                    </dd>
+                </div>
+                <div class="cci-evd-row">
+                    <dt class="cci-evd-label">Venue</dt>
+                    <dd class="cci-evd-value">
+                        <strong>@Model.Venue</strong>
+                        <span class="cci-evd-sub">
+                            @Model.EventType.Label()
+                            @if (safeMapUrl is not null)
+                            {
+                                <span aria-hidden="true">&middot;</span>
+                                <a href="@safeMapUrl" target="_blank" rel="noopener noreferrer">Open in maps <span aria-hidden="true">&#8599;</span></a>
+                            }
+                        </span>
+                    </dd>
+                </div>
+                <div class="cci-evd-row">
+                    <dt class="cci-evd-label">Attendance</dt>
+                    <dd class="cci-evd-value">
+                        <strong><span class="cci-figure">@Model.ConfirmedRegistrations / @Model.Capacity</span> confirmed</strong>
+                        <span class="cci-evd-sub"><span class="cci-figure">@Model.PresentRegistrations</span> checked in</span>
+                    </dd>
+                </div>
+                <div class="cci-evd-row">
+                    <dt class="cci-evd-label">Record</dt>
+                    <dd class="cci-evd-value">
+                        <strong>Created <time datetime="@Stamp(created)">@created.ToString("d MMM yyyy, h:mm tt", culture)</time></strong>
+                        <span class="cci-evd-sub">
+                            @if (updated is { } updatedLocal)
+                            {
+                                <span>Updated <time datetime="@Stamp(updatedLocal)">@updatedLocal.ToString("d MMM yyyy, h:mm tt", culture)</time></span>
+                            }
+                            else
+                            {
+                                <span>No updates since creation</span>
+                            }
+                        </span>
+                    </dd>
+                </div>
+            </dl>
+        </div>
+
+        <div class="cci-evd-side">
+            <div class="cci-evd-poster">
+                <partial name="_EventPoster" model="(Model.EventId, Model.Title, Model.PosterPath)" />
+            </div>
+
+            <section class="cci-evd-action" aria-labelledby="admin-event-moderation-title">
+                @if (Model.Status == EventStatus.PendingApproval)
+                {
+                    <h2 id="admin-event-moderation-title" class="visually-hidden">Moderation decision</h2>
+                    <p class="cci-evd-status">
+                        <span class="cci-admin-status @eventStatusClass">@Model.Status.Label()</span>
+                    </p>
+                    <form asp-controller="Admin" asp-action="Approve" asp-route-id="@Model.EventId" method="post">
+                        <button type="submit" class="btn btn-cci-gold w-100">Approve event</button>
+                    </form>
+                    <details class="cci-return-details w-100 text-start">
+                        <summary><partial name="_AdminIcon" model='"chevron"' />Return for revision</summary>
+                        <form asp-controller="Admin" asp-action="Return" asp-route-id="@Model.EventId" method="post">
+                            <label class="form-label" for="reason-@Model.EventId">Return reason</label>
+                            <textarea class="form-control mb-2" id="reason-@Model.EventId" name="reason" rows="3" required maxlength="1000"></textarea>
+                            <button type="submit" class="btn btn-outline-danger w-100">Return event</button>
+                        </form>
+                    </details>
+                }
+                else
+                {
+                    <h2 id="admin-event-moderation-title" class="visually-hidden">Event summary</h2>
+                    <p class="cci-evd-status">
+                        <span class="cci-admin-status @eventStatusClass">@Model.Status.Label()</span>
+                    </p>
+                    <div class="cci-admin-meter w-100">
+                        <span class="cci-admin-meter-label">Registered</span>
+                        <progress class="cci-admin-meter-track" max="@Math.Max(Model.Capacity, 1)" value="@Math.Min(Model.ConfirmedRegistrations, Math.Max(Model.Capacity, 1))" aria-hidden="true"></progress>
+                        <span class="cci-admin-meter-value cci-figure">@Model.ConfirmedRegistrations / @Model.Capacity</span>
+                    </div>
+                    <p class="cci-evd-note">
+                        <span class="cci-figure">@Model.PresentRegistrations</span> checked in
+                        <span aria-hidden="true">&middot;</span>
+                        Read-only administrator view
+                    </p>
+                }
+            </section>
+        </div>
+    </article>
+</div>

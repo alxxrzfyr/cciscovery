@@ -140,6 +140,9 @@
 }
 
 .cci-app-legal a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
   color: var(--cci-text-muted);
   font-size: 0.75rem;
   text-decoration: none;
@@ -289,7 +292,7 @@
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
   background: var(--cci-surface-raised);
-  color: var(--cci-text-muted);
+  color: var(--cci-text-secondary);
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -511,50 +514,6 @@
   }
 }
 
-.cci-mini-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.5rem;
-  padding-block: 1.5rem 2rem;
-  border-top: 1px solid var(--cci-border);
-  font-size: 0.8125rem;
-}
-
-.cci-mini-footer .cci-footer-brand {
-  color: var(--cci-text-brand);
-  font: 750 1rem var(--cci-display-font);
-  letter-spacing: -0.03em;
-  text-decoration: none;
-}
-
-.cci-mini-footer-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-}
-
-.cci-mini-footer a:not(.cci-footer-brand) {
-  color: var(--cci-text-secondary);
-  text-decoration: none;
-}
-
-.cci-mini-footer a:not(.cci-footer-brand):hover {
-  color: var(--cci-text);
-  text-decoration: underline;
-}
-
-.cci-mini-footer-note {
-  margin: 0 0 0 auto;
-  color: var(--cci-text-muted);
-}
-
-@media (max-width: 767.98px) {
-  .cci-mini-footer-note {
-    margin-inline-start: 0;
-  }
-}
-
 /* Info pages: a compact tab row replaces the old "Back to…" links. */
 .cci-info-tabs {
   display: flex;
@@ -666,23 +625,23 @@
   gap: 16px;
 }
 
-.cci-pass-stage {
+.cci-showcase .cci-pass-stage {
   display: flex;
   justify-content: flex-end;
 }
 
-.cci-pass {
+.cci-showcase .cci-pass {
   display: flex;
   border-radius: 12px;
   color: var(--auth-paper-ink);
   transform: rotate(-4deg);
 }
 
-.cci-pass-main {
+.cci-showcase .cci-pass-main {
   display: none;
 }
 
-.cci-pass-stub {
+.cci-showcase .cci-pass-stub {
   position: relative;
   display: grid;
   justify-items: center;
@@ -693,14 +652,14 @@
   background: var(--cci-accent);
 }
 
-.cci-pass-code {
+.cci-showcase .cci-pass-code {
   display: block;
   inline-size: 64px;
   block-size: 64px;
   fill: var(--auth-paper-ink);
 }
 
-.cci-pass-ref {
+.cci-showcase .cci-pass-ref {
   display: none;
   color: rgb(30 30 30 / 72%);
   font: 500 0.75rem / 1rem var(--bs-font-monospace);
@@ -773,44 +732,6 @@
   padding: 0 20px 20px;
 }
 
-.cci-auth-topline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 72px;
-}
-
-.cci-auth-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  color: var(--cci-text-brand);
-  text-decoration: none;
-}
-
-.cci-auth-back:hover {
-  color: var(--cci-primary);
-}
-
-.cci-auth-topline-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--cci-text-secondary);
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.cci-auth-topline-link:hover {
-  color: var(--cci-text);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .cci-shell-auth .cci-auth-main {
   display: flex;
   flex: 1;
@@ -851,7 +772,7 @@
 
 .cci-shell-auth .cci-auth-input {
   min-height: 48px;
-  border-color: rgb(250 249 246 / 16%);
+  border-color: rgb(250 249 246 / 34%);
   border-radius: 10px;
   background-color: #1d1d1d;
   color: var(--cci-text);
@@ -859,7 +780,13 @@
 }
 
 .cci-shell-auth .cci-auth-input:hover {
-  border-color: rgb(250 249 246 / 28%);
+  border-color: rgb(250 249 246 / 46%);
+}
+
+.cci-shell-auth .form-check-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
 }
 
 .cci-shell-auth .cci-auth-input:focus {
@@ -887,6 +814,9 @@
 }
 
 .cci-auth-legal a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
   color: var(--cci-text-muted);
   text-decoration: none;
 }
@@ -930,7 +860,7 @@
     max-inline-size: 34rem;
   }
 
-  .cci-pass-stage {
+  .cci-showcase .cci-pass-stage {
     display: grid;
     flex: 1;
     place-items: center;
@@ -938,14 +868,14 @@
     padding-block: 32px 8px;
   }
 
-  .cci-pass {
+  .cci-showcase .cci-pass {
     inline-size: min(100%, 40rem);
     box-shadow: 0 2px 4px rgb(0 0 0 / 24%), 0 32px 64px -16px rgb(0 0 0 / 60%);
     transform: rotate(-3deg);
     animation: cci-auth-object-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .cci-pass-main {
+  .cci-showcase .cci-pass-main {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -955,7 +885,7 @@
     background: var(--auth-paper);
   }
 
-  .cci-pass-head {
+  .cci-showcase .cci-pass-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -965,7 +895,7 @@
     line-height: 1.25rem;
   }
 
-  .cci-pass-status {
+  .cci-showcase .cci-pass-status {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -973,21 +903,21 @@
     font-weight: 500;
   }
 
-  .cci-pass-dot {
+  .cci-showcase .cci-pass-dot {
     inline-size: 8px;
     block-size: 8px;
     border-radius: 50%;
     background: #1f8a4c;
   }
 
-  .cci-pass-title {
+  .cci-showcase .cci-pass-title {
     margin: 20px 0 24px;
     font: 500 clamp(1.5rem, 2.2vw, 2rem) / 1.12 var(--cci-display-font);
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
 
-  .cci-pass-facts {
+  .cci-showcase .cci-pass-facts {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, auto));
     justify-content: start;
@@ -995,14 +925,14 @@
     margin: 0;
   }
 
-  .cci-pass-facts dt {
+  .cci-showcase .cci-pass-facts dt {
     color: var(--auth-paper-muted);
     font-size: 0.75rem;
     font-weight: 400;
     line-height: 1rem;
   }
 
-  .cci-pass-facts dd {
+  .cci-showcase .cci-pass-facts dd {
     margin: 4px 0 0;
     font-size: 0.9375rem;
     font-weight: 500;
@@ -1011,7 +941,7 @@
     white-space: nowrap;
   }
 
-  .cci-pass-foot {
+  .cci-showcase .cci-pass-foot {
     margin: 24px 0 0;
     padding-block-start: 16px;
     border-block-start: 1px solid rgb(30 30 30 / 12%);
@@ -1020,7 +950,7 @@
     line-height: 1.25rem;
   }
 
-  .cci-pass-stub {
+  .cci-showcase .cci-pass-stub {
     flex: none;
     gap: 12px;
     inline-size: 11rem;
@@ -1029,8 +959,8 @@
     border-radius: 0 12px 12px 0;
   }
 
-  .cci-pass-stub::before,
-  .cci-pass-stub::after {
+  .cci-showcase .cci-pass-stub::before,
+  .cci-showcase .cci-pass-stub::after {
     content: "";
     position: absolute;
     inset-inline-start: -11px;
@@ -1040,20 +970,20 @@
     background: var(--auth-panel);
   }
 
-  .cci-pass-stub::before {
+  .cci-showcase .cci-pass-stub::before {
     inset-block-start: -10px;
   }
 
-  .cci-pass-stub::after {
+  .cci-showcase .cci-pass-stub::after {
     inset-block-end: -10px;
   }
 
-  .cci-pass-code {
+  .cci-showcase .cci-pass-code {
     inline-size: 128px;
     block-size: 128px;
   }
 
-  .cci-pass-ref {
+  .cci-showcase .cci-pass-ref {
     display: block;
   }
 
@@ -1217,7 +1147,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cci-pass,
+  .cci-showcase .cci-pass,
   .cci-week {
     animation: none;
   }
@@ -1233,11 +1163,11 @@
     font-size: clamp(2.5rem, 3.6vw, 3.5rem);
   }
 
-  .cci-pass-title {
+  .cci-showcase .cci-pass-title {
     margin-block: 16px 20px;
   }
 
-  .cci-pass-code {
+  .cci-showcase .cci-pass-code {
     inline-size: 112px;
     block-size: 112px;
   }
@@ -1253,7 +1183,7 @@
 
 @media (min-width: 992px) and (max-height: 700px) {
   .cci-showcase-sub,
-  .cci-pass-foot {
+  .cci-showcase .cci-pass-foot {
     display: none;
   }
 }
@@ -1330,18 +1260,6 @@
   padding-block: 0.75rem;
 }
 
-.cci-operations-tags-inline {
-  gap: 0.25rem 0.5rem;
-}
-
-.cci-operations-row .cci-operations-tags-inline {
-  margin-bottom: 0.125rem;
-}
-
-.cci-operations-tags-inline h2 {
-  margin: 0;
-}
-
 .cci-shell-app .cci-operations-metrics {
   margin-bottom: 1.5rem;
 }
@@ -1398,7 +1316,6 @@
   inline-size: 100%;
 }
 
-
 /* ---------- Account forms: sized to fit one desktop viewport, no page scroll ---------- */
 .cci-shell-auth .cci-auth-card .form-label {
   margin-bottom: 0.25rem;
@@ -1445,9 +1362,6 @@
 }
 
 @media (min-width: 992px) {
-  .cci-shell-auth .cci-auth-topline {
-    min-height: 4.25rem;
-  }
 
   .cci-shell-auth .cci-auth-main {
     padding-block: 0.5rem 1rem;
@@ -1463,9 +1377,6 @@
 }
 
 @media (min-width: 992px) and (max-height: 800px) {
-  .cci-shell-auth .cci-auth-topline {
-    min-height: 3.5rem;
-  }
 
   .cci-shell-auth .cci-auth-main {
     padding-block: 0 0.5rem;
@@ -1521,15 +1432,7 @@
     padding-block: env(safe-area-inset-top) max(0.5rem, env(safe-area-inset-bottom));
   }
 
-  .cci-shell-auth .cci-auth-topline {
-    min-height: 5rem;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
 
-  .cci-auth-back .cci-brand-logo {
-    block-size: clamp(1.5rem, 7.5vw, 2.125rem);
-  }
 
   .cci-shell-auth .cci-auth-main {
     padding-block: clamp(1.5rem, 4svh, 3rem);
@@ -1915,5 +1818,61 @@
     padding-block-start: 0.625rem;
     font-size: clamp(0.8rem, 3.3vw, 0.9375rem);
     line-height: 1.35;
+  }
+}
+
+/* ---------- Shared public header ---------- */
+/* Guest pages share one header: centered links, plus the white call to action. The bar keeps its existing look. */
+.cci-public-header .cci-navbar-auth .btn-cci-gold {
+  --bs-btn-color: #101735;
+  --bs-btn-bg: #fff;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: #101735;
+  --bs-btn-hover-bg: #e4eaff;
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: #101735;
+  --bs-btn-active-bg: #e4eaff;
+  --bs-btn-active-border-color: transparent;
+  border-radius: 0.65em;
+  padding-inline: 1.16em;
+  font-weight: 550;
+  box-shadow: none;
+}
+
+@media (min-width: 992px) {
+  .cci-public-header .cci-navbar > .container {
+    position: relative;
+  }
+
+  .cci-public-header .cci-navbar .navbar-collapse {
+    justify-content: flex-end;
+  }
+
+  .cci-public-header .cci-navbar .navbar-nav:first-child {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: clamp(0.5rem, 1.45vw, 2.5rem);
+  }
+}
+
+/* The landing page's phone gutter and menu button, applied to the shared header so every guest page matches. */
+@media (max-width: 899.98px), (pointer: coarse) and (max-width: 1440px) {
+  .cci-public-header {
+    --landing-gutter: max(clamp(1.125rem, 6vw, 4.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+
+  .cci-public-header .cci-navbar > .container {
+    max-width: none;
+    padding-inline: var(--landing-gutter);
+  }
+
+  .cci-public-header .navbar-toggler {
+    min-width: 44px;
+    min-height: 44px;
+    margin-inline-end: -0.6rem;
+    padding: 0;
+    border: 0;
+    color: var(--cci-text);
   }
 }

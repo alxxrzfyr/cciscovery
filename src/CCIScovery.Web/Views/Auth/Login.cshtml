@@ -11,7 +11,7 @@
     </header>
 
     <form asp-action="Login" method="post" novalidate>
-        <input type="hidden" asp-for="ReturnUrl" />
+        <input type="hidden" asp-for="ReturnUrl" value="@returnUrl" />
         @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
         {
             <div asp-validation-summary="ModelOnly" class="cci-auth-notice small text-break" role="alert"></div>

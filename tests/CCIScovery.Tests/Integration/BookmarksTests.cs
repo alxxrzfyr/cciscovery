@@ -5,7 +5,6 @@ using CCIScovery.Tests.Infrastructure;
 using CCIScovery.Web.Data;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -281,6 +280,92 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
             "You have no upcoming bookmarked events or confirmed registrations.",
             await student.GetStringAsync("/Schedule")
         );
+    }
+
+    [Fact]
+    public async Task Schedule_shows_ongoing_event_and_detects_conflict_with_overlapping_upcoming_event()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        using var student = isolated.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var studentId = await UserIdAsync(db, DemoDataSeeder.StudentEmail);
+            var sample = await db.Events.AsNoTracking().SingleAsync(e => e.Title == AwsEvent);
+            var now = DateTime.UtcNow;
+
+            var ongoing = ScheduleEvent(sample, "Ongoing workshop", now.AddMinutes(-30));
+            ongoing.EndDateUtc = now.AddHours(2);
+
+            var overlapping = ScheduleEvent(sample, "Overlapping upcoming workshop", now.AddMinutes(30));
+            overlapping.EndDateUtc = now.AddHours(2.5);
+
+            db.Registrations.Add(ScheduleRegistration(ongoing, studentId));
+            db.Bookmarks.Add(new Bookmark { Event = overlapping, UserId = studentId });
+            await db.SaveChangesAsync();
+        }
+
+        var html = await student.GetStringAsync("/Schedule");
+        Assert.Contains(">Ongoing workshop</a>", html);
+        Assert.Contains(">Overlapping upcoming workshop</a>", html);
+        Assert.Contains("Time conflict with: Overlapping upcoming workshop", html);
+        Assert.Contains("Time conflict with: Ongoing workshop", html);
+    }
+
+    [Fact]
+    public async Task Toggle_rejects_adding_bookmark_for_ended_event_but_allows_removing_existing_bookmark()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        using var student = isolated.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        int studentId;
+        int unbookmarkedEndedId;
+        int bookmarkedEndedId;
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            studentId = await UserIdAsync(db, DemoDataSeeder.StudentEmail);
+            var sample = await db.Events.AsNoTracking().SingleAsync(e => e.Title == AwsEvent);
+            var endedStart = DateTime.UtcNow.AddDays(-2);
+
+            var unbookmarkedEnded = ScheduleEvent(sample, "Ended Unbookmarked Event", endedStart);
+            var bookmarkedEnded = ScheduleEvent(sample, "Ended Bookmarked Event", endedStart);
+
+            db.Events.Add(unbookmarkedEnded);
+            db.Bookmarks.Add(new Bookmark { Event = bookmarkedEnded, UserId = studentId });
+            await db.SaveChangesAsync();
+
+            unbookmarkedEndedId = unbookmarkedEnded.EventId;
+            bookmarkedEndedId = bookmarkedEnded.EventId;
+        }
+
+        using var addResponse = await student.PostFormAsync(
+            "/Bookmarks/Toggle",
+            ToggleFields(unbookmarkedEndedId, "/Bookmarks/Mine"),
+            "/Events"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, addResponse.StatusCode);
+        Assert.Equal("/Bookmarks/Mine", addResponse.Headers.Location!.OriginalString);
+        var afterAdd = await student.GetStringAsync("/Bookmarks/Mine");
+        Assert.Contains("Past events cannot be bookmarked.", afterAdd);
+
+        using var removeResponse = await student.PostFormAsync(
+            "/Bookmarks/Toggle",
+            ToggleFields(bookmarkedEndedId, "/Bookmarks/Mine"),
+            "/Bookmarks/Mine"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, removeResponse.StatusCode);
+        Assert.Equal("/Bookmarks/Mine", removeResponse.Headers.Location!.OriginalString);
+        var afterRemove = await student.GetStringAsync("/Bookmarks/Mine");
+        Assert.Contains("Bookmark removed.", afterRemove);
+
+        using var verifyScope = isolated.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await verifyDb.Bookmarks.AnyAsync(b => b.UserId == studentId && b.EventId == unbookmarkedEndedId));
+        Assert.False(await verifyDb.Bookmarks.AnyAsync(b => b.UserId == studentId && b.EventId == bookmarkedEndedId));
     }
 
     private static Task<int> UserIdAsync(AppDbContext db, string email) =>

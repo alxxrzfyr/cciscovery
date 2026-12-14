@@ -11,6 +11,7 @@
     var savedPoster = PosterStorage.IsManagedPath(Model.ExistingPosterPath) ? Model.ExistingPosterPath : null;
     var shownPoster = Model.RemovePoster ? null : savedPoster;
     var hasPhoto = shownPoster is not null;
+    var pendingRemoval = Model.RemovePoster && savedPoster is not null;
 }
 <figure class="cci-studio-preview" aria-label="Poster preview" data-poster-preview>
     <div class="cci-studio-poster@(hasPhoto ? " has-photo" : "")" data-poster-frame>
@@ -30,6 +31,10 @@
         </span>
         <span class="cci-studio-upload-actions">
             <button type="button" class="cci-studio-remove" hidden="@(!hasPhoto)" data-poster-remove>Remove</button>
+            @if (savedPoster is not null)
+            {
+                <button type="button" class="cci-studio-remove" hidden="@(!pendingRemoval)" data-poster-undo>Keep current poster</button>
+            }
             <label class="cci-studio-pick" for="PosterFile">
                 <partial name="_EventIcon" model="@("upload")" />
                 <span data-poster-pick-label>@(hasPhoto ? "Change poster" : "Upload poster")</span>
@@ -38,7 +43,7 @@
         </span>
         <input type="hidden" name="RemovePoster" value="@(Model.RemovePoster ? "true" : "false")" data-poster-remove-flag />
     </div>
-    <p id="poster-upload-message" class="cci-studio-upload-message" role="status" aria-live="polite" data-poster-message></p>
+    <p id="poster-upload-message" class="cci-studio-upload-message" role="status" aria-live="polite" data-poster-message>@(pendingRemoval ? "Current poster will be removed when you save." : "")</p>
     <span id="poster-upload-hint" class="visually-hidden">Accepted formats: PNG, JPG, or WebP, up to 5 MB.</span>
     <span asp-validation-for="PosterFile" class="cci-studio-upload-error"></span>
 
