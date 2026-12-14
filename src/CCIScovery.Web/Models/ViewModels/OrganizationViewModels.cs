@@ -37,7 +37,7 @@ public sealed class OrganizationEventInputModel
     public DateTime? RegistrationDeadlineLocal { get; set; }
 
     [Required]
-    [StringLength(250)]
+    [StringLength(250, MinimumLength = 2)]
     public string Venue { get; set; } = string.Empty;
 
     [Display(Name = "Venue map URL (https)")]
@@ -56,6 +56,9 @@ public sealed class OrganizationEventInputModel
 
     [BindNever]
     public string? ExistingPosterPath { get; set; }
+
+    [BindNever]
+    public EventStatus EventStatus { get; set; } = EventStatus.Draft;
 }
 
 public sealed record EventParticipantRowViewModel(
@@ -75,7 +78,9 @@ public sealed record EventParticipantsViewModel(
     int RemainingSeats,
     IReadOnlyList<EventParticipantRowViewModel> Participants,
     int Page = 1,
-    int TotalPages = 1
+    int TotalPages = 1,
+    EventStatus EventStatus = EventStatus.Draft,
+    OrganizationStatus OrganizationStatus = OrganizationStatus.Pending
 );
 
 public sealed class OrganizationProfileInputModel

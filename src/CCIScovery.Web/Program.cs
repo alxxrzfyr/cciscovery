@@ -104,6 +104,7 @@ var isStrictHttpsEnv = !builder.Environment.IsDevelopment() && !builder.Environm
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<RoleRevocationTracker>();
 builder.Services.AddSingleton<UnknownAccountLockoutTracker>();
+builder.Services.AddSingleton<LiveUpdateTracker>();
 var keyDir = builder.Configuration["DataProtection:KeyDirectory"];
 if (
     string.IsNullOrWhiteSpace(keyDir)
@@ -142,8 +143,20 @@ builder.Services.Configure<SecurityStampValidatorOptions>(options =>
     options.ValidationInterval = TimeSpan.FromMinutes(1)
 );
 
+static bool IsStaticAssetPath(PathString path) =>
+    path.StartsWithSegments("/css", StringComparison.OrdinalIgnoreCase)
+    || path.StartsWithSegments("/js", StringComparison.OrdinalIgnoreCase)
+    || path.StartsWithSegments("/img", StringComparison.OrdinalIgnoreCase)
+    || path.StartsWithSegments("/fonts", StringComparison.OrdinalIgnoreCase)
+    || path.StartsWithSegments("/lib", StringComparison.OrdinalIgnoreCase)
+    || path.StartsWithSegments(PosterStorage.RequestPath, StringComparison.OrdinalIgnoreCase)
+    || path.Equals("/favicon.ico", StringComparison.OrdinalIgnoreCase)
+    || path.Equals("/robots.txt", StringComparison.OrdinalIgnoreCase);
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
+    const string sessionStartKey = "SessionStartUtc";
+
     options.LoginPath = "/Auth/Login";
     options.AccessDeniedPath = "/Auth/AccessDenied";
     options.Cookie.Name = isStrictHttpsEnv ? "__Host-CCIScovery.Auth" : ".CCIScovery.Auth";
@@ -153,13 +166,49 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SecurePolicy = isStrictHttpsEnv ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
-    options.Events.OnValidatePrincipal = async context =>
+    options.Events.OnSigningIn = context =>
     {
         var clock = context.HttpContext.RequestServices.GetRequiredService<TimeProvider>();
-        if (context.Properties.IssuedUtc is { } issuedUtc && clock.GetUtcNow() - issuedUtc > TimeSpan.FromHours(24))
+        context.Properties.Items[sessionStartKey] = clock.GetUtcNow().ToString("O", CultureInfo.InvariantCulture);
+        return Task.CompletedTask;
+    };
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var isStaticAsset = IsStaticAssetPath(context.HttpContext.Request.Path);
+        var clock = context.HttpContext.RequestServices.GetRequiredService<TimeProvider>();
+        var nowUtc = clock.GetUtcNow();
+        DateTimeOffset? sessionStart = null;
+        if (
+            context.Properties.Items.TryGetValue(sessionStartKey, out var rawSessionStart)
+            && DateTimeOffset.TryParse(
+                rawSessionStart,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out var parsedSessionStart
+            )
+        )
+        {
+            sessionStart = parsedSessionStart;
+        }
+        else if (context.Properties.IssuedUtc is { } issuedUtc)
+        {
+            sessionStart = issuedUtc;
+            if (!isStaticAsset)
+            {
+                context.Properties.Items[sessionStartKey] = issuedUtc.ToString("O", CultureInfo.InvariantCulture);
+                context.ShouldRenew = true;
+            }
+        }
+
+        if (sessionStart is { } start && nowUtc - start > TimeSpan.FromHours(24))
         {
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+            return;
+        }
+
+        if (isStaticAsset)
+        {
             return;
         }
 
@@ -226,9 +275,19 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
     {
+        var isConcurrencyWrite =
+            HttpMethods.IsPost(context.HttpContext.Request.Method)
+            && (
+                context.HttpContext.Request.Path.StartsWithSegments(
+                    "/Registrations",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || context.HttpContext.Request.Path.StartsWithSegments("/Bookmarks", StringComparison.OrdinalIgnoreCase)
+            );
+        var fallbackRetrySeconds = isConcurrencyWrite ? 2 : 60;
         var retryAfterSeconds = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
             ? Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
-            : 60;
+            : fallbackRetrySeconds;
         context.HttpContext.Response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
         context.HttpContext.Items["RateLimitRetryAfterSeconds"] = retryAfterSeconds;
 
@@ -258,6 +317,14 @@ builder.Services.AddRateLimiter(options =>
     options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
         PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
         {
+            if (
+                (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method))
+                && IsStaticAssetPath(ctx.Request.Path)
+            )
+            {
+                return RateLimitPartition.GetNoLimiter("static-asset");
+            }
+
             var isAuthenticated = ctx.User.Identity?.IsAuthenticated == true;
             return RateLimitPartition.GetSlidingWindowLimiter(
                 GetActorPartition(ctx),
@@ -388,25 +455,28 @@ app.Use(
             && ctx.Request.HasFormContentType
         )
         {
-            if (ctx.Request.ContentLength > 16_384)
+            if (ctx.Request.ContentLength is > 16_384)
             {
                 ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
             }
 
-            IFormCollection form;
-            try
+            if (ctx.Request.ContentLength is not null)
             {
-                form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
-            }
-            catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException)
-            {
-                ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
-                return;
-            }
+                IFormCollection form;
+                try
+                {
+                    form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+                }
+                catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException)
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    return;
+                }
 
-            var email = form["Email"].ToString().Trim().ToUpperInvariant();
-            ctx.Items["AuthLoginEmailHash"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email)));
+                var email = form["Email"].ToString().Trim().ToUpperInvariant();
+                ctx.Items["AuthLoginEmailHash"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email)));
+            }
         }
 
         await next();
@@ -420,13 +490,15 @@ app.Use(
     {
         var path = context.Request.Path;
         if (
-            HttpMethods.IsGet(context.Request.Method)
+            (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
             && (
                 path.StartsWithSegments("/css", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWithSegments("/js", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWithSegments("/lib", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWithSegments("/img", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWithSegments("/fonts", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/favicon.ico", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/robots.txt", StringComparison.OrdinalIgnoreCase)
             )
         )
         {

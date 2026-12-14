@@ -368,21 +368,60 @@ public sealed class SecurityAndRemediationTests
     public async Task Registration_cancel_is_blocked_after_present_or_event_end()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
-        int regId;
+        int checkedInRegId;
+        int endedEventRegId;
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var reg = await db.Registrations.Include(r => r.Event).FirstAsync();
+            var studentUser = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.StudentEmail);
+            var organizer = await db
+                .Users.Where(u => u.Email == DemoDataSeeder.OrganizerEmail)
+                .Select(u => new { u.Id, u.OrganizationId })
+                .SingleAsync();
+
+            var reg = await db.Registrations.Include(r => r.Event).FirstAsync(r => r.UserId == studentUser.Id);
             reg.AttendanceStatus = AttendanceStatus.Present;
             reg.CheckedInAtUtc = DateTime.UtcNow;
+
+            var endedEvent = new Event
+            {
+                OrganizationId = organizer.OrganizationId!.Value,
+                CreatedByUserId = organizer.Id,
+                Title = "Ended Cancel Guard Event",
+                Description = "Already-ended event whose pending registration must not be cancellable.",
+                Category = EventCategory.Workshop,
+                EventType = EventType.OnSite,
+                StartDateUtc = DateTime.UtcNow.AddDays(-2),
+                EndDateUtc = DateTime.UtcNow.AddHours(-1),
+                RegistrationDeadlineUtc = DateTime.UtcNow.AddDays(-3),
+                Venue = "Lab 3",
+                Capacity = 30,
+                Status = EventStatus.Approved,
+            };
+            db.Events.Add(endedEvent);
             await db.SaveChangesAsync();
-            regId = reg.RegistrationId;
+
+            var endedReg = new Registration
+            {
+                EventId = endedEvent.EventId,
+                UserId = studentUser.Id,
+                Status = RegistrationStatus.Confirmed,
+                AttendanceStatus = AttendanceStatus.Pending,
+                CheckInToken = "FEDCBA9876543210FEDCBA9876543210",
+                RegisteredAtUtc = DateTime.UtcNow.AddDays(-4),
+            };
+            db.Registrations.Add(endedReg);
+            await db.SaveChangesAsync();
+
+            checkedInRegId = reg.RegistrationId;
+            endedEventRegId = endedReg.RegistrationId;
         }
 
         using var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
         using var cancelResp = await student.PostFormAsync(
-            $"/Registrations/Cancel/{regId}",
+            $"/Registrations/Cancel/{checkedInRegId}",
             new Dictionary<string, string>(),
             tokenFromPage: "/Events"
         );
@@ -391,6 +430,28 @@ public sealed class SecurityAndRemediationTests
             "Checked-in registrations cannot be cancelled.",
             await student.GetStringAsync("/Registrations/Mine")
         );
+
+        using var endedCancelResp = await student.PostFormAsync(
+            $"/Registrations/Cancel/{endedEventRegId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Events"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, endedCancelResp.StatusCode);
+        Assert.Contains(
+            "Registrations cannot be cancelled after the event has ended.",
+            await student.GetStringAsync("/Registrations/Mine")
+        );
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var checkedInReg = await db
+                .Registrations.AsNoTracking()
+                .SingleAsync(r => r.RegistrationId == checkedInRegId);
+            var endedReg = await db.Registrations.AsNoTracking().SingleAsync(r => r.RegistrationId == endedEventRegId);
+            Assert.Equal(RegistrationStatus.Confirmed, checkedInReg.Status);
+            Assert.Equal(RegistrationStatus.Confirmed, endedReg.Status);
+        }
     }
 
     [Fact]

@@ -38,8 +38,13 @@ public sealed class InfoController(AppDbContext db, TimeProvider clock) : Contro
 
         var upcomingEvents = await db
             .Events.AsNoTracking()
-            .Where(e => e.Status == EventStatus.Approved && e.EndDateUtc >= nowUtc)
+            .Where(e =>
+                e.Status == EventStatus.Approved
+                && e.EndDateUtc >= nowUtc
+                && e.Organization.Status != OrganizationStatus.Suspended
+            )
             .OrderBy(e => e.StartDateUtc)
+            .ThenBy(e => e.EventId)
             .Select(e => new { e.EventId, LastModified = e.UpdatedAtUtc ?? e.CreatedAtUtc })
             .Take(500)
             .ToListAsync(cancellationToken);
@@ -60,8 +65,8 @@ public sealed class InfoController(AppDbContext db, TimeProvider clock) : Contro
             ))
         );
 
-        var doc = new XDocument(new XDeclaration("1.0", "utf-8", null), urlset);
-        return Content(doc.ToString(SaveOptions.DisableFormatting), "application/xml", Encoding.UTF8);
+        var xml = $"<?xml version=\"1.0\" encoding=\"utf-8\"?>{urlset.ToString(SaveOptions.DisableFormatting)}";
+        return Content(xml, "application/xml", Encoding.UTF8);
     }
 
     private static XElement UrlElement(XNamespace ns, string loc) => new(ns + "url", new XElement(ns + "loc", loc));

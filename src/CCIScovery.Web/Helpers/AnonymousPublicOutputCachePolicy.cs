@@ -1,9 +1,10 @@
 using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.Extensions.Primitives;
 
 namespace CCIScovery.Web.Helpers;
 
 /// <summary>
-/// Caches public anonymous GET/HEAD responses for 30 seconds varying by query string.
+/// Caches public anonymous GET/HEAD responses for 30 seconds varying by query string and Host header.
 /// Bypasses cache whenever the request is authenticated or carries an auth cookie.
 /// </summary>
 public sealed class AnonymousPublicOutputCachePolicy : IOutputCachePolicy
@@ -27,7 +28,8 @@ public sealed class AnonymousPublicOutputCachePolicy : IOutputCachePolicy
         context.AllowLocking = true;
         context.ResponseExpirationTimeSpan = Duration;
         context.CacheVaryByRules.QueryKeys = "*";
-        context.Tags.Add("public-events");
+        context.CacheVaryByRules.HeaderNames = new StringValues("Host");
+        context.Tags.Add(CacheKeys.PublicEventsTag);
         return ValueTask.CompletedTask;
     }
 

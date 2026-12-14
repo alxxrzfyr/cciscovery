@@ -91,13 +91,13 @@
 
     <nav class="cci-sheet-cats" aria-label="Filter by event category">
         <a class="cci-sheet-cat" aria-current="@(!c.Category.HasValue ? "true" : null)"
-           asp-controller="Events" asp-action="Index" asp-fragment="discovery"
+           asp-route="EventsIndex" asp-fragment="discovery"
            asp-route-Search="@c.Search" asp-route-OrganizationId="@c.OrganizationId"
            asp-route-EventType="@c.EventType" asp-route-DateFrom="@dateFrom" asp-route-DateTo="@dateTo">All</a>
         @foreach (var category in Enum.GetValues<EventCategory>())
         {
             <a class="cci-sheet-cat" aria-current="@(c.Category == category ? "true" : null)"
-               asp-controller="Events" asp-action="Index" asp-fragment="discovery"
+               asp-route="EventsIndex" asp-fragment="discovery"
                asp-route-Search="@c.Search" asp-route-OrganizationId="@c.OrganizationId"
                asp-route-Category="@category" asp-route-EventType="@c.EventType"
                asp-route-DateFrom="@dateFrom" asp-route-DateTo="@dateTo">@category.Label()</a>
@@ -133,7 +133,7 @@
                     var isCurrent = p == Model.Page;
                     <li class="page-item @(isCurrent ? "active" : null)">
                         <a class="page-link" aria-current="@(isCurrent ? "page" : null)" aria-label="Page @p"
-                           asp-controller="Events" asp-action="Index" asp-fragment="discovery"
+                           asp-route="EventsIndex" asp-fragment="discovery"
                            asp-route-Search="@c.Search" asp-route-OrganizationId="@c.OrganizationId"
                            asp-route-Category="@c.Category" asp-route-EventType="@c.EventType"
                            asp-route-DateFrom="@dateFrom" asp-route-DateTo="@dateTo"

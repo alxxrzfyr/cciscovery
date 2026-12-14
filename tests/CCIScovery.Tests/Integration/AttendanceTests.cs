@@ -247,6 +247,64 @@ public sealed class AttendanceTests(CCIScoveryWebApplicationFactory factory)
         await db.SaveChangesAsync();
     }
 
+    [Fact]
+    public async Task Check_in_accepts_lowercase_token_and_marks_attendance_present()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var seeded = await db.Registrations.SingleAsync(r => r.Event.Title == AwsEvent);
+            seeded.CheckInToken = "ABCDEF0123456789ABCDEF0123456789";
+            await db.SaveChangesAsync();
+        }
+
+        var registration = await RegistrationAsync(AwsEvent, isolated);
+        var lowercaseToken = new string(registration.CheckInToken.Select(char.ToLowerInvariant).ToArray());
+        Assert.NotEqual(registration.CheckInToken, lowercaseToken);
+
+        using var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        var scanUrl = $"/Attendance/Scan/{registration.EventId}";
+        var fields = CheckInFields(registration);
+        fields["token"] = lowercaseToken;
+
+        using var response = await organizer.PostFormAsync("/Attendance/CheckIn", fields, scanUrl);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(scanUrl, response.Headers.Location!.OriginalString);
+
+        var checkedIn = await RegistrationAsync(AwsEvent, isolated);
+        Assert.Equal(AttendanceStatus.Present, checkedIn.AttendanceStatus);
+        Assert.NotNull(checkedIn.CheckedInAtUtc);
+    }
+
+    [Fact]
+    public async Task Scan_shows_closed_notice_and_omits_form_for_ended_event()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        int endedEventId;
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var evt = await db.Events.SingleAsync(e => e.Title == AwsEvent);
+            evt.StartDateUtc = DateTime.UtcNow.AddDays(-2);
+            evt.EndDateUtc = DateTime.UtcNow.AddDays(-1);
+            evt.RegistrationDeadlineUtc = DateTime.UtcNow.AddDays(-3);
+            await db.SaveChangesAsync();
+            endedEventId = evt.EventId;
+        }
+
+        using var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        using var response = await organizer.GetAsync($"/Attendance/Scan/{endedEventId}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Attendance check-in is closed because this event has ended.", html);
+        Assert.DoesNotContain("action=\"/Attendance/CheckIn\"", html);
+        Assert.DoesNotContain("name=\"token\"", html);
+    }
+
     private async Task<Registration> RegistrationAsync(
         string eventTitle,
         CCIScoveryWebApplicationFactory? application = null

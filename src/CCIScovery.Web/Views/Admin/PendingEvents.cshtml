@@ -1,3 +1,4 @@
+@using System.Globalization
 @model CCIScovery.Web.Models.ViewModels.AdminPendingEventsViewModel
 @{
     ViewData["Title"] = "Pending events";
@@ -20,15 +21,35 @@ else
     <ul class="cci-admin-stack">
         @foreach (var item in Model.Events)
         {
+            var safeMapUrl =
+                item.VenueMapUrl is { } url
+                && Uri.TryCreate(url, UriKind.Absolute, out var mapUri)
+                && mapUri.Scheme == Uri.UriSchemeHttps
+                    ? mapUri.AbsoluteUri
+                    : null;
+            var previewDescription =
+                item.Description.Length > 200
+                    ? $"{item.Description[..197].TrimEnd()}..."
+                    : item.Description;
             <li class="cci-admin-card cci-admin-review">
                 <partial name="_AdminDateTile" model="item.StartDateUtc" />
                 <div class="cci-admin-review-body">
                     <p class="cci-admin-eyebrow">
                         <span class="cci-admin-code">@item.OrganizationShortCode</span>
                         <span>@item.Category.Label()</span>
+                        <span aria-hidden="true">&middot;</span>
+                        <span>@item.EventType.Label()</span>
                     </p>
-                    <h2 class="cci-admin-card-title">@item.Title</h2>
+                    <h2 class="cci-admin-card-title">
+                        <a class="cci-metric-link" asp-controller="Admin" asp-action="EventDetails" asp-route-id="@item.EventId" asp-route-returnScope="pending">
+                            @item.Title
+                        </a>
+                    </h2>
                     <p class="cci-admin-subtitle">@item.OrganizationName</p>
+                    @if (!string.IsNullOrWhiteSpace(previewDescription))
+                    {
+                        <p class="cci-admin-subtitle mt-2">@previewDescription</p>
+                    }
                     <ul class="cci-admin-facts cci-admin-facts-row">
                         <li>
                             <partial name="_AdminIcon" model='"calendar"' />
@@ -38,22 +59,42 @@ else
                         <li>
                             <partial name="_AdminIcon" model='"pin"' />
                             <span class="visually-hidden">Venue</span>
-                            <span>@item.Venue</span>
+                            <span>
+                                @item.Venue
+                                @if (safeMapUrl is not null)
+                                {
+                                    <span aria-hidden="true">&middot;</span>
+                                    <a href="@safeMapUrl" target="_blank" rel="noopener noreferrer">Map <span aria-hidden="true">&#8599;</span></a>
+                                }
+                            </span>
                         </li>
                         <li>
                             <partial name="_AdminIcon" model='"people"' />
                             <span class="visually-hidden">Capacity</span>
                             <span><span class="cci-figure">@item.Capacity</span> seats</span>
                         </li>
+                        @if (item.RegistrationDeadlineUtc is { } deadlineUtc)
+                        {
+                            var deadlineLocal = PhilippineTime.ToLocal(deadlineUtc);
+                            var deadlineStamp = new DateTimeOffset(deadlineLocal.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mmzzz", CultureInfo.InvariantCulture);
+                            <li>
+                                <partial name="_AdminIcon" model='"calendar"' />
+                                <span class="visually-hidden">Registration deadline</span>
+                                <span>Register by <time datetime="@deadlineStamp">@deadlineLocal.ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time></span>
+                            </li>
+                        }
                     </ul>
                 </div>
                 <div class="cci-admin-review-actions">
+                    <a class="btn btn-outline-secondary w-100 mb-1" asp-controller="Admin" asp-action="EventDetails" asp-route-id="@item.EventId" asp-route-returnScope="pending">Inspect details</a>
                     <form asp-action="Approve" asp-route-id="@item.EventId" method="post">
+                        <input type="hidden" name="page" value="@Model.Page" />
                         <button type="submit" class="btn btn-cci-gold w-100">Approve event</button>
                     </form>
                     <details class="cci-return-details">
                         <summary><partial name="_AdminIcon" model='"chevron"' />Return for revision</summary>
                         <form asp-action="Return" asp-route-id="@item.EventId" method="post">
+                            <input type="hidden" name="page" value="@Model.Page" />
                             <label class="form-label" for="reason-@item.EventId">Return reason</label>
                             <textarea class="form-control mb-2" id="reason-@item.EventId" name="reason" rows="3" required maxlength="1000"></textarea>
                             <button type="submit" class="btn btn-outline-danger w-100">Return event</button>

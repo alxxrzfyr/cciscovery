@@ -30,9 +30,14 @@ else
                 </div>
                 <form asp-action="SetRole" method="post" class="cci-role-form" data-organization-role="@AppRoles.Organization" aria-labelledby="user-@user.UserId">
                     <input type="hidden" name="userId" value="@user.UserId" />
+                    <input type="hidden" name="page" value="@Model.Page" />
                     <div>
                         <label class="form-label" for="role-@user.UserId">Role</label>
                         <select class="form-select" id="role-@user.UserId" name="role">
+                            @if (string.IsNullOrEmpty(user.Role))
+                            {
+                                <option value="" selected disabled>No role assigned</option>
+                            }
                             @foreach (var role in AppRoles.All)
                             {
                                 if (string.Equals(user.Role, role, StringComparison.Ordinal))
@@ -48,14 +53,17 @@ else
                     </div>
                     <div>
                         <label class="form-label" for="organizationId-@user.UserId">Organization</label>
-                        <select class="form-select" id="organizationId-@user.UserId" name="organizationId" data-hydrate-orgs data-selected-org="@user.OrganizationId">
+                        <select class="form-select" id="organizationId-@user.UserId" name="organizationId" data-org-select>
                             <option value="">None</option>
-                            @if (user.OrganizationId is { } selectedOrgId)
+                            @foreach (var org in Model.Organizations)
                             {
-                                var selectedOrg = Model.Organizations.FirstOrDefault(o => o.OrganizationId == selectedOrgId);
-                                if (selectedOrg is not null)
+                                if (user.OrganizationId == org.OrganizationId)
                                 {
-                                    <option value="@selectedOrg.OrganizationId" selected>@selectedOrg.Name (@selectedOrg.ShortCode)</option>
+                                    <option value="@org.OrganizationId" selected>@org.Name (@org.ShortCode)</option>
+                                }
+                                else
+                                {
+                                    <option value="@org.OrganizationId">@org.Name (@org.ShortCode)</option>
                                 }
                             }
                         </select>
@@ -65,11 +73,5 @@ else
             </li>
         }
     </ul>
-    <template id="cci-org-options">
-        @foreach (var org in Model.Organizations)
-        {
-            <option value="@org.OrganizationId">@org.Name (@org.ShortCode)</option>
-        }
-    </template>
     <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "User pages", "Users", "Admin")' />
 }

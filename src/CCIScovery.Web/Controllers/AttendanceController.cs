@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using CCIScovery.Web.Data;
+using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
 using CCIScovery.Web.Models.ViewModels;
@@ -12,8 +13,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
 
-public sealed class AttendanceController(AppDbContext db, UserManager<ApplicationUser> users, TimeProvider clock)
-    : Controller
+public sealed class AttendanceController(
+    AppDbContext db,
+    UserManager<ApplicationUser> users,
+    TimeProvider clock,
+    LiveUpdateTracker liveUpdates
+) : Controller
 {
     [HttpGet("Attendance/Ticket/{registrationId:int}")]
     [Authorize(Policy = AppPolicies.RequireStudent)]
@@ -76,6 +81,7 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
             return Challenge();
         }
 
+        var now = clock.GetUtcNow().UtcDateTime;
         var model = await AccessibleEvents(userId)
             .Where(e => e.EventId == eventId)
             .Select(e => new AttendanceScanViewModel
@@ -86,6 +92,8 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
                 PresentCount = e.Registrations.Count(r =>
                     r.Status == RegistrationStatus.Confirmed && r.AttendanceStatus == AttendanceStatus.Present
                 ),
+                EndDateUtc = e.EndDateUtc,
+                IsCheckInClosed = e.EndDateUtc <= now,
             })
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -113,7 +121,7 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
             return NotFound();
         }
 
-        token = token?.Trim();
+        token = token?.Trim().ToUpperInvariant();
         if (string.IsNullOrEmpty(token) || token.Length > 64)
         {
             TempData["ErrorMessage"] = "Enter a valid check-in token.";
@@ -133,6 +141,12 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
             && r.CheckInToken == token
             && events.Any(e => e.EventId == r.EventId)
         );
+        var targetUserId = await registrations
+            .AsNoTracking()
+            .Where(r => r.AttendanceStatus != AttendanceStatus.Present && r.Event.EndDateUtc > now)
+            .Select(r => (int?)r.UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+
         // Make the eligibility check and write one database operation, including on simultaneous scans.
         var updated = await registrations
             .Where(r => r.AttendanceStatus != AttendanceStatus.Present && r.Event.EndDateUtc > now)
@@ -146,6 +160,12 @@ public sealed class AttendanceController(AppDbContext db, UserManager<Applicatio
 
         if (updated > 0)
         {
+            liveUpdates.NotifyOrganizationsChanged();
+            liveUpdates.NotifyAdminChanged();
+            if (targetUserId is { } checkedInUserId)
+            {
+                liveUpdates.NotifyUserChanged(checkedInUserId);
+            }
             TempData["SuccessMessage"] = "Attendance recorded.";
         }
         else if (

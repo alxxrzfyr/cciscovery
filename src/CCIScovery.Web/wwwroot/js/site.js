@@ -56,26 +56,10 @@
     });
   });
 
-  document.querySelectorAll('[data-bs-dismiss="alert"]').forEach((button) => {
-    const alert = button.closest(".alert");
-    if (!(alert instanceof HTMLElement)) {
-      return;
-    }
-
-    button.addEventListener("click", () => {
-      alert.classList.remove("show");
-      if (prefersReducedMotion || !alert.classList.contains("fade")) {
-        alert.remove();
-        return;
-      }
-      window.setTimeout(() => alert.remove(), 150);
-    });
-  });
-
   const mainNav = document.getElementById("mainNav");
   if (mainNav) {
     mainNav.addEventListener("click", (event) => {
-      const link = event.target.closest("a[href]");
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (link?.hash && link.pathname === window.location.pathname &&
           link.search === window.location.search && mainNav.classList.contains("show")) {
         const toggler = document.querySelector('[data-bs-toggle="collapse"][data-bs-target="#mainNav"]');
@@ -171,28 +155,73 @@
   const formatStudentNumber = (input) => {
     const value = input.value;
     const selectionStart = input.selectionStart ?? value.length;
-    let formatted = "";
-    let caret = 0;
-    let characters = 0;
+    const firstLetterIndex = value.search(/[A-Za-z]/);
 
-    for (let index = 0; index < value.length && characters < 12; index++) {
-      const character = value[index];
-      const isLetterSlot = characters === 9 || characters === 10;
-      const allowed = isLetterSlot ? /[A-Za-z]/ : /[0-9]/;
-      if (!allowed.test(character)) {
-        continue;
-      }
+    const yearChars = [];
+    const seqChars = [];
+    const campusChars = [];
+    const suffixChars = [];
 
-      if (characters === 4 || characters === 9 || characters === 11) {
-        formatted += "-";
-      }
-
-      formatted += character.toUpperCase();
-      characters++;
-      if (index < selectionStart) {
-        caret = formatted.length;
+    const prefixEnd = firstLetterIndex === -1 ? value.length : firstLetterIndex;
+    const prefix = value.slice(0, prefixEnd);
+    const dashIndex = prefix.indexOf("-");
+    const prefixDigits = [];
+    for (let i = 0; i < prefixEnd; i++) {
+      if (/[0-9]/.test(value[i])) {
+        prefixDigits.push({ ch: value[i], idx: i });
       }
     }
+
+    if (dashIndex !== -1) {
+      const beforeDash = prefixDigits.filter((d) => d.idx < dashIndex);
+      const afterDash = prefixDigits.filter((d) => d.idx > dashIndex);
+      if (beforeDash.length <= 4 && afterDash.length <= 5) {
+        yearChars.push(...beforeDash);
+        seqChars.push(...afterDash);
+      } else {
+        yearChars.push(...prefixDigits.slice(0, 4));
+        seqChars.push(...prefixDigits.slice(4, 9));
+      }
+    } else {
+      yearChars.push(...prefixDigits.slice(0, 4));
+      seqChars.push(...prefixDigits.slice(4, 9));
+    }
+
+    if (firstLetterIndex !== -1) {
+      let collectingSuffix = false;
+      for (let i = firstLetterIndex; i < value.length; i++) {
+        const ch = value[i];
+        if (!collectingSuffix && /[A-Za-z]/.test(ch)) {
+          if (campusChars.length < 2) {
+            campusChars.push({ ch: ch.toUpperCase(), idx: i });
+          }
+          if (campusChars.length === 2) {
+            collectingSuffix = true;
+          }
+        } else if (/[0-9]/.test(ch)) {
+          collectingSuffix = true;
+          if (suffixChars.length < 1) {
+            suffixChars.push({ ch, idx: i });
+          }
+        }
+      }
+    }
+
+    const parts = [yearChars, seqChars, campusChars, suffixChars].filter((part) => part.length > 0);
+    let formatted = "";
+    let caret = 0;
+
+    parts.forEach((part, partIndex) => {
+      if (partIndex > 0) {
+        formatted += "-";
+      }
+      for (const item of part) {
+        formatted += item.ch;
+        if (item.idx < selectionStart) {
+          caret = formatted.length;
+        }
+      }
+    });
 
     if (formatted !== value) {
       input.value = formatted;
@@ -274,14 +303,16 @@
       if (!(select instanceof HTMLSelectElement)) {
         return;
       }
-      const selected = select.getAttribute("data-selected-org") || "";
+      const existingValues = new Set(Array.from(select.options, (option) => option.value));
       const fragment = orgTemplate.content.cloneNode(true);
       fragment.querySelectorAll("option").forEach((option) => {
-        if (option.value === selected) {
+        if (existingValues.has(option.value)) {
           option.remove();
         }
       });
-      select.appendChild(fragment);
+      if (fragment.childElementCount > 0) {
+        select.appendChild(fragment);
+      }
     });
   }
 
@@ -296,6 +327,9 @@
       const needsOrganization = role.value === form.dataset.organizationRole;
       organization.disabled = !needsOrganization;
       organization.required = needsOrganization;
+      if (!needsOrganization) {
+        organization.value = "";
+      }
     };
 
     role.addEventListener("change", syncOrganization);
@@ -316,6 +350,9 @@
       return;
     }
 
+    const unit = /\s+s\s*$/i.test(node.textContent || "") ? " s" : "s";
+    node.textContent = `${remaining}${unit}`;
+
     const timer = window.setInterval(() => {
       remaining -= 1;
       if (remaining <= 0) {
@@ -323,67 +360,9 @@
         node.textContent = "Ready";
         return;
       }
-      node.textContent = `${remaining}s`;
+      node.textContent = `${remaining}${unit}`;
     }, 1000);
   });
-
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const finePointer = window.matchMedia("(pointer: fine)").matches;
-  if (!reducedMotion && finePointer) {
-    document.querySelectorAll("[data-parallax-scene]").forEach((scene) => {
-      const items = Array.from(scene.querySelectorAll("[data-parallax-depth]"));
-      if (items.length === 0) {
-        return;
-      }
-
-      let targetX = 0;
-      let targetY = 0;
-      let currentX = 0;
-      let currentY = 0;
-      let rafId = 0;
-
-      const tick = () => {
-        currentX += (targetX - currentX) * 0.09;
-        currentY += (targetY - currentY) * 0.09;
-
-        items.forEach((item) => {
-          const depth = Number.parseFloat(item.getAttribute("data-parallax-depth") || "0.75");
-          item.style.setProperty("--px", `${(currentX * depth).toFixed(2)}px`);
-          item.style.setProperty("--py", `${(currentY * depth).toFixed(2)}px`);
-        });
-
-        if (Math.abs(targetX - currentX) > 0.05 || Math.abs(targetY - currentY) > 0.05) {
-          rafId = window.requestAnimationFrame(tick);
-        } else {
-          rafId = 0;
-        }
-      };
-
-      const schedule = () => {
-        if (!rafId) {
-          rafId = window.requestAnimationFrame(tick);
-        }
-      };
-
-      scene.addEventListener("pointermove", (event) => {
-        const rect = scene.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) {
-          return;
-        }
-        const normX = (event.clientX - rect.left) / rect.width - 0.5;
-        const normY = (event.clientY - rect.top) / rect.height - 0.5;
-        targetX = normX * 22;
-        targetY = normY * 18;
-        schedule();
-      });
-
-      scene.addEventListener("pointerleave", () => {
-        targetX = 0;
-        targetY = 0;
-        schedule();
-      });
-    });
-  }
 });
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -579,20 +558,49 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!Number.isFinite(remaining) || remaining <= 0) {
       return;
     }
-    let startedAt = Date.now();
+    let startedAt = 0;
+    let isHovered = false;
+    let isFocused = false;
+    let isPaused = true;
+
+    const pause = () => {
+      if (isPaused) {
+        return;
+      }
+      isPaused = true;
+      window.clearTimeout(timer);
+      timer = 0;
+      remaining = Math.max(0, remaining - (Date.now() - startedAt));
+    };
+
     const resume = () => {
+      if (isHovered || isFocused || !isPaused) {
+        return;
+      }
+      isPaused = false;
       window.clearTimeout(timer);
       startedAt = Date.now();
       timer = window.setTimeout(close, Math.max(remaining, 1500));
     };
-    const pause = () => {
-      window.clearTimeout(timer);
-      remaining -= Date.now() - startedAt;
-    };
-    toast.addEventListener("mouseenter", pause);
-    toast.addEventListener("mouseleave", resume);
-    toast.addEventListener("focusin", pause);
-    toast.addEventListener("focusout", resume);
+
+    toast.addEventListener("mouseenter", () => {
+      isHovered = true;
+      pause();
+    });
+    toast.addEventListener("mouseleave", () => {
+      isHovered = false;
+      resume();
+    });
+    toast.addEventListener("focusin", () => {
+      isFocused = true;
+      pause();
+    });
+    toast.addEventListener("focusout", (event) => {
+      if (!(event.relatedTarget instanceof Node) || !toast.contains(event.relatedTarget)) {
+        isFocused = false;
+        resume();
+      }
+    });
     resume();
   });
 
@@ -660,6 +668,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const removeButton = upload.querySelector("[data-poster-remove]");
+    const undoButton = preview.querySelector("[data-poster-undo]");
     const removeFlag = upload.querySelector("[data-poster-remove-flag]");
     const pickLabel = upload.querySelector("[data-poster-pick-label]");
     const titleNode = upload.querySelector("[data-poster-upload-title]");
@@ -717,6 +726,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (removeButton instanceof HTMLElement) {
         removeButton.hidden = !hasPhoto;
       }
+      if (undoButton instanceof HTMLElement) {
+        undoButton.hidden = !(savedSrc && removingSaved() && !hasPhoto);
+      }
       if (pickLabel) {
         pickLabel.textContent = hasPhoto ? "Change poster" : "Upload poster";
       }
@@ -741,8 +753,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const problemWith = (file) => {
       const name = file.name.toLowerCase();
       const extension = name.includes(".") ? name.slice(name.lastIndexOf(".")) : "";
-      const allowedExtension = Object.values(types).some((list) => list.includes(extension));
-      if (!allowedExtension || (file.type && !(file.type in types))) {
+      const mime = (file.type || "").split(";")[0].trim().toLowerCase();
+      const allowedForMime = mime ? types[mime] : null;
+      const validType = mime
+        ? Array.isArray(allowedForMime) && allowedForMime.includes(extension)
+        : Object.values(types).some((list) => list.includes(extension));
+      if (!validType) {
         return "Choose a PNG, JPG, or WebP image.";
       }
       if (file.size === 0) {
@@ -752,6 +768,21 @@ document.addEventListener("DOMContentLoaded", () => {
         return `That image is ${size(file.size)}. Posters can be up to 5 MB.`;
       }
       return "";
+    };
+
+    const snapshotFiles = (files) => {
+      if (!files || files.length === 0) {
+        return null;
+      }
+      try {
+        const transfer = new DataTransfer();
+        for (const item of files) {
+          transfer.items.add(item);
+        }
+        return transfer.files;
+      } catch {
+        return null;
+      }
     };
 
     const usePoster = (file) => {
@@ -767,8 +798,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const restoreInput = () => {
       try {
-        if (lastGoodFiles) {
-          fileInput.files = lastGoodFiles;
+        const restored = snapshotFiles(lastGoodFiles);
+        if (restored) {
+          fileInput.files = restored;
         } else {
           fileInput.value = "";
         }
@@ -776,6 +808,10 @@ document.addEventListener("DOMContentLoaded", () => {
         fileInput.value = "";
       }
     };
+
+    if (undoButton instanceof HTMLElement) {
+      undoButton.hidden = !(savedSrc && removingSaved() && photo.hidden);
+    }
 
     fileInput.addEventListener("change", () => {
       const file = fileInput.files && fileInput.files[0];
@@ -791,7 +827,7 @@ document.addEventListener("DOMContentLoaded", () => {
         say(problem, "error");
         return;
       }
-      lastGoodFiles = fileInput.files;
+      lastGoodFiles = snapshotFiles(fileInput.files);
       usePoster(file);
     });
 
@@ -813,6 +849,26 @@ document.addEventListener("DOMContentLoaded", () => {
           say(savedSrc ? "The saved poster will be removed when you save." : "", "");
         }
         fileInput.focus({ preventScroll: true });
+      });
+    }
+
+    if (undoButton instanceof HTMLButtonElement) {
+      undoButton.addEventListener("click", () => {
+        if (!savedSrc) {
+          return;
+        }
+        fileInput.value = "";
+        lastGoodFiles = null;
+        revoke();
+        if (removeFlag instanceof HTMLInputElement) {
+          removeFlag.value = "false";
+        }
+        clearServerError();
+        render(savedSrc, "Custom poster", defaultHint);
+        say("", "");
+        if (removeButton instanceof HTMLElement) {
+          removeButton.focus({ preventScroll: true });
+        }
       });
     }
 
@@ -860,7 +916,7 @@ document.addEventListener("DOMContentLoaded", () => {
         say("Drag and drop isn't supported here. Use Upload poster instead.", "error");
         return;
       }
-      lastGoodFiles = fileInput.files;
+      lastGoodFiles = snapshotFiles(fileInput.files);
       usePoster(file);
     });
 
@@ -994,13 +1050,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   hosts.addEventListener("focusin", (event) => {
-    if (!expanded && event.target.matches(".cci-host:focus-visible")) {
+    if (!expanded && event.target instanceof Element && event.target.matches(".cci-host:focus-visible")) {
       updateLayout();
       event.target.scrollIntoView({ block: "nearest" });
     }
   });
   hosts.addEventListener("focusout", (event) => {
-    if (expanded && !hosts.contains(event.relatedTarget)) {
+    if (expanded && (!(event.relatedTarget instanceof Node) || !hosts.contains(event.relatedTarget))) {
       updateLayout();
     }
   });
@@ -1011,4 +1067,208 @@ document.addEventListener("DOMContentLoaded", () => {
   }).observe(hosts);
   updateLayout();
 });
+})();
+
+(function () {
+  const body = document.body;
+  if (!body || body.dataset.liveSync !== "true") {
+    return;
+  }
+
+  const mode = body.dataset.liveMode || "reload";
+  const initialAuth = body.dataset.liveAuth === "1";
+  const initialRole = body.dataset.liveRole || "";
+  let baselineVersion = null;
+  let source = null;
+  let reconnectTimer = null;
+  let reloading = false;
+  let formDirty = false;
+  let bannerShown = false;
+
+  document.addEventListener("input", (event) => {
+    if (event.target instanceof Element && event.target.closest("form")) {
+      formDirty = true;
+    }
+  });
+
+  document.addEventListener("change", (event) => {
+    if (event.target instanceof Element && event.target.closest("form")) {
+      formDirty = true;
+    }
+  });
+
+  function isEditingForm() {
+    if (mode === "notify" || formDirty) {
+      return true;
+    }
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) {
+      return false;
+    }
+    if (active.tagName === "TEXTAREA" || active.tagName === "SELECT") {
+      return Boolean(active.closest("form"));
+    }
+    if (active.tagName === "INPUT") {
+      const type = (active.getAttribute("type") || "text").toLowerCase();
+      return type !== "submit" && type !== "button" && type !== "hidden" && Boolean(active.closest("form"));
+    }
+    return false;
+  }
+
+  function showRefreshToast() {
+    if (bannerShown) {
+      return;
+    }
+    bannerShown = true;
+
+    let stack = document.querySelector(".cci-toast-stack");
+    if (!stack) {
+      stack = document.createElement("div");
+      stack.className = "cci-toast-stack";
+      document.body.appendChild(stack);
+    }
+
+    const toast = document.createElement("div");
+    toast.className = "cci-toast cci-toast-info";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+
+    const text = document.createElement("span");
+    text.className = "cci-toast-body";
+    text.textContent = "New updates are available.";
+
+    const refreshBtn = document.createElement("button");
+    refreshBtn.type = "button";
+    refreshBtn.className = "btn btn-sm btn-cci-gold ms-2";
+    refreshBtn.textContent = "Refresh";
+    refreshBtn.addEventListener("click", () => {
+      window.location.reload();
+    });
+
+    toast.appendChild(text);
+    toast.appendChild(refreshBtn);
+    stack.appendChild(toast);
+  }
+
+  function triggerReload() {
+    if (reloading) {
+      return;
+    }
+    reloading = true;
+    disconnect();
+    window.location.reload();
+  }
+
+  function handleSnapshot(snapshot) {
+    if (!snapshot || typeof snapshot.version !== "number") {
+      return;
+    }
+
+    const authChanged =
+      Boolean(snapshot.authenticated) !== initialAuth ||
+      (snapshot.role || "") !== initialRole;
+
+    if (authChanged) {
+      triggerReload();
+      return;
+    }
+
+    if (baselineVersion === null) {
+      baselineVersion = snapshot.version;
+      return;
+    }
+
+    if (snapshot.version !== baselineVersion) {
+      baselineVersion = snapshot.version;
+      if (isEditingForm()) {
+        showRefreshToast();
+      } else {
+        triggerReload();
+      }
+    }
+  }
+
+  async function checkVersionNow() {
+    if (reloading || document.hidden) {
+      return;
+    }
+    try {
+      const response = await fetch("/live/version", {
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) {
+        return;
+      }
+      const data = await response.json();
+      handleSnapshot(data);
+    } catch {
+      // Ignore transient offline errors; reconnect handles recovery.
+    }
+  }
+
+  function disconnect() {
+    if (reconnectTimer) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (source) {
+      source.close();
+      source = null;
+    }
+  }
+
+  function connect() {
+    if (reloading || document.hidden || source || typeof EventSource === "undefined") {
+      return;
+    }
+    source = new EventSource("/live/stream");
+    source.onmessage = (event) => {
+      try {
+        handleSnapshot(JSON.parse(event.data));
+      } catch {
+        // Ignore malformed payloads.
+      }
+    };
+    source.onerror = () => {
+      disconnect();
+      if (!reloading && !document.hidden) {
+        reconnectTimer = window.setTimeout(() => {
+          checkVersionNow();
+          connect();
+        }, 3000);
+      }
+    };
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      disconnect();
+    } else {
+      checkVersionNow();
+      connect();
+    }
+  });
+
+  window.addEventListener("focus", () => {
+    if (!document.hidden) {
+      checkVersionNow();
+    }
+  });
+
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      checkVersionNow();
+    }
+    if (!document.hidden) {
+      connect();
+    }
+  });
+
+  window.addEventListener("pagehide", disconnect);
+
+  if (!document.hidden) {
+    connect();
+  }
 })();

@@ -23,7 +23,7 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
 | `Bookmarks` | **Live** (bookmarks toggle, my bookmarks, `/Schedule` conflict detection, styled workspace) | `POST /Bookmarks/Toggle`, `GET /Bookmarks/Mine`, `GET /Schedule` | Levy Delos Reyes (`BE-L3`, `BE-L4`) | Alex Berin (`FE-A4`) | `BE-L3`, `BE-L4`, `FE-A4` | `Controllers/BookmarksController.cs`, `Models/ViewModels/BookmarkViewModels.cs`, `Helpers/ScheduleConflictDetector.cs`, `Views/Bookmarks/` |
 | `Attendance` | **Live** (QR ticket & organizer check-in backend + styled UI) | `GET /Attendance/Ticket/{registrationId}`, `GET /Attendance/Scan/{eventId}`, `POST /Attendance/CheckIn` | Levy Delos Reyes (`BE-L5`, QA: Charlotte Almieda) | Alex Berin (`FE-A6`) | `BE-L5`, `FE-A6` | `Controllers/AttendanceController.cs`, `Models/ViewModels/AttendanceViewModels.cs`, `Views/Attendance/` |
 | `Organizations` | **Live** (styled workspace, draft create/edit, submit, participants, profile, check-in entry points) | `GET /Organizations/Manage`, `GET/POST /Organizations/Events/Create`, `GET/POST /Organizations/Events/Edit/{id}`, `POST /Organizations/Events/Submit/{id}`, `GET /Organizations/Events/Participants/{id}`, `GET/POST /Organizations/Profile` | Charles Galano (`BE-C1`, `BE-C2`) | Alex Berin (`FE-A5`) | `BE-C1`, `BE-C2`, `FE-A5` | `Controllers/OrganizationsController.cs`, `Models/ViewModels/OrganizationViewModels.cs`, `Views/Organizations/` |
-| `Admin` | **Live** (dashboard, pending-event moderation, organization verification, user role management, styled workspace) | `GET /Admin`, `GET /Admin/Events/Pending`, `POST /Admin/Events/Approve/{id}`, `POST /Admin/Events/Return/{id}`, `GET /Admin/Organizations`, `POST /Admin/Organizations/Verify/{id}`, `GET /Admin/Users`, `POST /Admin/Users/SetRole` | Charles Galano (`BE-C3`, `BE-C4`, `BE-C5`) | Alex Berin (`FE-A5`) | `BE-C3`, `BE-C4`, `BE-C5`, `FE-A5` | `Controllers/AdminController.cs`, `Models/ViewModels/AdminViewModels.cs`, `Views/Admin/` |
+| `Admin` | **Live** (dashboard, pending & approved event moderation, read-only event inspection, organization verification, user role management, styled workspace) | `GET /Admin`, `GET /Admin/Events/Pending`, `GET /Admin/Events/Approved`, `GET /Admin/Events/Details/{id}`, `POST /Admin/Events/Approve/{id}`, `POST /Admin/Events/Return/{id}`, `GET /Admin/Organizations`, `POST /Admin/Organizations/Verify/{id}`, `GET /Admin/Users`, `POST /Admin/Users/SetRole` | Charles Galano (`BE-C3`, `BE-C4`, `BE-C5`) | Alex Berin (`FE-A5`) | `BE-C3`, `BE-C4`, `BE-C5`, `FE-A5` | `Controllers/AdminController.cs`, `Models/ViewModels/AdminViewModels.cs`, `Views/Admin/` |
 | `Shared` | **Live** (layout, flash alerts, role-aware navigation, error page) | `_Layout.cshtml`, `Error.cshtml`, `_ValidationScriptsPartial.cshtml` | Scaffold baseline | Alex Berin (`FE-A1`) | `FE-A1` | `Controllers/ErrorController.cs`, `Views/Shared/`, `wwwroot/` |
 
 ---
@@ -107,12 +107,12 @@ Lets a signed-in student save approved events and view a chronological personal 
 
 **Backend Owner:** Levy Delos Reyes (`BE-L5`). **QA:** Charlotte Almieda. **Frontend Owner:** Alex Berin (`FE-A6`). **Status:** Live (merged to `dev`).
 
-Shows a student their event-specific QR ticket and lets an organizer/administrator scan it to record attendance.
+Shows a student their event-specific QR ticket and lets an organizer scan it to record attendance.
 
 - **Routes & HTTP Methods:**
   - `GET /Attendance/Ticket/{registrationId:int}` (student, `BE-L5`)
-  - `GET /Attendance/Scan/{eventId:int}` (organizer/admin, `BE-L5`)
-  - `POST /Attendance/CheckIn` (organizer/admin, `BE-L5`)
+  - `GET /Attendance/Scan/{eventId:int}` (organizer, `BE-L5`)
+  - `POST /Attendance/CheckIn` (organizer, `BE-L5`)
 - **Policies:**
   - `Ticket`: `[Authorize(Policy = AppPolicies.RequireStudent)]` — must verify `registration.UserId == currentUserId` and `registration.Status == RegistrationStatus.Confirmed` (otherwise `NotFound()`).
   - `Scan` and `CheckIn`: `[Authorize(Policy = AppPolicies.RequireOrganization)]` with `[ValidateAntiForgeryToken]` on `CheckIn` — must verify the signed-in organizer's `ApplicationUser.OrganizationId == event.OrganizationId`.
@@ -174,6 +174,8 @@ Shows a student their event-specific QR ticket and lets an organizer/administrat
 - **Routes & HTTP Methods:**
   - `GET /Admin` (exists)
   - `GET /Admin/Events/Pending` (`BE-C3`)
+  - `GET /Admin/Events/Approved` (optional `scope`: `all`, `upcoming`, `past`)
+  - `GET /Admin/Events/Details/{id:int}` (optional `returnScope`: `pending`, `all`, `upcoming`, `past`; read-only event inspection across all statuses, with inline Approve/Return forms when `Status == EventStatus.PendingApproval`)
   - `POST /Admin/Events/Approve/{id:int}` (`BE-C3`)
   - `POST /Admin/Events/Return/{id:int}` (`BE-C3`)
   - `GET /Admin/Organizations` (`BE-C4`)
@@ -182,28 +184,31 @@ Shows a student their event-specific QR ticket and lets an organizer/administrat
   - `POST /Admin/Users/SetRole` (`BE-C5`)
 - **Policy:** `[Authorize(Policy = AppPolicies.RequireAdministrator)]` on `AdminController`. All `POST` actions use `[ValidateAntiForgeryToken]`.
 - **POST Form Input Names:**
-  - `Approve`: route `id` (`int id`)
-  - `Return`: route `id` (`int id`), `reason` (`string reason`)
-  - `Verify`: route `id` (`int id`)
-  - `SetRole`: `userId` (`int userId`), `role` (`string role`), optional `organizationId` (`int? organizationId`)
+  - `Approve`: route `id` (`int id`), optional `page` (`int? page`)
+  - `Return`: route `id` (`int id`), `reason` (`string reason`), optional `page` (`int? page`)
+  - `Verify`: route `id` (`int id`), optional `page` (`int? page`)
+  - `SetRole`: `userId` (`int userId`), `role` (`string role`), optional `organizationId` (`int? organizationId`), optional `page` (`int? page`)
 - **ViewModel Contracts (`src/CCIScovery.Web/Models/ViewModels/AdminViewModels.cs`):**
-  - `PendingEventModerationItemViewModel(int EventId, string Title, string OrganizationName, string OrganizationShortCode, EventCategory Category, DateTime StartDateUtc, DateTime EndDateUtc, int Capacity, string Venue)`
-  - `AdminPendingEventsViewModel { public required IReadOnlyList<PendingEventModerationItemViewModel> Events { get; init; } }`
+  - `PendingEventModerationItemViewModel(int EventId, string Title, string OrganizationName, string OrganizationShortCode, EventCategory Category, DateTime StartDateUtc, DateTime EndDateUtc, int Capacity, string Venue, string Description = "", EventType EventType = EventType.OnSite, DateTime? RegistrationDeadlineUtc = null, string? VenueMapUrl = null)`
+  - `AdminPendingEventsViewModel { public required IReadOnlyList<PendingEventModerationItemViewModel> Events { get; init; } public int Page { get; init; } public int TotalPages { get; init; } }`
+  - `ApprovedEventItemViewModel(int EventId, string Title, string OrganizationName, string OrganizationShortCode, EventCategory Category, DateTime StartDateUtc, DateTime EndDateUtc, string Venue, int Capacity, int ConfirmedRegistrations, bool IsPast)`
+  - `AdminApprovedEventsViewModel { public required IReadOnlyList<ApprovedEventItemViewModel> Events { get; init; } public string Scope { get; init; } public int AllCount { get; init; } public int UpcomingCount { get; init; } public int PastCount { get; init; } public int Page { get; init; } public int TotalPages { get; init; } }`
+  - `AdminEventDetailsViewModel` (`EventId`, `Title`, `Description`, `OrganizationName`, `OrganizationShortCode`, `OrganizationStatus`, `Category`, `EventType`, `Status`, `StartDateUtc`, `EndDateUtc`, `RegistrationDeadlineUtc`, `Venue`, `VenueMapUrl`, `PosterPath`, `Capacity`, `ConfirmedRegistrations`, `PresentRegistrations`, `CreatedAtUtc`, `UpdatedAtUtc`, `ReturnScope`)
   - `AdminOrganizationItemViewModel(int OrganizationId, string Name, string ShortCode, string? ContactEmail, OrganizationStatus Status, int EventCount, DateTime CreatedAtUtc)`
-  - `AdminOrganizationsViewModel { public required IReadOnlyList<AdminOrganizationItemViewModel> Organizations { get; init; } }`
+  - `AdminOrganizationsViewModel { public required IReadOnlyList<AdminOrganizationItemViewModel> Organizations { get; init; } public int Page { get; init; } public int TotalPages { get; init; } }`
   - `AdminUserItemViewModel(int UserId, string FullName, string Email, string Role, int? OrganizationId, string? OrganizationName)`
-  - `AdminUsersViewModel { public required IReadOnlyList<AdminUserItemViewModel> Users { get; init; } public required IReadOnlyList<OrganizationOption> Organizations { get; init; } }`
+  - `AdminUsersViewModel { public required IReadOnlyList<AdminUserItemViewModel> Users { get; init; } public required IReadOnlyList<OrganizationOption> Organizations { get; init; } public int Page { get; init; } public int TotalPages { get; init; } }`
 - **TempData Keys & Redirects:**
-  - `Approve` / `Return` redirect to `Admin/Events/Pending` with `TempData["SuccessMessage"]` / `TempData["InfoMessage"]` (or `TempData["ErrorMessage"]` if not `PendingApproval` or missing reason).
-  - `Verify` redirects to `Admin/Organizations` with `TempData["SuccessMessage"]`.
-  - `SetRole` redirects to `Admin/Users` with `TempData["SuccessMessage"]` or `TempData["ErrorMessage"]` (self-demotion guard or invalid role).
+  - `Approve` / `Return` redirect to `Admin/Events/Pending` (preserving optional `page`) with `TempData["SuccessMessage"]` / `TempData["InfoMessage"]` (or `TempData["ErrorMessage"]` if not `PendingApproval`, organization is unverified, event already ended, or missing reason).
+  - `Verify` redirects to `Admin/Organizations` (preserving optional `page`) with `TempData["SuccessMessage"]`.
+  - `SetRole` redirects to `Admin/Users` (preserving optional `page`) with `TempData["SuccessMessage"]`, `TempData["InfoMessage"]` (when no changes were needed), or `TempData["ErrorMessage"]` (self-demotion guard, last-administrator guard, or invalid role/organization).
 - **BE-C3 Baseline 5-Table Schema Note:**
   - `src/CCIScovery.Web/Models/Event.cs` has **no** `ReturnReason` column in the 5-table MVP baseline (`AspNetUsers`, `Organizations`, `Events`, `Registrations`, `Bookmarks`).
   - Do **not** add a column or EF Core migration in `BE-C3`. On `POST /Admin/Events/Return/{id}`, validate `reason`, set `Event.Status = EventStatus.Rejected` and `UpdatedAtUtc = clock.GetUtcNow().UtcDateTime`, emit a structured `[LoggerMessage]` Information audit log with `EventId` and the return reason (never logging user PII), and set a `TempData["InfoMessage"]` / `TempData["SuccessMessage"]` notice.
 - **Entities touched:** `Event` (`Status`), `Organization` (`Status`), `ApplicationUser` and Identity roles (`UserManager<ApplicationUser>`).
 - **Rules:**
-  - Only `EventStatus.PendingApproval` events can be approved (`EventStatus.Approved`) or returned (`EventStatus.Rejected`).
+  - Only `EventStatus.PendingApproval` events from `OrganizationStatus.Verified` organizations with `EndDateUtc > nowUtc` can be approved (`EventStatus.Approved`), enforced atomically in the `ExecuteUpdateAsync` predicate. Only `EventStatus.PendingApproval` events can be returned (`EventStatus.Rejected`).
   - Log approvals and returns via `[LoggerMessage]` at `Information` level with `EventId` (no personal data).
-  - `Verify` moves `OrganizationStatus.Pending` → `OrganizationStatus.Verified`.
-  - `SetRole` validates `role` against `AppRoles.All` and blocks an administrator from removing their own `AppRoles.Administrator` role.
+  - `Verify` moves `OrganizationStatus.Pending` → `OrganizationStatus.Verified`; `Organizations` lists `Pending` first, then `Verified`, then `Suspended`.
+  - `SetRole` validates `role` against `AppRoles.All`, short-circuits with `TempData["InfoMessage"]` when role and organization are unchanged (avoiding unnecessary `SecurityStamp` rotation or self-logout), blocks an administrator from removing their own `AppRoles.Administrator` role, and prevents demoting the last remaining `Administrator`.
 - **Done when:** the core demo flow works end to end (organization creates & submits, admin approves, event appears in public discovery), non-admin access to every `/Admin/*` route is denied, self-demotion is blocked, and `AdminTests.cs` + `FE-A5` pass.

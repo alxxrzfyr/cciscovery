@@ -20,6 +20,7 @@ public sealed class RegistrationsController(
     AppDbContext db,
     UserManager<ApplicationUser> users,
     TimeProvider clock,
+    LiveUpdateTracker liveUpdates,
     IOutputCacheStore outputCache
 ) : Controller
 {
@@ -31,6 +32,7 @@ public sealed class RegistrationsController(
             return Challenge();
         }
 
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
         var query = db
             .Registrations.AsNoTracking()
             .Where(r => r.UserId == userId && r.Event.Status == EventStatus.Approved);
@@ -38,7 +40,8 @@ public sealed class RegistrationsController(
         var totalPages = Math.Max(1, (int)Math.Ceiling(count / (double)EventsController.PageSize));
         page = Math.Clamp(page, 1, totalPages);
         var registrations = await query
-            .OrderBy(r => r.Event.StartDateUtc)
+            .OrderBy(r => r.Event.EndDateUtc < nowUtc ? 1 : 0)
+            .ThenBy(r => r.Event.StartDateUtc)
             .ThenBy(r => r.RegistrationId)
             .Skip((page - 1) * EventsController.PageSize)
             .Take(EventsController.PageSize)
@@ -71,12 +74,14 @@ public sealed class RegistrationsController(
             return Challenge();
         }
 
+        CreateOutcome outcome;
         try
         {
-            return await db
+            outcome = await db
                 .Database.CreateExecutionStrategy()
                 .ExecuteAsync(async () =>
                 {
+                    db.ChangeTracker.Clear();
                     var isSqlServer = db.Database.IsSqlServer();
                     await using var transaction = await db.Database.BeginTransactionAsync(
                         isSqlServer ? IsolationLevel.ReadCommitted : IsolationLevel.Serializable,
@@ -92,7 +97,11 @@ public sealed class RegistrationsController(
                     }
                     var evt = await db
                         .Events.AsNoTracking()
-                        .Where(e => e.EventId == eventId && e.Status == EventStatus.Approved)
+                        .Where(e =>
+                            e.EventId == eventId
+                            && e.Status == EventStatus.Approved
+                            && e.Organization.Status != OrganizationStatus.Suspended
+                        )
                         .Select(e => new
                         {
                             e.Status,
@@ -104,7 +113,16 @@ public sealed class RegistrationsController(
 
                     if (evt is null)
                     {
-                        return NotFound();
+                        return CreateOutcome.NotFound;
+                    }
+
+                    var registration = await db.Registrations.SingleOrDefaultAsync(
+                        r => r.EventId == eventId && r.UserId == userId,
+                        cancellationToken
+                    );
+                    if (registration?.Status == RegistrationStatus.Confirmed)
+                    {
+                        return CreateOutcome.AlreadyRegistered;
                     }
 
                     var now = clock.GetUtcNow().UtcDateTime;
@@ -118,18 +136,7 @@ public sealed class RegistrationsController(
                         )
                     )
                     {
-                        TempData["ErrorMessage"] = "Registration is closed or the event is full.";
-                        return CreateRedirect(eventId, returnUrl);
-                    }
-
-                    var registration = await db.Registrations.SingleOrDefaultAsync(
-                        r => r.EventId == eventId && r.UserId == userId,
-                        cancellationToken
-                    );
-                    if (registration?.Status == RegistrationStatus.Confirmed)
-                    {
-                        TempData["ErrorMessage"] = "You are already registered for this event.";
-                        return CreateRedirect(eventId, returnUrl);
+                        return CreateOutcome.ClosedOrFull;
                     }
 
                     if (registration is null)
@@ -145,9 +152,7 @@ public sealed class RegistrationsController(
                     registration.CheckInToken = RandomNumberGenerator.GetHexString(32);
                     await db.SaveChangesAsync(cancellationToken);
                     await transaction.CommitAsync(cancellationToken);
-                    await outputCache.EvictByTagAsync("public-events", cancellationToken);
-                    TempData["SuccessMessage"] = "Registration confirmed.";
-                    return CreateRedirect(eventId, returnUrl);
+                    return CreateOutcome.Confirmed;
                 });
         }
         catch (DbUpdateException)
@@ -161,7 +166,7 @@ public sealed class RegistrationsController(
                 );
             var availability = await db
                 .Events.AsNoTracking()
-                .Where(e => e.EventId == eventId)
+                .Where(e => e.EventId == eventId && e.Organization.Status != OrganizationStatus.Suspended)
                 .Select(e => new
                 {
                     e.Status,
@@ -184,6 +189,23 @@ public sealed class RegistrationsController(
                 : !open ? "Registration is closed or the event is full."
                 : "Registration could not be completed. Please try again.";
             return CreateRedirect(eventId, returnUrl);
+        }
+
+        switch (outcome)
+        {
+            case CreateOutcome.NotFound:
+                return NotFound();
+            case CreateOutcome.AlreadyRegistered:
+                TempData["ErrorMessage"] = "You are already registered for this event.";
+                return CreateRedirect(eventId, returnUrl);
+            case CreateOutcome.ClosedOrFull:
+                TempData["ErrorMessage"] = "Registration is closed or the event is full.";
+                return CreateRedirect(eventId, returnUrl);
+            default:
+                await outputCache.EvictByTagAsync(CacheKeys.PublicEventsTag, cancellationToken);
+                liveUpdates.NotifyAllWorkspacesChanged();
+                TempData["SuccessMessage"] = "Registration confirmed.";
+                return CreateRedirect(eventId, returnUrl);
         }
     }
 
@@ -235,7 +257,8 @@ public sealed class RegistrationsController(
 
             if (cancelled > 0)
             {
-                await outputCache.EvictByTagAsync("public-events", cancellationToken);
+                await outputCache.EvictByTagAsync(CacheKeys.PublicEventsTag, cancellationToken);
+                liveUpdates.NotifyAllWorkspacesChanged();
                 TempData["SuccessMessage"] = "Registration cancelled.";
             }
             else
@@ -251,4 +274,12 @@ public sealed class RegistrationsController(
         Url.IsLocalUrl(returnUrl)
             ? LocalRedirect(returnUrl)
             : RedirectToAction("Details", "Events", new { id = eventId });
+
+    private enum CreateOutcome
+    {
+        NotFound,
+        AlreadyRegistered,
+        ClosedOrFull,
+        Confirmed,
+    }
 }

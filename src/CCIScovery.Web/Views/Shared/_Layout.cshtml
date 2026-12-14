@@ -46,6 +46,11 @@
     var inHelp = currentController == "Info";
     var needsEventsCss = currentController is "Events" or "Bookmarks" or "Registrations" || ViewData["NeedsEventsCss"] is true;
     var needsOperationsCss = currentController is "Admin" or "Organizations" or "Attendance";
+    var enableLiveSync = currentController is "Events" or "Registrations" or "Bookmarks" or "Attendance" or "Organizations" or "Admin";
+    var isLiveEditorPage =
+        (currentController == "Organizations" && currentAction is "CreateEvent" or "EditEvent" or "Profile")
+        || (currentController == "Attendance" && currentAction == "Scan");
+    var liveRole = isAdmin ? AppRoles.Administrator : isOrg ? AppRoles.Organization : isStudent ? AppRoles.Student : string.Empty;
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark" data-type="software">
@@ -92,7 +97,11 @@
         <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" />
     }
 </head>
-<body class="d-flex flex-column min-vh-100 @area @shellClass @(isHome ? "cci-area-home" : null)">
+<body class="d-flex flex-column min-vh-100 @area @shellClass @(isHome ? "cci-area-home" : null)"
+      data-live-sync="@(enableLiveSync ? "true" : null)"
+      data-live-mode="@(enableLiveSync ? (isLiveEditorPage ? "notify" : "reload") : null)"
+      data-live-auth="@(enableLiveSync ? (isSignedIn ? "1" : "0") : null)"
+      data-live-role="@(enableLiveSync ? liveRole : null)">
 <a class="cci-skip-link visually-hidden-focusable" href="#main-content">Skip to main content</a>
 
 @if (useAppShell)
@@ -131,7 +140,8 @@
                         </button>
                     </form>
                 </div>
-                <nav class="cci-app-legal" aria-label="Legal">
+                <nav class="cci-app-legal" aria-label="Help and legal">
+                    <a asp-controller="Info" asp-action="Faq" aria-current="@(inHelp && currentAction == "Faq" ? "page" : null)">Help &amp; FAQ</a>
                     <a asp-controller="Info" asp-action="Privacy" aria-current="@(inHelp && currentAction == "Privacy" ? "page" : null)">Privacy</a>
                     <a asp-controller="Info" asp-action="Terms" aria-current="@(inHelp && currentAction == "Terms" ? "page" : null)">Terms</a>
                     <a asp-controller="Info" asp-action="Accessibility" aria-current="@(inHelp && currentAction == "Accessibility" ? "page" : null)">Accessibility</a>
@@ -243,25 +253,8 @@ else
                         <section aria-labelledby="footer-account">
                             <h2 id="footer-account">Account</h2>
                             <ul>
-                                @if (isAdmin)
-                                {
-                                    <li><a asp-controller="Admin" asp-action="Index">Admin dashboard</a></li>
-                                }
-                                else if (isOrg)
-                                {
-                                    <li><a asp-controller="Organizations" asp-action="Manage">Organizer workspace</a></li>
-                                }
-                                else if (isStudent)
-                                {
-                                    <li><a asp-controller="Registrations" asp-action="Mine">My registrations</a></li>
-                                    <li><a asp-controller="Bookmarks" asp-action="Mine">Saved events</a></li>
-                                    <li><a asp-controller="Bookmarks" asp-action="Schedule">Calendar</a></li>
-                                }
-                                else
-                                {
-                                    <li><a asp-controller="Auth" asp-action="Login">Log in</a></li>
-                                    <li><a asp-controller="Auth" asp-action="Register">Create an account</a></li>
-                                }
+                                <li><a asp-controller="Auth" asp-action="Login">Log in</a></li>
+                                <li><a asp-controller="Auth" asp-action="Register">Create an account</a></li>
                             </ul>
                         </section>
                         <section aria-labelledby="footer-support">

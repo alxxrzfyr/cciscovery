@@ -180,6 +180,40 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task Details_hides_cancel_button_and_shows_checked_in_after_attendance_is_recorded()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        int eventId;
+        int registrationId;
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var userId = await db
+                .Users.Where(u => u.Email == DemoDataSeeder.StudentEmail)
+                .Select(u => u.Id)
+                .SingleAsync();
+            var registration = await db.Registrations.SingleAsync(r =>
+                r.UserId == userId && r.Event.Title == "AWS Cloud Practitioner Study Jam"
+            );
+            registration.AttendanceStatus = AttendanceStatus.Present;
+            registration.CheckedInAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            registrationId = registration.RegistrationId;
+            eventId = registration.EventId;
+        }
+
+        using var student = isolated.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        using var response = await student.GetAsync($"/Events/Details/{eventId}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Checked in", html);
+        Assert.DoesNotContain("Cancel registration", html);
+        Assert.DoesNotContain($"/Registrations/Cancel/{registrationId}", html);
+    }
+
+    [Fact]
     public async Task Full_and_expired_events_are_rejected_and_external_return_urls_are_not_followed()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();

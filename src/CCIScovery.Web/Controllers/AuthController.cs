@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
@@ -26,10 +27,14 @@ public sealed partial class AuthController(
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return await RedirectAuthenticatedUserAsync(returnUrl);
+            var redirect = await RedirectAuthenticatedUserAsync(returnUrl);
+            if (redirect is not null)
+            {
+                return redirect;
+            }
         }
 
-        return View(new LoginViewModel { ReturnUrl = returnUrl });
+        return View(new LoginViewModel { ReturnUrl = SanitizeReturnUrl(returnUrl) });
     }
 
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("auth-login")]
@@ -71,10 +76,14 @@ public sealed partial class AuthController(
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return await RedirectAuthenticatedUserAsync(returnUrl);
+            var redirect = await RedirectAuthenticatedUserAsync(returnUrl);
+            if (redirect is not null)
+            {
+                return redirect;
+            }
         }
 
-        return View(new RegisterViewModel { ReturnUrl = returnUrl });
+        return View(new RegisterViewModel { ReturnUrl = SanitizeReturnUrl(returnUrl) });
     }
 
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("auth-register")]
@@ -165,31 +174,28 @@ public sealed partial class AuthController(
         return View();
     }
 
-    private async Task<IActionResult> RedirectAuthenticatedUserAsync(string? returnUrl)
+    private async Task<IActionResult?> RedirectAuthenticatedUserAsync(string? returnUrl)
     {
-        if (Url.IsLocalUrl(returnUrl))
-        {
-            return LocalRedirect(returnUrl);
-        }
-
         var current = await users.GetUserAsync(User);
         if (current is null)
         {
-            return LocalRedirect("/");
+            await signIn.SignOutAsync();
+            HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+            return null;
         }
 
         var roles = await users.GetRolesAsync(current);
-        return RedirectAfterLogin(null, roles);
+        return RedirectAfterLogin(returnUrl, roles);
     }
 
     private IActionResult RedirectAfterLogin(string? returnUrl, IEnumerable<string> roles)
     {
-        if (Url.IsLocalUrl(returnUrl))
+        var roleSet = roles as ICollection<string> ?? roles.ToList();
+        if (!string.IsNullOrWhiteSpace(returnUrl) && IsAllowedReturnUrlForRoles(returnUrl, roleSet))
         {
             return LocalRedirect(returnUrl);
         }
 
-        var roleSet = roles as ICollection<string> ?? roles.ToList();
         if (roleSet.Contains(AppRoles.Administrator))
         {
             return RedirectToAction("Index", "Admin");
@@ -206,6 +212,83 @@ public sealed partial class AuthController(
         }
 
         return LocalRedirect("/");
+    }
+
+    private string? SanitizeReturnUrl(string? returnUrl)
+    {
+        if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl))
+        {
+            return null;
+        }
+
+        return IsSelfReferentialAuthPath(ExtractPath(returnUrl)) ? null : returnUrl;
+    }
+
+    private bool IsAllowedReturnUrlForRoles(string returnUrl, ICollection<string> roleSet)
+    {
+        if (!Url.IsLocalUrl(returnUrl))
+        {
+            return false;
+        }
+
+        var path = ExtractPath(returnUrl);
+        if (IsSelfReferentialAuthPath(path))
+        {
+            return false;
+        }
+
+        if (roleSet.Contains(AppRoles.Administrator))
+        {
+            return MatchesPathPrefix(path, "/Admin") || MatchesPathPrefix(path, "/Info");
+        }
+
+        if (roleSet.Contains(AppRoles.Organization))
+        {
+            return MatchesPathPrefix(path, "/Organizations")
+                || MatchesPathPrefix(path, "/Attendance/Scan")
+                || MatchesPathPrefix(path, "/Info");
+        }
+
+        if (roleSet.Contains(AppRoles.Student))
+        {
+            return MatchesPathPrefix(path, "/Events")
+                || MatchesPathPrefix(path, "/Registrations")
+                || MatchesPathPrefix(path, "/Bookmarks")
+                || MatchesPathPrefix(path, "/Schedule")
+                || MatchesPathPrefix(path, "/Attendance/Ticket")
+                || MatchesPathPrefix(path, "/Info")
+                || MatchesPathPrefix(path, "/");
+        }
+
+        return false;
+    }
+
+    private static string ExtractPath(string localUrl)
+    {
+        var normalized = localUrl.StartsWith("~/", StringComparison.Ordinal) ? localUrl[1..] : localUrl;
+        var separatorIndex = normalized.IndexOfAny(['?', '#']);
+        return separatorIndex >= 0 ? normalized[..separatorIndex] : normalized;
+    }
+
+    private static bool IsSelfReferentialAuthPath(string path) =>
+        MatchesPathPrefix(path, "/Auth/Login")
+        || MatchesPathPrefix(path, "/Auth/Register")
+        || MatchesPathPrefix(path, "/Auth/Logout")
+        || MatchesPathPrefix(path, "/Auth/AccessDenied");
+
+    private static bool MatchesPathPrefix(string path, string prefix)
+    {
+        if (string.Equals(prefix, "/", StringComparison.Ordinal))
+        {
+            return string.Equals(path, "/", StringComparison.Ordinal);
+        }
+
+        if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return path.Length == prefix.Length || path[prefix.Length] == '/';
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} signed in")]

@@ -1,9 +1,11 @@
 @using System.Globalization
 @model CCIScovery.Web.Models.ViewModels.MyBookmarksViewModel
+@inject TimeProvider Clock
 @{
     ViewData["Title"] = "Saved events";
     var currentPage = (int)ViewData["Page"]!;
     var totalPages = (int)ViewData["TotalPages"]!;
+    var nowUtc = Clock.GetUtcNow().UtcDateTime;
 }
 
 <header class="cci-workspace-head">
@@ -31,8 +33,10 @@ else
             var ends = PhilippineTime.ToLocal(bookmark.EndDateUtc);
             var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
             var endFormat = starts.Date == ends.Date ? "h:mm tt" : "ddd, MMM d, h:mm tt";
+            var isEnded = bookmark.EndDateUtc <= nowUtc;
+            var isRegistrationClosed = !isEnded && bookmark.RegistrationDeadlineUtc < nowUtc;
             var remaining = EventCapacityCalculator.RemainingSeats(bookmark.Capacity, bookmark.ConfirmedRegistrations);
-            var seatClass = remaining == 0 ? "seat-badge-full" : remaining <= 5 ? "seat-badge-low" : "seat-badge-open";
+            var seatClass = remaining == 0 ? "seat-badge-full" : remaining <= 10 ? "seat-badge-low" : "seat-badge-open";
             <li class="cci-card cci-student-row cci-workspace-card">
                 <time class="cci-date-stamp" datetime="@startStamp">
                     <span class="cci-date-stamp-month">@starts.ToString("MMM", CultureInfo.InvariantCulture)</span>
@@ -52,7 +56,18 @@ else
                     </p>
                     <div class="d-flex flex-wrap gap-2">
                         <span class="badge bg-body-tertiary text-body-tertiary">@bookmark.Category.Label()</span>
-                        <span class="badge @seatClass">@remaining of @bookmark.Capacity seats left</span>
+                        @if (isEnded)
+                        {
+                            <span class="badge bg-body-tertiary text-body-tertiary">Event ended</span>
+                        }
+                        else if (isRegistrationClosed)
+                        {
+                            <span class="badge bg-body-tertiary text-body-tertiary">Registration closed</span>
+                        }
+                        else
+                        {
+                            <span class="badge @seatClass">@remaining of @bookmark.Capacity seats left</span>
+                        }
                     </div>
                 </div>
                 <form asp-action="Toggle" method="post" class="cci-student-row-actions m-0">

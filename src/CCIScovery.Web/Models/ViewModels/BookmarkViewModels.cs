@@ -13,7 +13,8 @@ public sealed record BookmarkedEventItemViewModel(
     int Capacity,
     int ConfirmedRegistrations,
     DateTime SavedAtUtc,
-    string? PosterPath = null
+    string? PosterPath = null,
+    DateTime RegistrationDeadlineUtc = default
 );
 
 public sealed class MyBookmarksViewModel

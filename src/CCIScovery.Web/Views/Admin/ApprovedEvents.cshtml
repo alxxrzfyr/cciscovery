@@ -43,7 +43,7 @@ else
                         <span>@item.Category.Label()</span>
                     </p>
                     <h2 class="cci-admin-card-title">
-                        <a asp-controller="Events" asp-action="Details" asp-route-id="@item.EventId">
+                        <a asp-controller="Admin" asp-action="EventDetails" asp-route-id="@item.EventId" asp-route-returnScope="@(Model.Scope == ApprovedEventScopes.All ? null : Model.Scope)">
                             <span>@item.Title</span>
                             <partial name="_AdminIcon" model='"arrow"' />
                         </a>
