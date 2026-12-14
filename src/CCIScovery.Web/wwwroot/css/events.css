@@ -1687,7 +1687,7 @@
   --evd-hair: rgb(255 255 255 / 6%);
   --evd-radius: 1.375rem;
   --evd-rail: 23.75rem;
-  --evd-quiet: rgb(255 255 255 / 42%);
+  --evd-quiet: rgb(255 255 255 / 50%);
   container: cci-evd / inline-size;
   max-inline-size: 66.25rem;
   margin-inline: auto;

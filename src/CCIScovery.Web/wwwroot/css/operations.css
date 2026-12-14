@@ -254,6 +254,9 @@
 }
 
 .cci-metric-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
   color: inherit;
   text-decoration: none;
 }
@@ -660,6 +663,10 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
+}
+
+.cci-admin-event .cci-admin-card-title .cci-admin-title-end {
+  white-space: nowrap;
 }
 
 .cci-admin-event .cci-admin-card-title .cci-admin-icon {

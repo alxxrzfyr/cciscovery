@@ -49,7 +49,7 @@
   .cci-student-shell .cci-app-nav a svg { display: none; }
 }
 .cci-student-links { padding: 1rem 0 1.5rem; text-align: center; }
-.cci-student-links a { color: var(--cci-text-muted); margin: 0 .7rem; font-size: .84rem; }
+.cci-student-links a { display: inline-flex; align-items: center; min-block-size: 24px; color: var(--cci-text-muted); margin: 0 .7rem; font-size: .84rem; }
 @media (max-width: 991.98px) {
   .cci-student-links { display: none; }
 }

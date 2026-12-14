@@ -43,9 +43,19 @@ else
                         <span>@item.Category.Label()</span>
                     </p>
                     <h2 class="cci-admin-card-title">
-                        <a asp-controller="Admin" asp-action="EventDetails" asp-route-id="@item.EventId" asp-route-returnScope="@(Model.Scope == ApprovedEventScopes.All ? null : Model.Scope)">
-                            <span>@item.Title</span>
-                            <partial name="_AdminIcon" model='"arrow"' />
+                        <a asp-controller="Admin" asp-action="EventDetails" asp-route-id="@item.EventId" asp-route-returnScope="@(Model.Scope == ApprovedEventScopes.All ? null : Model.Scope)" aria-label="@item.Title">
+                            @{
+                                // Keep the arrow with the last word of the title so it never wraps onto a line by itself.
+                                var title = item.Title.TrimEnd();
+                                var titleBreak = title.LastIndexOf(' ');
+                                var titleHead = titleBreak > 0 ? title[..(titleBreak + 1)] : string.Empty;
+                                var titleTail = titleBreak > 0 ? title[(titleBreak + 1)..] : title;
+                            }
+                            @if (titleHead.Length > 0)
+                            {
+                                <span>@titleHead</span>
+                            }
+                            <span class="cci-admin-title-end">@titleTail<partial name="_AdminIcon" model='"arrow"' /></span>
                         </a>
                     </h2>
                     <p class="cci-admin-subtitle">@item.OrganizationName</p>

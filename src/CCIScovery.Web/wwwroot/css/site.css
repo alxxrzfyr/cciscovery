@@ -1069,6 +1069,10 @@ a.cci-stat:focus-visible {
   background: var(--cci-surface-raised);
 }
 
+.cci-scan-stat-label {
+  color: var(--cci-text-secondary);
+}
+
 .cci-figure-present {
   color: var(--cci-success-text);
 }
