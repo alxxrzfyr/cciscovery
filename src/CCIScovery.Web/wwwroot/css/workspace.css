@@ -140,3 +140,236 @@
   .cci-profile-columns { grid-template-columns: minmax(0, 1fr); }
   .cci-profile-buttons .btn { flex: 1 0 auto; }
 }
+
+/* Student event pass (Attendance/Ticket). Its own class family, so the log-in showcase pass can never style it. */
+.cci-evpass-page {
+  --evpass-surface: #1b1b1d;
+  --evpass-stub: #222225;
+  --evpass-line: #343437;
+  --evpass-quiet: #b5b6bf;
+  container-type: inline-size;
+  max-inline-size: 60rem;
+  margin-inline: auto;
+}
+.cci-evpass-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.cci-evpass-eyebrow {
+  margin: 0 0 .25rem;
+  color: var(--cci-accent);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.cci-evpass-heading {
+  margin: 0;
+  font: 810 clamp(1.9rem, 3.2vw, 2.6rem)/1.1 var(--cci-display-font);
+  letter-spacing: -.04em;
+}
+.cci-evpass-back, .cci-evpass-actions .btn, .cci-evpass-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-block-size: 44px;
+  font-weight: 650;
+}
+.cci-evpass-back .cci-ev-icon {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cci-evpass {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  color: var(--cci-text-strong);
+  background: var(--evpass-surface);
+  border: 1px solid var(--evpass-line);
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 24px 48px -24px rgb(0 0 0 / 75%);
+}
+.cci-evpass::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  block-size: 4px;
+  background: linear-gradient(90deg, var(--cci-accent), #ffe27a 60%, transparent);
+}
+.cci-evpass[data-state="past"]::before, .cci-evpass[data-state="absent"]::before { background: linear-gradient(90deg, #6d6d73, transparent); }
+.cci-evpass[data-state="checked-in"]::before { background: linear-gradient(90deg, #82dcb0, transparent); }
+
+.cci-evpass-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  padding: clamp(1.25rem, 4cqi, 2.25rem);
+}
+.cci-evpass-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.cci-evpass-org {
+  padding: .3rem .65rem;
+  color: #ffdc76;
+  background: #39301d;
+  border-radius: .5rem;
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.cci-evpass-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .3rem .75rem;
+  color: #82dcb0;
+  background: rgb(130 220 176 / 12%);
+  border: 1px solid rgb(130 220 176 / 30%);
+  border-radius: 999px;
+  font-size: .84rem;
+  font-weight: 700;
+}
+.cci-evpass-dot { inline-size: .5rem; block-size: .5rem; border-radius: 50%; background: currentColor; }
+.cci-evpass-status[data-state="valid"] .cci-evpass-dot { box-shadow: 0 0 0 4px rgb(130 220 176 / 18%); }
+.cci-evpass-status[data-state="absent"] { color: #ffbf70; background: rgb(255 191 112 / 10%); border-color: rgb(255 191 112 / 30%); }
+.cci-evpass-status[data-state="past"] { color: var(--evpass-quiet); background: rgb(255 255 255 / 6%); border-color: var(--evpass-line); }
+.cci-evpass-title {
+  margin: 0;
+  font: 840 clamp(1.6rem, 5cqi, 2.4rem)/1.1 var(--cci-display-font);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.cci-evpass-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+  margin: 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--evpass-line);
+}
+.cci-evpass-fact { min-width: 0; }
+.cci-evpass-fact.is-wide { grid-column: 1 / -1; }
+.cci-evpass-fact dt {
+  margin-bottom: .25rem;
+  color: var(--evpass-quiet);
+  font-size: .76rem;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.cci-evpass-fact dd { margin: 0; font-size: 1.02rem; font-weight: 600; overflow-wrap: anywhere; }
+.cci-evpass-sub { display: block; margin-top: .2rem; color: var(--evpass-quiet); font-size: .84rem; font-weight: 500; }
+.cci-evpass-holder { word-break: break-all; }
+.cci-evpass-note { margin: 0; color: #d3d3d8; font-size: .92rem; line-height: 1.5; }
+.cci-evpass-actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: auto; }
+
+/* Perforation: a dashed tear line with two punched notches in the page colour. */
+.cci-evpass-perf {
+  position: relative;
+  block-size: 0;
+  margin-inline: 1.25rem;
+  border-top: 2px dashed #46464b;
+}
+.cci-evpass-perf::before, .cci-evpass-perf::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -.85rem;
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  border-radius: 50%;
+  background: var(--cci-canvas);
+  border: 1px solid var(--evpass-line);
+}
+.cci-evpass-perf::before { inset-inline-start: -2.15rem; }
+.cci-evpass-perf::after { inset-inline-end: -2.15rem; }
+
+.cci-evpass-stub {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1rem;
+  min-width: 0;
+  padding: clamp(1.25rem, 4cqi, 2rem);
+  background: var(--evpass-stub);
+}
+.cci-evpass-stub-title { margin: 0; font-size: 1rem; font-weight: 700; text-align: center; }
+/* White plate with a generous quiet zone, so phone cameras and handheld readers lock on quickly. */
+.cci-evpass-qr {
+  inline-size: min(100%, 15rem);
+  padding: .9rem;
+  background: #fff;
+  border-radius: 1rem;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 12px 24px -12px rgb(0 0 0 / 70%);
+}
+.cci-evpass-qr-image { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; }
+.cci-evpass-code {
+  display: grid;
+  gap: .5rem;
+  inline-size: min(100%, 18rem);
+  padding: .9rem;
+  text-align: center;
+  background: #161618;
+  border: 1px solid var(--evpass-line);
+  border-radius: 1rem;
+}
+.cci-evpass-code-label { color: var(--evpass-quiet); font-size: .76rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.cci-evpass-code-value code {
+  display: block;
+  color: var(--cci-text-strong);
+  inline-size: 32ch;
+  max-inline-size: 100%;
+  margin-inline: auto;
+  font-size: .8rem;
+  line-height: 1.55;
+  word-break: break-all;
+}
+.cci-evpass-copy { inline-size: 100%; white-space: nowrap; }
+.cci-evpass-copy[data-copied] { background: #82dcb0; border-color: #82dcb0; color: #0f2a1d; }
+
+/* Desktop: details left, stub right, the tear line runs top to bottom. */
+@container (min-width: 46rem) {
+  .cci-evpass { grid-template-columns: minmax(0, 1fr) 0 minmax(17rem, 19rem); }
+  .cci-evpass-perf { block-size: auto; margin: 1.25rem 0; border-top: 0; border-left: 2px dashed #46464b; }
+  .cci-evpass-perf::before, .cci-evpass-perf::after { inset-inline-start: -.85rem; inset-inline-end: auto; }
+  .cci-evpass-perf::before { inset-block-start: -2.15rem; }
+  .cci-evpass-perf::after { inset-block-start: auto; inset-block-end: -2.15rem; }
+}
+@container (max-width: 30rem) {
+  .cci-evpass-facts { grid-template-columns: minmax(0, 1fr); }
+  .cci-evpass-actions .btn, .cci-evpass-back { flex: 1 1 100%; }
+  .cci-evpass-head { align-items: stretch; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cci-evpass { animation: cci-evpass-in 420ms cubic-bezier(.22, 1, .36, 1) both; }
+}
+@keyframes cci-evpass-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media print {
+  body:has(.cci-evpass-page) { background: #fff !important; color: #000 !important; }
+  body:has(.cci-evpass-page) :is(.cci-app-sidebar, .cci-app-topbar, .cci-student-links, .cci-skip-link, .cci-toast-region, .cci-nav-progress) { display: none !important; }
+  .cci-evpass-head .cci-evpass-back, .cci-evpass-actions, .cci-evpass-copy { display: none !important; }
+  .cci-evpass-heading, .cci-evpass-eyebrow { color: #000; }
+  .cci-evpass { color: #000; background: #fff; border: 1px solid #000; box-shadow: none; animation: none; break-inside: avoid; grid-template-columns: minmax(0, 1fr) 0 16rem; }
+  .cci-evpass::before { display: none; }
+  .cci-evpass-stub, .cci-evpass-code { background: #fff; border-color: #000; }
+  .cci-evpass-perf { border-color: #000; }
+  .cci-evpass-perf::before, .cci-evpass-perf::after { display: none; }
+  .cci-evpass :is(.cci-evpass-sub, .cci-evpass-note, .cci-evpass-fact dt, .cci-evpass-code-label, .cci-evpass-code-value code, .cci-evpass-org, .cci-evpass-status) { color: #000; background: none; border-color: #000; }
+  .cci-evpass-qr { box-shadow: none; border: 1px solid #000; }
+}

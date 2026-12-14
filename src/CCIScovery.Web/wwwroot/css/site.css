@@ -1010,52 +1010,12 @@ a.cci-stat:focus-visible {
   background: var(--cci-surface-raised);
 }
 
-.cci-qr-plate {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  max-width: 100%;
-  padding: 0.875rem;
-  border: 1px solid var(--cci-border);
-  border-radius: 0.875rem;
-  background: #fff;
-}
-
-.cci-qr-image {
-  display: block;
-  width: min(220px, 100%);
-  height: auto;
-}
-
-.cci-ticket-code {
-  width: 100%;
-  margin-top: 1rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--cci-border);
-  border-radius: 0.75rem;
-  background: var(--cci-canvas);
-  text-align: center;
-}
-
 .cci-ticket-code-label {
   display: block;
   margin-bottom: 0.35rem;
   color: var(--cci-text-secondary);
   font-size: 0.75rem;
   font-weight: 600;
-}
-
-.cci-ticket-code-value code {
-  display: block;
-  color: var(--cci-text);
-  font-size: 0.875rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  word-break: break-all;
-}
-
-.cci-copy-btn {
-  min-height: 2.75rem;
 }
 
 .cci-scan-input-row {
@@ -1661,20 +1621,6 @@ a.cci-stat:focus-visible {
   }
 }
 
-.cci-ticket-head {
-  max-width: 54rem;
-  margin-inline: auto;
-}
-
-.cci-area-attendance .cci-pass-meta {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.625rem 1rem;
-}
-
-.cci-area-attendance .cci-pass-meta-item:first-child {
-  grid-column: 1 / -1;
-}
-
 .cci-scan-head > .d-flex .btn {
   flex: 1 1 auto;
 }
@@ -2147,10 +2093,6 @@ h4,
 
 .badge.bg-body-tertiary {
   background-color: var(--cci-surface-raised) !important;
-}
-
-.cci-qr-plate {
-  border-color: var(--cci-glass-border);
 }
 
 ::selection {

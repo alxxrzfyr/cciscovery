@@ -191,6 +191,62 @@ public sealed class AttendanceTests(CCIScoveryWebApplicationFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Ticket_renders_a_dark_event_pass_with_status_qr_code_and_actions()
+    {
+        var registration = await RegistrationAsync(AwsEvent);
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        var html = await student.GetStringAsync($"/Attendance/Ticket/{registration.RegistrationId}");
+
+        Assert.Contains("class=\"cci-evpass\" data-state=\"valid\"", html);
+        Assert.Contains("aria-labelledby=\"evpass-title\"", html);
+        Assert.Contains(AwsEvent, html);
+        Assert.Contains("Issued to", html);
+        Assert.Contains("Philippine time (UTC+8)", html);
+        Assert.Contains("alt=\"QR code for your check-in code\"", html);
+        Assert.Contains($"data-copy-token=\"{registration.CheckInToken}\"", html);
+        Assert.Contains("data-copy-status", html);
+        Assert.Contains("data-ticket-print", html);
+        Assert.Contains("/Registrations/Mine", html);
+        Assert.Contains($"/Events/Details/{registration.EventId}", html);
+        Assert.DoesNotContain("cci-pass", html);
+    }
+
+    [Theory]
+    [InlineData(AttendanceStatus.Present, "checked-in", "Checked in")]
+    [InlineData(AttendanceStatus.Absent, "absent", "Marked absent")]
+    public async Task Ticket_shows_the_attendance_state(AttendanceStatus status, string state, string label)
+    {
+        var registration = await RegistrationAsync(AwsEvent);
+        await SetAttendanceAsync(registration.RegistrationId, status);
+        try
+        {
+            using var student = factory.CreateNoRedirectClient();
+            await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+            var html = await student.GetStringAsync($"/Attendance/Ticket/{registration.RegistrationId}");
+
+            Assert.Contains($"class=\"cci-evpass\" data-state=\"{state}\"", html);
+            Assert.Contains(label, html);
+            Assert.Contains($"<code>{registration.CheckInToken}</code>", html);
+        }
+        finally
+        {
+            await SetAttendanceAsync(registration.RegistrationId, registration.AttendanceStatus);
+        }
+    }
+
+    private async Task SetAttendanceAsync(int registrationId, AttendanceStatus status)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var registration = await db.Registrations.SingleAsync(r => r.RegistrationId == registrationId);
+        registration.AttendanceStatus = status;
+        await db.SaveChangesAsync();
+    }
+
     private async Task<Registration> RegistrationAsync(
         string eventTitle,
         CCIScoveryWebApplicationFactory? application = null

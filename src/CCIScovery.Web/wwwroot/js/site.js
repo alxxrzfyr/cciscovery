@@ -228,6 +228,11 @@
     });
   });
 
+  document.querySelectorAll("button[data-ticket-print]").forEach((button) => {
+    button.hidden = false;
+    button.addEventListener("click", () => window.print());
+  });
+
   document.querySelectorAll("button[data-copy-token]").forEach((button) => {
     const token = button.dataset.copyToken;
     if (!token || !navigator.clipboard?.writeText) {
@@ -244,11 +249,13 @@
         await navigator.clipboard.writeText(token);
         window.clearTimeout(resetTimer);
         button.textContent = "Copied";
+        button.dataset.copied = "true";
         if (statusNode) {
           statusNode.textContent = "Check-in code copied to clipboard.";
         }
         resetTimer = window.setTimeout(() => {
           button.textContent = defaultLabel;
+          delete button.dataset.copied;
           if (statusNode) {
             statusNode.textContent = "";
           }
