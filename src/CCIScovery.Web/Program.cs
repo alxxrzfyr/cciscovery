@@ -612,8 +612,9 @@ app.Use(
 var posterStorage = app.Services.GetRequiredService<PosterStorage>();
 if (posterStorage.UseBlobStorage)
 {
-    app.MapGet(
+    app.MapMethods(
             $"{PosterStorage.RequestPath}/{{fileName}}",
+            ["GET", "HEAD"],
             async (string fileName, PosterStorage storage, HttpContext context, CancellationToken cancellationToken) =>
             {
                 var blob = await storage.ReadBlobAsync(fileName, cancellationToken);

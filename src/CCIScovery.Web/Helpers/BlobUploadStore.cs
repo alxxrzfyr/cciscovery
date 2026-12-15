@@ -136,6 +136,11 @@ public sealed partial class BlobUploadStore : IDisposable
 
             return null;
         }
+        catch (RequestFailedException ex)
+        {
+            LogBlobDownloadFailed(_logger, blobName, ex.Status, ex);
+            return null;
+        }
     }
 
     public async Task<bool> TryDeleteAsync(string blobName, CancellationToken cancellationToken)
@@ -290,6 +295,9 @@ public sealed partial class BlobUploadStore : IDisposable
         Message = "Azure Blob Storage enabled for runtime uploads in private container '{ContainerName}'."
     )]
     private static partial void LogBlobStorageEnabled(ILogger logger, string containerName);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not download blob '{BlobName}' (HTTP {StatusCode}).")]
+    private static partial void LogBlobDownloadFailed(ILogger logger, string blobName, int statusCode, Exception ex);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete blob '{BlobName}' (HTTP {StatusCode}).")]
     private static partial void LogBlobDeleteFailed(ILogger logger, string blobName, int statusCode, Exception ex);

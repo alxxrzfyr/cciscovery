@@ -176,13 +176,14 @@ public sealed class OrganizationsController(
                         regId.HasValue,
                         regId,
                         isBookmarked,
-                        EventCapacityCalculator.IsRegistrationOpen(
-                            EventStatus.Approved,
-                            e.RegistrationDeadlineUtc,
-                            e.Capacity,
-                            e.ConfirmedRegistrations,
-                            nowUtc
-                        ),
+                        e.EndDateUtc >= nowUtc
+                            && EventCapacityCalculator.IsRegistrationOpen(
+                                EventStatus.Approved,
+                                e.RegistrationDeadlineUtc,
+                                e.Capacity,
+                                e.ConfirmedRegistrations,
+                                nowUtc
+                            ),
                         e.PosterPath,
                         e.Description
                     )

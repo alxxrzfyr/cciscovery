@@ -191,7 +191,7 @@ public sealed partial class AuthController(
         ArgumentNullException.ThrowIfNull(model);
         model.ReturnUrl ??= returnUrl;
 
-        if (model.LogoFile is { Length: > 0 })
+        if (model.LogoFile is not null)
         {
             var logoValidation = await PosterStorage.ValidateAsync(model.LogoFile, cancellationToken);
             if (!logoValidation.IsValid)
@@ -200,8 +200,8 @@ public sealed partial class AuthController(
             }
         }
 
-        var orgName = model.OrganizationName.Trim();
-        if (orgName.Length < 3)
+        var orgName = (model.OrganizationName ?? string.Empty).Trim();
+        if (!HasModelError(nameof(model.OrganizationName)) && orgName.Length < 3)
         {
             ModelState.AddModelError(
                 nameof(model.OrganizationName),
@@ -209,20 +209,21 @@ public sealed partial class AuthController(
             );
         }
 
-        var shortCode = model.ShortCode.Trim().ToUpperInvariant();
-        if (shortCode.Length < 2)
+        var shortCode = (model.ShortCode ?? string.Empty).Trim().ToUpperInvariant();
+        if (!HasModelError(nameof(model.ShortCode)) && shortCode.Length < 2)
         {
             ModelState.AddModelError(nameof(model.ShortCode), "Short code must be at least 2 characters.");
         }
 
-        var bio = model.Bio.Trim();
-        if (bio.Length < 10)
+        var bio = (model.Bio ?? string.Empty).Trim();
+        if (!HasModelError(nameof(model.Bio)) && bio.Length < 10)
         {
             ModelState.AddModelError(nameof(model.Bio), "Bio must be at least 10 characters.");
         }
 
         if (
-            shortCode.Length >= 2
+            !HasModelError(nameof(model.ShortCode))
+            && shortCode.Length >= 2
             && await db.Organizations.AsNoTracking().AnyAsync(o => o.ShortCode == shortCode, cancellationToken)
         )
         {
@@ -267,7 +268,7 @@ public sealed partial class AuthController(
                 {
                     UserName = email,
                     Email = email,
-                    FullName = orgName,
+                    FullName = orgName.Length > 120 ? orgName[..120] : orgName,
                     OrganizationId = organization.OrganizationId,
                 };
 
@@ -410,6 +411,8 @@ public sealed partial class AuthController(
 
         return LocalRedirect("/");
     }
+
+    private bool HasModelError(string key) => ModelState.TryGetValue(key, out var entry) && entry.Errors.Count > 0;
 
     private string? SanitizeReturnUrl(string? returnUrl)
     {
