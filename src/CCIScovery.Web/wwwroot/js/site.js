@@ -1105,7 +1105,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (mode === "notify" || formDirty) {
       return true;
     }
-    if (document.querySelector("details[open], .cci-app-sidebar.is-open")) {
+    if (document.querySelector("details[open], .cci-app-sidebar.is-open, .cci-notif-panel:not([hidden])")) {
       return true;
     }
     const active = document.activeElement;
@@ -1229,8 +1229,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (snapshot.version !== baselineVersion) {
       baselineVersion = snapshot.version;
-      if (isEditingForm()) {
+      const willReload = !isEditingForm();
+      window.dispatchEvent(
+        new CustomEvent("cci:live-update", {
+          detail: { version: snapshot.version, willReload },
+        })
+      );
+      if (!willReload) {
         showRefreshToast();
+      } else if (typeof window.__cciBeforeLiveReload === "function") {
+        let settled = false;
+        const finishReload = () => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          triggerReload();
+        };
+        const safetyTimer = window.setTimeout(finishReload, 900);
+        Promise.resolve(window.__cciBeforeLiveReload())
+          .catch(() => {})
+          .finally(() => {
+            window.clearTimeout(safetyTimer);
+            finishReload();
+          });
       } else {
         triggerReload();
       }
@@ -1346,4 +1368,517 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!document.hidden) {
     connect();
   }
+})();
+
+// Realtime in-app Notifications (Bell + unread badge + dropdown + live SSE toast alerts).
+(function () {
+  "use strict";
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const roots = Array.from(document.querySelectorAll("[data-notif-root]")).filter(
+      (el) => el instanceof HTMLElement
+    );
+    if (roots.length === 0) {
+      return;
+    }
+
+    const role = (roots[0].dataset.notifRole || "").trim();
+    if (!role) {
+      return;
+    }
+
+    const svgNs = "http://www.w3.org/2000/svg";
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const readKey = `cci.notif.read.${role}`;
+    const toastedKey = `cci.notif.toasted.${role}`;
+    const pendingToastKey = "cci.notif.pendingToast";
+    const maxStoredIds = 200;
+
+    let currentItems = [];
+    let fetchInFlight = null;
+
+    function loadIdSet(storage, key) {
+      try {
+        const raw = storage.getItem(key);
+        if (!raw) {
+          return new Set();
+        }
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return new Set(parsed.filter((v) => typeof v === "string"));
+        }
+      } catch {
+        // Ignore storage errors in restricted environments.
+      }
+      return new Set();
+    }
+
+    function saveIdSet(storage, key, idSet) {
+      try {
+        const arr = Array.from(idSet);
+        const trimmed = arr.length > maxStoredIds ? arr.slice(arr.length - maxStoredIds) : arr;
+        storage.setItem(key, JSON.stringify(trimmed));
+      } catch {
+        // Ignore storage quota or private-mode errors.
+      }
+    }
+
+    const readSet = loadIdSet(window.localStorage, readKey);
+    const toastedSet = loadIdSet(window.sessionStorage, toastedKey);
+
+    function safeHref(href) {
+      if (typeof href === "string" && href.startsWith("/") && !href.startsWith("//")) {
+        return href;
+      }
+      return "#";
+    }
+
+    function safeKind(kind) {
+      return kind === "warning" || kind === "success" || kind === "error" || kind === "info"
+        ? kind
+        : "info";
+    }
+
+    function formatRelativeTime(isoString) {
+      const ms = Date.parse(isoString);
+      if (Number.isNaN(ms)) {
+        return "";
+      }
+      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diffSec < 60) {
+        return "Just now";
+      }
+      if (diffSec < 3600) {
+        return `${Math.floor(diffSec / 60)}m ago`;
+      }
+      if (diffSec < 86400) {
+        return `${Math.floor(diffSec / 3600)}h ago`;
+      }
+      if (diffSec < 604800) {
+        return `${Math.floor(diffSec / 86400)}d ago`;
+      }
+      return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(ms));
+    }
+
+    function createNotifToastIcon(kind) {
+      const svg = document.createElementNS(svgNs, "svg");
+      svg.setAttribute("class", "cci-toast-icon");
+      svg.setAttribute("viewBox", "0 0 20 20");
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("focusable", "false");
+
+      const circle = document.createElementNS(svgNs, "circle");
+      circle.setAttribute("cx", "10");
+      circle.setAttribute("cy", "10");
+      circle.setAttribute("r", "7.25");
+
+      const path = document.createElementNS(svgNs, "path");
+      if (kind === "success") {
+        path.setAttribute("d", "m6.9 10.2 2.2 2.2 4-4.4");
+      } else if (kind === "error" || kind === "warning") {
+        path.setAttribute("d", "M10 6v4.5M10 13.4h.01");
+      } else {
+        path.setAttribute("d", "M10 9v4.6M10 6.6h.01");
+      }
+
+      svg.appendChild(circle);
+      svg.appendChild(path);
+      return svg;
+    }
+
+    function showNotificationToast(item) {
+      if (!item || typeof item.title !== "string") {
+        return;
+      }
+
+      let region = document.querySelector(".cci-toast-region");
+      if (!region) {
+        region = document.createElement("div");
+        region.className = "cci-toast-region";
+        const container = document.getElementById("main-content") || document.body;
+        container.appendChild(region);
+      }
+
+      const kind = safeKind(item.kind);
+      const toast = document.createElement("div");
+      toast.className = `cci-toast cci-toast-${kind} cci-toast-notif`;
+      toast.setAttribute("role", kind === "error" ? "alert" : "status");
+      toast.setAttribute("aria-live", "polite");
+
+      const icon = createNotifToastIcon(kind);
+
+      const link = document.createElement("a");
+      link.className = "cci-toast-notif-link";
+      link.href = safeHref(item.href);
+      link.addEventListener("click", () => {
+        if (typeof item.id === "string" && item.id) {
+          readSet.add(item.id);
+          saveIdSet(window.localStorage, readKey, readSet);
+          renderAll();
+        }
+      });
+
+      const title = document.createElement("strong");
+      title.className = "cci-toast-notif-title";
+      title.textContent = item.title;
+
+      const msg = document.createElement("span");
+      msg.className = "cci-toast-notif-msg";
+      msg.textContent = typeof item.message === "string" ? item.message : "";
+
+      link.appendChild(title);
+      link.appendChild(msg);
+
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "cci-toast-close";
+      closeBtn.setAttribute("aria-label", "Dismiss notification");
+      const closeSvg = document.createElementNS(svgNs, "svg");
+      closeSvg.setAttribute("viewBox", "0 0 20 20");
+      closeSvg.setAttribute("aria-hidden", "true");
+      closeSvg.setAttribute("focusable", "false");
+      const closePath = document.createElementNS(svgNs, "path");
+      closePath.setAttribute("d", "m6 6 8 8M14 6l-8 8");
+      closeSvg.appendChild(closePath);
+      closeBtn.appendChild(closeSvg);
+
+      let timer = 0;
+      const close = () => {
+        window.clearTimeout(timer);
+        toast.classList.add("is-leaving");
+        window.setTimeout(() => toast.remove(), reduceMotion ? 0 : 220);
+      };
+
+      closeBtn.addEventListener("click", close);
+      toast.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          close();
+        }
+      });
+
+      let remaining = 7000;
+      let startedAt = 0;
+      let isHovered = false;
+      let isFocused = false;
+      let isPaused = true;
+
+      const pause = () => {
+        if (isPaused) {
+          return;
+        }
+        isPaused = true;
+        window.clearTimeout(timer);
+        timer = 0;
+        remaining = Math.max(0, remaining - (Date.now() - startedAt));
+      };
+
+      const resume = () => {
+        if (isHovered || isFocused || !isPaused) {
+          return;
+        }
+        isPaused = false;
+        window.clearTimeout(timer);
+        startedAt = Date.now();
+        timer = window.setTimeout(close, Math.max(remaining, 1500));
+      };
+
+      toast.addEventListener("mouseenter", () => {
+        isHovered = true;
+        pause();
+      });
+      toast.addEventListener("mouseleave", () => {
+        isHovered = false;
+        resume();
+      });
+      toast.addEventListener("focusin", () => {
+        isFocused = true;
+        pause();
+      });
+      toast.addEventListener("focusout", (event) => {
+        if (!(event.relatedTarget instanceof Node) || !toast.contains(event.relatedTarget)) {
+          isFocused = false;
+          resume();
+        }
+      });
+
+      toast.appendChild(icon);
+      toast.appendChild(link);
+      toast.appendChild(closeBtn);
+      region.appendChild(toast);
+      resume();
+    }
+
+    function consumePendingToast() {
+      try {
+        const raw = window.sessionStorage.getItem(pendingToastKey);
+        if (!raw) {
+          return;
+        }
+        window.sessionStorage.removeItem(pendingToastKey);
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.role === role && parsed.item) {
+          showNotificationToast(parsed.item);
+        }
+      } catch {
+        // Ignore malformed or restricted storage.
+      }
+    }
+
+    function renderRoot(root) {
+      const trigger = root.querySelector("[data-notif-trigger]");
+      const badge = root.querySelector("[data-notif-badge]");
+      const markAllBtn = root.querySelector("[data-notif-mark-all]");
+      const list = root.querySelector("[data-notif-list]");
+
+      const unreadCount = currentItems.filter((item) => !readSet.has(item.id)).length;
+
+      if (badge instanceof HTMLElement) {
+        badge.hidden = unreadCount === 0;
+        badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+      }
+
+      if (trigger instanceof HTMLElement) {
+        trigger.setAttribute(
+          "aria-label",
+          unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"
+        );
+      }
+
+      if (markAllBtn instanceof HTMLElement) {
+        markAllBtn.hidden = unreadCount === 0;
+      }
+
+      if (!(list instanceof HTMLElement)) {
+        return;
+      }
+
+      list.replaceChildren();
+
+      if (currentItems.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "cci-notif-empty";
+        empty.textContent = "You're all caught up.";
+        list.appendChild(empty);
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      for (const item of currentItems) {
+        const isUnread = !readSet.has(item.id);
+        const link = document.createElement("a");
+        link.className = isUnread ? "cci-notif-item is-unread" : "cci-notif-item";
+        link.href = safeHref(item.href);
+
+        const dot = document.createElement("span");
+        dot.className = `cci-notif-dot cci-notif-dot-${safeKind(item.kind)}`;
+        dot.setAttribute("aria-hidden", "true");
+
+        const body = document.createElement("span");
+        body.className = "cci-notif-body";
+
+        const row = document.createElement("span");
+        row.className = "cci-notif-row";
+
+        const title = document.createElement("span");
+        title.className = "cci-notif-title";
+        title.textContent = item.title || "";
+
+        const time = document.createElement("time");
+        time.className = "cci-notif-time";
+        if (typeof item.timestampUtc === "string") {
+          time.dateTime = item.timestampUtc;
+          time.textContent = formatRelativeTime(item.timestampUtc);
+        }
+
+        row.appendChild(title);
+        row.appendChild(time);
+
+        const msg = document.createElement("span");
+        msg.className = "cci-notif-msg";
+        msg.textContent = item.message || "";
+
+        body.appendChild(row);
+        body.appendChild(msg);
+
+        link.appendChild(dot);
+        link.appendChild(body);
+
+        if (isUnread) {
+          const pip = document.createElement("span");
+          pip.className = "cci-notif-unread-pip";
+          pip.setAttribute("aria-hidden", "true");
+          link.appendChild(pip);
+        }
+
+        link.addEventListener("click", () => {
+          readSet.add(item.id);
+          saveIdSet(window.localStorage, readKey, readSet);
+          renderAll();
+        });
+
+        fragment.appendChild(link);
+      }
+
+      list.appendChild(fragment);
+    }
+
+    function renderAll() {
+      for (const root of roots) {
+        renderRoot(root);
+      }
+    }
+
+    function setPanelOpen(root, open) {
+      const trigger = root.querySelector("[data-notif-trigger]");
+      const panel = root.querySelector("[data-notif-panel]");
+      if (!(trigger instanceof HTMLElement) || !(panel instanceof HTMLElement)) {
+        return;
+      }
+      panel.hidden = !open;
+      trigger.setAttribute("aria-expanded", String(open));
+    }
+
+    function closeAllPanels(exceptRoot) {
+      for (const root of roots) {
+        if (root !== exceptRoot) {
+          setPanelOpen(root, false);
+        }
+      }
+    }
+
+    for (const root of roots) {
+      const trigger = root.querySelector("[data-notif-trigger]");
+      const panel = root.querySelector("[data-notif-panel]");
+      const markAllBtn = root.querySelector("[data-notif-mark-all]");
+
+      if (trigger instanceof HTMLElement && panel instanceof HTMLElement) {
+        trigger.addEventListener("click", (event) => {
+          event.stopPropagation();
+          const willOpen = panel.hidden;
+          closeAllPanels(root);
+          setPanelOpen(root, willOpen);
+          if (willOpen) {
+            renderRoot(root);
+          }
+        });
+      }
+
+      if (markAllBtn instanceof HTMLElement) {
+        markAllBtn.addEventListener("click", () => {
+          for (const item of currentItems) {
+            readSet.add(item.id);
+          }
+          saveIdSet(window.localStorage, readKey, readSet);
+          renderAll();
+        });
+      }
+    }
+
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Node)) {
+        return;
+      }
+      for (const root of roots) {
+        if (!root.contains(event.target)) {
+          setPanelOpen(root, false);
+        }
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") {
+        return;
+      }
+      for (const root of roots) {
+        const panel = root.querySelector("[data-notif-panel]");
+        const trigger = root.querySelector("[data-notif-trigger]");
+        if (panel instanceof HTMLElement && !panel.hidden) {
+          setPanelOpen(root, false);
+          if (trigger instanceof HTMLElement) {
+            trigger.focus();
+          }
+        }
+      }
+    });
+
+    async function fetchNotifications(options) {
+      const isInitial = Boolean(options?.isInitial);
+      const willReload = Boolean(options?.willReload);
+
+      if (fetchInFlight) {
+        return fetchInFlight;
+      }
+
+      fetchInFlight = (async () => {
+        try {
+          const response = await fetch("/live/notifications", {
+            cache: "no-store",
+            credentials: "same-origin",
+            headers: { Accept: "application/json" },
+          });
+          if (!response.ok) {
+            return;
+          }
+          const data = await response.json();
+          const items = Array.isArray(data?.items)
+            ? data.items.filter((i) => i && typeof i.id === "string")
+            : [];
+
+          currentItems = items;
+          renderAll();
+
+          if (isInitial) {
+            for (const item of items) {
+              toastedSet.add(item.id);
+            }
+            saveIdSet(window.sessionStorage, toastedKey, toastedSet);
+            return;
+          }
+
+          const unseen = items.filter((item) => !toastedSet.has(item.id));
+          if (unseen.length === 0) {
+            return;
+          }
+
+          for (const item of unseen) {
+            toastedSet.add(item.id);
+          }
+          saveIdSet(window.sessionStorage, toastedKey, toastedSet);
+
+          if (willReload) {
+            try {
+              window.sessionStorage.setItem(
+                pendingToastKey,
+                JSON.stringify({ role, item: unseen[0] })
+              );
+            } catch {
+              // Ignore storage errors.
+            }
+          } else {
+            for (const item of unseen.slice(0, 2)) {
+              showNotificationToast(item);
+            }
+          }
+        } catch {
+          // Ignore transient offline errors.
+        } finally {
+          fetchInFlight = null;
+        }
+      })();
+
+      return fetchInFlight;
+    }
+
+    window.__cciBeforeLiveReload = () => fetchNotifications({ isInitial: false, willReload: true });
+
+    window.addEventListener("cci:live-update", (event) => {
+      if (event instanceof CustomEvent && event.detail?.willReload) {
+        return;
+      }
+      fetchNotifications({ isInitial: false, willReload: false });
+    });
+
+    consumePendingToast();
+    fetchNotifications({ isInitial: true, willReload: false });
+  });
 })();

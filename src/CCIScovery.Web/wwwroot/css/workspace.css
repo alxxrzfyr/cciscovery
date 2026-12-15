@@ -383,3 +383,297 @@
   .cci-evpass :is(.cci-evpass-sub, .cci-evpass-note, .cci-evpass-fact dt, .cci-evpass-code-label, .cci-evpass-code-value code, .cci-evpass-org, .cci-evpass-status) { color: #000; background: none; border-color: #000; }
   .cci-evpass-qr { box-shadow: none; border: 1px solid #000; }
 }
+
+/* ---------- Realtime In-App Notifications (Bell + Dropdown + Live Toasts) ---------- */
+.cci-notif {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.cci-notif-student-rail {
+  display: none;
+}
+
+@media (min-width: 992px) {
+  .cci-student-shell .cci-notif-student-rail {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .cci-app-topbar .cci-notif {
+    margin-inline-start: auto;
+  }
+}
+
+.cci-notif-trigger {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  background: transparent;
+  color: var(--cci-text-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s var(--cci-ease), border-color 0.15s var(--cci-ease), color 0.15s var(--cci-ease);
+}
+
+.cci-notif-trigger:hover,
+.cci-notif-trigger[aria-expanded="true"] {
+  background: var(--cci-surface-raised);
+  border-color: var(--cci-border);
+  color: var(--cci-text-strong);
+}
+
+.cci-notif-trigger:focus-visible {
+  outline: 2px solid var(--cci-accent);
+  outline-offset: 2px;
+}
+
+.cci-notif-badge {
+  position: absolute;
+  inset-block-start: 0.15rem;
+  inset-inline-end: 0.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.125rem;
+  block-size: 1.125rem;
+  padding: 0 0.28rem;
+  border-radius: 999px;
+  background: var(--cci-accent);
+  color: #111;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  box-shadow: 0 0 0 2px #121212;
+  pointer-events: none;
+}
+
+.cci-notif-badge[hidden] {
+  display: none;
+}
+
+.cci-notif-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-end: 0;
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(23rem, calc(100vw - 1.5rem));
+  max-block-size: 28rem;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 14px;
+  background: #181818;
+  box-shadow: 0 20px 48px -16px rgb(0 0 0 / 78%), 0 2px 6px rgb(0 0 0 / 40%);
+  overflow: hidden;
+}
+
+.cci-notif-panel[hidden] {
+  display: none;
+}
+
+.cci-notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  background: rgb(255 255 255 / 2%);
+}
+
+.cci-notif-head h2 {
+  margin: 0;
+  color: var(--cci-text-strong);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.cci-notif-mark-all {
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--cci-accent);
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.15s var(--cci-ease), color 0.15s var(--cci-ease);
+}
+
+.cci-notif-mark-all:hover {
+  background: rgb(250 204 21 / 12%);
+  color: #ffe27a;
+}
+
+.cci-notif-mark-all:focus-visible {
+  outline: 2px solid var(--cci-accent);
+  outline-offset: 2px;
+}
+
+.cci-notif-mark-all[hidden] {
+  display: none;
+}
+
+.cci-notif-list {
+  display: grid;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cci-notif-empty {
+  margin: 0;
+  padding: 2rem 1.25rem;
+  color: var(--cci-text-muted);
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.cci-notif-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 0.55rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.65rem;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid rgb(255 255 255 / 6%);
+  color: var(--cci-text);
+  text-decoration: none;
+  transition: background-color 0.15s var(--cci-ease);
+}
+
+.cci-notif-item:last-child {
+  border-bottom: 0;
+}
+
+.cci-notif-item.is-unread {
+  background: rgb(255 255 255 / 3%);
+}
+
+.cci-notif-item:hover {
+  background: rgb(255 255 255 / 6%);
+  color: var(--cci-text-strong);
+}
+
+.cci-notif-item:focus-visible {
+  outline: 2px solid var(--cci-accent);
+  outline-offset: -2px;
+}
+
+.cci-notif-dot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-block-start: 0.36rem;
+  border-radius: 50%;
+  background: var(--cci-info-text);
+}
+
+.cci-notif-dot-warning {
+  background: var(--cci-accent);
+}
+
+.cci-notif-dot-success {
+  background: #82dcb0;
+}
+
+.cci-notif-dot-info {
+  background: #7dc4ff;
+}
+
+.cci-notif-dot-error {
+  background: #f4a5a9;
+}
+
+.cci-notif-body {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.cci-notif-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cci-notif-title {
+  color: var(--cci-text-strong);
+  font-size: 0.84rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.cci-notif-time {
+  flex: none;
+  color: var(--cci-text-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cci-notif-msg {
+  color: var(--cci-text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.cci-notif-unread-pip {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  margin-block-start: 0.4rem;
+  border-radius: 50%;
+  background: var(--cci-accent);
+}
+
+/* Realtime notification toast accents */
+.cci-toast-warning .cci-toast-icon {
+  color: var(--cci-accent);
+}
+
+.cci-toast-notif-link {
+  display: grid;
+  gap: 0.15rem;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.cci-toast-notif-link:hover .cci-toast-notif-title {
+  color: var(--cci-accent);
+}
+
+.cci-toast-notif-title {
+  color: var(--cci-text-strong);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.3;
+  transition: color 0.15s var(--cci-ease);
+}
+
+.cci-toast-notif-msg {
+  color: var(--cci-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 575.98px) {
+  .cci-notif-panel {
+    position: fixed;
+    inset-block-start: calc(var(--cci-app-topbar-height, 3.5rem) + 0.4rem);
+    inset-inline: 0.75rem;
+    inline-size: auto;
+    max-block-size: calc(100dvh - var(--cci-app-topbar-height, 3.5rem) - 1.5rem);
+  }
+}
