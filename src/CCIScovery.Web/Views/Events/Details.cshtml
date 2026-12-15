@@ -58,7 +58,14 @@
             <div class="cci-evd-head">
                 <p class="cci-evd-eyebrow">@Model.OrganizationShortCode <span aria-hidden="true">&middot;</span> @Model.Category.Label() <span aria-hidden="true">&middot;</span> @Model.EventType.Label()</p>
                 <h1 id="event-title" class="cci-display cci-evd-title">@Model.Title</h1>
-                <p class="cci-evd-host">Hosted by <strong>@Model.OrganizationName</strong></p>
+                @if (Model.OrganizationId > 0)
+                {
+                    <p class="cci-evd-host">Hosted by <a class="cci-evd-host-link" asp-controller="Organizations" asp-action="Show" asp-route-id="@Model.OrganizationId"><strong>@Model.OrganizationName</strong></a></p>
+                }
+                else
+                {
+                    <p class="cci-evd-host">Hosted by <strong>@Model.OrganizationName</strong></p>
+                }
                 <section class="cci-evd-about" aria-labelledby="event-about-title">
                     <h2 id="event-about-title" class="visually-hidden">About this event</h2>
                     <p>@Model.Description</p>

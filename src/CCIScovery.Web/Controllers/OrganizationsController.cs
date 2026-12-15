@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
@@ -27,6 +28,209 @@ public sealed class OrganizationsController(
 ) : Controller
 {
     public const int PageSize = 25;
+    private const int PublicFeedPageSize = 12;
+
+    [AllowAnonymous]
+    [HttpGet("/Organizations/{id:int}")]
+    public async Task<IActionResult> Show(
+        int id,
+        string? scope = null,
+        int page = 1,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var org = await db
+            .Organizations.AsNoTracking()
+            .Where(o => o.OrganizationId == id && o.Status == OrganizationStatus.Verified)
+            .Select(o => new
+            {
+                o.OrganizationId,
+                o.Name,
+                o.ShortCode,
+                o.Description,
+                o.ContactEmail,
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (org is null)
+        {
+            return NotFound();
+        }
+
+        var normalizedScope = ApprovedEventScopes.Normalize(scope);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var approved = db.Events.AsNoTracking().Where(e => e.OrganizationId == id && e.Status == EventStatus.Approved);
+
+        var allCount = await approved.CountAsync(cancellationToken);
+        var upcomingCount = await approved.CountAsync(e => e.EndDateUtc >= nowUtc, cancellationToken);
+        var pastCount = allCount - upcomingCount;
+
+        var scopedCount = normalizedScope switch
+        {
+            ApprovedEventScopes.Upcoming => upcomingCount,
+            ApprovedEventScopes.Past => pastCount,
+            _ => allCount,
+        };
+
+        var totalPages = Math.Max(1, (int)Math.Ceiling(scopedCount / (double)PublicFeedPageSize));
+        page = Math.Clamp(page, 1, totalPages);
+
+        List<EventCardViewModel> events;
+        if (scopedCount == 0)
+        {
+            events = [];
+        }
+        else
+        {
+            var orderedQuery = normalizedScope switch
+            {
+                ApprovedEventScopes.Upcoming => approved
+                    .Where(e => e.EndDateUtc >= nowUtc)
+                    .OrderBy(e => e.StartDateUtc)
+                    .ThenBy(e => e.EventId),
+                ApprovedEventScopes.Past => approved
+                    .Where(e => e.EndDateUtc < nowUtc)
+                    .OrderByDescending(e => e.StartDateUtc)
+                    .ThenByDescending(e => e.EventId),
+                _ => approved
+                    .OrderBy(e => e.EndDateUtc >= nowUtc ? 0 : 1)
+                    .ThenByDescending(e => e.StartDateUtc)
+                    .ThenByDescending(e => e.EventId),
+            };
+
+            var rawEvents = await orderedQuery
+                .Skip((page - 1) * PublicFeedPageSize)
+                .Take(PublicFeedPageSize)
+                .Select(e => new
+                {
+                    e.EventId,
+                    e.Title,
+                    e.Category,
+                    e.EventType,
+                    e.StartDateUtc,
+                    e.EndDateUtc,
+                    e.RegistrationDeadlineUtc,
+                    e.Venue,
+                    e.Capacity,
+                    e.PosterPath,
+                    e.Description,
+                    ConfirmedRegistrations = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
+                })
+                .ToListAsync(cancellationToken);
+
+            Dictionary<int, (int? RegistrationId, bool IsBookmarked)>? studentStates = null;
+            if (
+                rawEvents.Count > 0
+                && User.IsInRole(AppRoles.Student)
+                && int.TryParse(
+                    User.FindFirstValue(ClaimTypes.NameIdentifier),
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out var studentUserId
+                )
+            )
+            {
+                var eventIds = rawEvents.Select(e => e.EventId).ToArray();
+                var states = await db
+                    .Events.AsNoTracking()
+                    .Where(e => eventIds.Contains(e.EventId))
+                    .Select(e => new
+                    {
+                        e.EventId,
+                        RegistrationId = e
+                            .Registrations.Where(r =>
+                                r.UserId == studentUserId && r.Status == RegistrationStatus.Confirmed
+                            )
+                            .Select(r => (int?)r.RegistrationId)
+                            .FirstOrDefault(),
+                        IsBookmarked = e.Bookmarks.Any(b => b.UserId == studentUserId),
+                    })
+                    .ToListAsync(cancellationToken);
+                studentStates = states.ToDictionary(s => s.EventId, s => (s.RegistrationId, s.IsBookmarked));
+            }
+
+            events = rawEvents
+                .Select(e =>
+                {
+                    int? regId = null;
+                    var isBookmarked = false;
+                    if (studentStates is not null && studentStates.TryGetValue(e.EventId, out var state))
+                    {
+                        regId = state.RegistrationId;
+                        isBookmarked = state.IsBookmarked;
+                    }
+
+                    return new EventCardViewModel(
+                        e.EventId,
+                        e.Title,
+                        org.Name,
+                        org.ShortCode,
+                        e.Category,
+                        e.EventType,
+                        e.StartDateUtc,
+                        e.EndDateUtc,
+                        e.Venue,
+                        e.Capacity,
+                        e.ConfirmedRegistrations,
+                        e.RegistrationDeadlineUtc,
+                        regId.HasValue,
+                        regId,
+                        isBookmarked,
+                        EventCapacityCalculator.IsRegistrationOpen(
+                            EventStatus.Approved,
+                            e.RegistrationDeadlineUtc,
+                            e.Capacity,
+                            e.ConfirmedRegistrations,
+                            nowUtc
+                        ),
+                        e.PosterPath,
+                        e.Description
+                    )
+                    {
+                        OrganizationId = org.OrganizationId,
+                    };
+                })
+                .ToList();
+        }
+
+        ViewData["NeedsEventsCss"] = true;
+        return View(
+            new OrganizationPublicProfileViewModel
+            {
+                OrganizationId = org.OrganizationId,
+                Name = org.Name,
+                ShortCode = org.ShortCode,
+                Description = org.Description,
+                ContactEmail = org.ContactEmail,
+                HasLogo = images.Organization(org.OrganizationId).Exists,
+                Events = events,
+                Scope = normalizedScope,
+                AllCount = allCount,
+                UpcomingCount = upcomingCount,
+                PastCount = pastCount,
+                Page = page,
+                TotalPages = totalPages,
+            }
+        );
+    }
+
+    [AllowAnonymous]
+    [HttpGet("/Organizations/{id:int}/Logo")]
+    [AllowPrivateRevalidation]
+    public async Task<IActionResult> PublicLogo(int id, CancellationToken cancellationToken)
+    {
+        if (
+            !await db
+                .Organizations.AsNoTracking()
+                .AnyAsync(o => o.OrganizationId == id && o.Status == OrganizationStatus.Verified, cancellationToken)
+        )
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "public, no-cache, must-revalidate";
+        return await images.Organization(id).ReadAsync(Request, cancellationToken);
+    }
 
     [HttpGet]
     public async Task<IActionResult> Manage(int page = 1, CancellationToken cancellationToken = default)

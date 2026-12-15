@@ -1,5 +1,6 @@
 @using System.Globalization
 @inject ProfileImages Images
+@inject TimeProvider Clock
 @model CCIScovery.Web.Models.ViewModels.EventCardViewModel
 @{
     var start = PhilippineTime.ToLocal(Model.StartDateUtc);
@@ -7,10 +8,11 @@
     var stamp = new DateTimeOffset(start.Ticks, PhilippineTime.Offset).ToString("O", CultureInfo.InvariantCulture);
     var endFormat = start.Date == end.Date ? "h:mm tt" : "MMM d, h:mm tt";
     var seats = Model.RemainingSeats;
-    var availability = Model.IsRegistered ? "Registered" : seats == 0 ? "Full" : !Model.RegistrationOpen ? "Closed" : seats == 1 ? "1 seat left" : $"{seats} seats left";
-    var state = Model.IsRegistered ? "registered" : !Model.RegistrationOpen || seats == 0 ? "closed" : seats <= 10 ? "low" : "open";
+    var isEnded = Model.EndDateUtc <= Clock.GetUtcNow().UtcDateTime;
+    var availability = Model.IsRegistered ? "Registered" : isEnded ? "Ended" : seats == 0 ? "Full" : !Model.RegistrationOpen ? "Closed" : seats == 1 ? "1 seat left" : $"{seats} seats left";
+    var state = Model.IsRegistered ? "registered" : isEnded || !Model.RegistrationOpen || seats == 0 ? "closed" : seats <= 10 ? "low" : "open";
     var isStudent = User.IsInRole(AppRoles.Student);
-    var hasLogo = isStudent && Model.OrganizationId > 0 && Images.Organization(Model.OrganizationId).Exists;
+    var hasLogo = Model.OrganizationId > 0 && Images.Organization(Model.OrganizationId).Exists;
 }
 
 <article class="cci-board-card">
@@ -20,15 +22,28 @@
     <div class="cci-board-body">
         <div class="cci-board-byline">
             <span class="cci-board-category">@Model.Category.Label()</span>
-            @if (hasLogo)
+            @if (Model.OrganizationId > 0)
             {
-                <img src="@Url.Action("Logo", "Profile", new { id = Model.OrganizationId })" width="24" height="24" alt="" loading="lazy" />
+                <a class="cci-board-org-link" asp-controller="Organizations" asp-action="Show" asp-route-id="@Model.OrganizationId" title="View @Model.OrganizationName">
+                    @if (hasLogo)
+                    {
+                        <img src="@Url.Action("PublicLogo", "Organizations", new { id = Model.OrganizationId })" width="24" height="24" alt="" loading="lazy" />
+                    }
+                    else if (!string.IsNullOrWhiteSpace(Model.OrganizationShortCode))
+                    {
+                        <span class="cci-board-monogram" aria-hidden="true">@Model.OrganizationShortCode[..1]</span>
+                    }
+                    <span class="cci-board-host">@Model.OrganizationShortCode</span>
+                </a>
             }
-            else if (!string.IsNullOrWhiteSpace(Model.OrganizationShortCode))
+            else
             {
-                <span class="cci-board-monogram" aria-hidden="true">@Model.OrganizationShortCode[..1]</span>
+                @if (!string.IsNullOrWhiteSpace(Model.OrganizationShortCode))
+                {
+                    <span class="cci-board-monogram" aria-hidden="true">@Model.OrganizationShortCode[..1]</span>
+                }
+                <span class="cci-board-host" title="@Model.OrganizationName">@Model.OrganizationShortCode</span>
             }
-            <span class="cci-board-host" title="@Model.OrganizationName">@Model.OrganizationShortCode</span>
         </div>
         @if (ViewData["CardHeadingLevel"] is 2)
         {
@@ -55,7 +70,7 @@
         <span class="cci-board-status" data-state="@state">@availability</span>
         @if (isStudent)
         {
-            <partial name="_EventCardActions" model="Model" />
+            <partial name="~/Views/Events/_EventCardActions.cshtml" model="Model" />
         }
         else
         {
