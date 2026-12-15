@@ -54,9 +54,9 @@ Open `http://localhost:5233` (or `https://localhost:7240`). You will land on **D
 
 | Role | Email | Password | Accessible workspace |
 | --- | --- | --- | --- |
-| ![Moderation: Admin](https://img.shields.io/badge/Admin-DC2626?style=flat-square) **Administrator** | `admin@cciscovery.local` | `Admin@123!` | Event discovery, Organizer workspace (`/Organizations/Manage`), Admin dashboard (`/Admin`) |
-| ![Client: Organization](https://img.shields.io/badge/Organization-D97706?style=flat-square) **Organization (Client)** | `org.awscc@cciscovery.local` | `OrgRep@123!` | Event discovery, Organizer workspace (`/Organizations/Manage`) |
-| ![Client: Student](https://img.shields.io/badge/Student-2563EB?style=flat-square) **Student (Client)** | `student@cciscovery.local` | `Student@123!` | Event discovery and student registration flow |
+| ![Moderation: Admin](https://img.shields.io/badge/Admin-DC2626?style=flat-square) **Administrator** | `admin@cciscovery.local` | `Admin@123!` | Admin moderation workspace (`/Admin`, `/Admin/Events/*`, `/Admin/Organizations`, `/Admin/Users`) |
+| ![Client: Organization](https://img.shields.io/badge/Organization-D97706?style=flat-square) **Organization (Client)** | `org.awscc@cciscovery.local` | `OrgRep@123!` | Organizer workspace (`/Organizations/Manage`, `/Organizations/Profile`), public org feed (`/Organizations/{id}`), QR check-in (`/Attendance/Scan/{eventId}`) |
+| ![Client: Student](https://img.shields.io/badge/Student-2563EB?style=flat-square) **Student (Client)** | `student@cciscovery.local` | `Student@123!` | Event discovery (`/`, `/Events`), registrations (`/Registrations/Mine`), bookmarks & schedule (`/Bookmarks/Mine`, `/Schedule`), QR ticket, profile (`/Profile`) |
 
 <details>
 <summary>Alternative setup: Visual Studio F5 and local configuration overrides</summary>
@@ -69,7 +69,7 @@ Open `http://localhost:5233` (or `https://localhost:7240`). You will land on **D
 
 ### Local overrides (`appsettings.Local.json`)
 
-Copy `src/CCIScovery.Web/appsettings.Example.json` to `src/CCIScovery.Web/appsettings.Local.json` (gitignored) to override `ConnectionStrings:DefaultConnection` or `Logging:FileDirectory` without editing tracked files.
+Copy `src/CCIScovery.Web/appsettings.Example.json` to `src/CCIScovery.Web/appsettings.Local.json` (gitignored) to override `ConnectionStrings:DefaultConnection`, `Logging:FileDirectory`, or optional `Uploads:BlobConnectionString` (leave blank for offline local disk storage) without editing tracked files.
 
 </details>
 
@@ -83,7 +83,7 @@ All three roles share one ASP.NET Core MVC application, with dashboards and perm
 | --- | --- | --- |
 | ![Client: Student](https://img.shields.io/badge/Client-Student-2563EB?style=flat-square) | `Student` | Browse and filter approved events, inspect live seats, bookmark events, register or cancel, view personal schedule, and present attendance QR |
 | ![Client: Organization](https://img.shields.io/badge/Client-Organization-D97706?style=flat-square) | `Organization` | Manage verified organization profile, create `Draft` events, submit events for approval (`PendingApproval`), view registered participants, and scan attendance QR codes |
-| ![Moderation: Admin](https://img.shields.io/badge/Moderation-Admin-DC2626?style=flat-square) | `Administrator` | Verify organizations (`Pending` → `Verified`), review and approve or return submitted events (`PendingApproval` → `Approved` / `Rejected`), manage accounts, and monitor platform activity |
+| ![Moderation: Admin](https://img.shields.io/badge/Moderation-Admin-DC2626?style=flat-square) | `Administrator` | Verify or reject organizations (`Pending` → `Verified` / `Suspended`), review and approve or return submitted events (`PendingApproval` → `Approved` / `Rejected`), manage user roles, and monitor platform activity |
 
 > [!IMPORTANT]
 > Organizations never publish events directly to students. Every organization-created event starts as `Draft`, moves to `PendingApproval` on submission, and remains hidden from public discovery (`404 Not Found`) until an `Administrator` approves it.
@@ -106,13 +106,14 @@ flowchart LR
 
 ## Features
 
-CCIScovery is built in layers around the full campus event lifecycle, starting with a verified MVC foundation ready for parallel team development:
+CCIScovery implements the full campus event lifecycle across Students, Organizations, and Administrators:
 
-- ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Event discovery and smart filtering:** Browse upcoming approved events on `/` and `/Events`, filter by organization (`AWSCC`, `GDG`, `ASCII`, `IBITS`, `TPG`, `MCC`, `JBECP`), category, delivery type (`OnSite`, `Online`, `Hybrid`), date range, or keyword search, and inspect event details with live remaining seats.
-- ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Authentication and role-based access control:** Register a student account on `/Auth/Register`, sign in on `/Auth/Login` with lockout and antiforgery protection, and enforce strict role policies on `/Admin` (`Administrator` only) and `/Organizations/Manage` (`Organization` or `Administrator`).
-- ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Database-enforced integrity:** EF Core Code-First baseline schema on Microsoft SQL Server enforces unique `(UserId, EventId)` registrations and bookmarks, unique QR `CheckInToken` values, unique organization short codes, and safe SQL Server delete rules.
-- ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Operational diagnostics and security headers:** `GET /health` probes SQL Server connectivity, `SecurityHeadersMiddleware` emits baseline browser security headers, and Serilog writes 14-day rolling logs into `logs/`.
-- ![Next](https://img.shields.io/badge/Next_features-6366F1?style=flat-square) **Ready-to-build feature contracts:** Documented contracts in [`docs/feature-contracts.md`](docs/feature-contracts.md) let teammates build `Registrations`, `Bookmarks`, `Attendance` (QR check-in), `Organizations` (event publishing), and `Admin` (event approval and organization verification).
+- ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Event discovery and public organization feeds:** Browse upcoming approved events on `/` and `/Events`, filter by organization (`AWSCC`, `GDG`, `ASCII`, `IBITS`, `TPG`, `MCC`, `JBECP`), category, delivery type (`OnSite`, `Online`, `Hybrid`), date range, or keyword search, inspect live remaining seats, and browse verified organization profiles on `/Organizations/{id}`.
+- ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Unified authentication, self-registration, and strict RBAC:** Unified login (`/Auth/Login`), student self-registration (`/Auth/Register`), organization self-registration with optional logo upload (`/Auth/RegisterOrganization` → `Pending`), lockout/antiforgery protection, and separated role workspaces (`/Admin`, `/Organizations/Manage`, and Student discovery/workspace).
+- ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Registrations, bookmarks, schedule conflicts, and QR attendance:** Students register/cancel with real-time seat updates, bookmark events, view a conflict-checked personal schedule (`/Schedule`), manage their profile (`/Profile`), and present opaque QR check-in tickets (`/Attendance/Ticket/{id}`) scanned by organizers (`/Attendance/Scan/{eventId}`).
+- ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Organization publishing and Administrator moderation:** Verified organizations create/edit drafts with optional event posters, submit events for approval, manage participant rosters, and update their profile/logo; Administrators verify or reject pending organizations, approve or return submitted events, and manage user roles with self-demotion and last-admin guards.
+- ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Realtime SSE updates, notifications, and dual-mode upload storage:** Server-Sent Events (`/live/stream`) and role-scoped `/live/notifications` keep workspaces and the app-shell notification bell synchronized in real time, while `BlobUploadStore` persists event posters, organization logos, and student photos in Azure Blob Storage (Free Tier LRS Hot) in cloud production with automatic local disk fallback offline.
+- ![Live](https://img.shields.io/badge/Live-16A34A?style=flat-square) **Database integrity, diagnostics, and security headers:** EF Core Code-First on SQL Server enforces unique `(UserId, EventId)` registrations and bookmarks, unique QR `CheckInToken` values, and unique organization short codes; `GET /health` probes SQL connectivity, `SecurityHeadersMiddleware` emits strict CSP/security headers, and Serilog writes 14-day rolling logs into `logs/`.
 
 <br>
 
@@ -131,9 +132,10 @@ Read [`docs/architecture.md`](docs/architecture.md) for boundary rules, state li
 | Web framework | ASP.NET Core MVC (.NET 10.0 LTS, C# 14) | Server-rendered Razor views, routing, antiforgery, and MVC controllers |
 | Data access | Entity Framework Core 10 (Code-First) | Strongly-typed migrations, entity configurations, and SQL projections |
 | Database | Microsoft SQL Server (Azure SQL / LocalDB) | Primary cloud relational store on Azure SQL Database; LocalDB for local dev and offline fallback |
+| Upload storage | Azure Blob Storage (Free Tier LRS Hot) + Local Disk | Optional private container (`uploads`) via `Azure.Storage.Blobs` + 48 MB cache in cloud; automatic local disk fallback when unset ([ADR 0005](docs/decisions/0005-azure-blob-storage-for-uploads.md)) |
 | Hosting | Azure App Service (.NET 10) | Managed cloud web host with built-in HTTPS and GitHub Actions deployment |
 | Auth & RBAC | ASP.NET Core Identity | Password hashing, lockout, `HttpOnly` cookies, and `Student`/`Organization`/`Administrator` policies |
-| Frontend UI | Bootstrap 5 + Razor | Responsive academic UI with zero Node.js build step in Visual Studio |
+| Frontend UI | Bootstrap 5 + Razor + Vanilla JS (SSE) | Responsive academic UI, realtime SSE sync & notifications, zero Node.js build step in Visual Studio |
 | Logging | Serilog (`Serilog.AspNetCore`) | Console output, request logging, and 14-day rolling files in `logs/` |
 | Quality & tooling | xUnit, `WebApplicationFactory`, CSharpier | Automated unit and integration tests, `/warnaserror` builds, and consistent C# formatting |
 
@@ -148,13 +150,13 @@ cciscovery/
 ├── logs/                     # Daily Serilog application logs (tracked folder, ignored *.log)
 ├── scripts/                  # Documentation and repository hygiene checker (verify-docs.mjs)
 ├── src/CCIScovery.Web/       # ASP.NET Core MVC application
-│   ├── Controllers/          # MVC controllers (Events, Auth, Admin, Organizations, Error)
+│   ├── Controllers/          # MVC controllers (Admin, Attendance, Auth, Bookmarks, Error, Events, Info, Live, Organizations, Profile, Registrations)
 │   ├── Data/                 # AppDbContext, migrations, DatabaseInitializer, DemoDataSeeder
-│   ├── Helpers/              # Calculators, time/enum helpers, options, health & security middleware
+│   ├── Helpers/              # Calculators, BlobUploadStore, PosterStorage, ProfileImages, LiveUpdateTracker, time/enum helpers, security middleware
 │   ├── Models/               # Domain entities, Enums/, and ViewModels/
-│   ├── Views/                # Razor views (Events, Auth, Admin, Organizations, Shared)
-│   └── wwwroot/              # Static assets and bundled Bootstrap 5 library
-├── tests/CCIScovery.Tests/   # xUnit unit and in-process integration test suite
+│   ├── Views/                # Razor views (Admin, Attendance, Auth, Bookmarks, Events, Info, Organizations, Profile, Registrations, Shared)
+│   └── wwwroot/              # Static assets, bundled Bootstrap 5, CSS, and vanilla JS
+├── tests/CCIScovery.Tests/   # xUnit unit (6 suites) and in-process integration (17 suites) tests
 ├── Directory.Build.props     # Shared .NET 10, C# 14, analyzer, and TreatWarningsAsErrors settings
 ├── Directory.Packages.props  # Central Package Management versions
 └── CCIScovery.sln            # Visual Studio solution
@@ -219,10 +221,10 @@ git push -u origin polish/your-change-name
 | [Documentation hub](docs/README.md) | Overview and reading order for teammates |
 | [Architecture](docs/architecture.md) | Standard ASP.NET Core MVC layout, boundaries, state lifecycles, and vocabulary |
 | [Runbook](docs/runbook.md) | Setup, LocalDB migrations, verification commands, troubleshooting, and recovery |
-| [Azure deployment & fallback](docs/azure-deployment.md) | Azure App Service + Azure SQL setup, SSMS/Query Editor, and LocalDB fallback |
+| [Azure deployment & fallback](docs/azure-deployment.md) | Azure App Service + Azure SQL + Azure Blob Storage (Free Tier LRS Hot) setup, SSMS/Query Editor, and LocalDB fallback |
 | [Database schema](docs/database-schema.md) | Baseline ERD, constraints, delete rules, and seed data (owned by Charles) |
 | [MVC development guide](docs/mvc-development-guide.md) | Step-by-step recipe for building new MVC features |
-| [Feature contracts](docs/feature-contracts.md) | Live status and acceptance contracts for upcoming features |
+| [Feature contracts](docs/feature-contracts.md) | Live MVC routes, ViewModels, POST inputs, and TempData contracts across all features |
 | [Development roadmap](docs/roadmap.md) | Per-person Task IDs, file allowlists, and strict guardrails for parallel development |
 | [Branching & PR guide](docs/git-and-pr-guide.md) | Branch-per-feature workflow, commit discipline, and PR template guide |
 | [Frontend & UI guide](docs/frontend-ui-guide.md) | Razor view conventions, Bootstrap 5 layout, UI concept implementation (Alex Berin), and backend handoff contract |

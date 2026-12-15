@@ -732,10 +732,56 @@
   padding: 0 20px 20px;
 }
 
+.cci-auth-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 72px;
+}
+
+.cci-auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--cci-text-brand);
+  text-decoration: none;
+}
+
+.cci-auth-back:hover {
+  color: var(--cci-primary);
+}
+
+.cci-auth-topline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cci-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cci-auth-topline-link:hover {
+  color: var(--cci-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.cci-auth-topline-link:focus-visible,
+.cci-auth-back:focus-visible {
+  border-radius: 0.375rem;
+  outline: 2px solid var(--cci-accent-ink);
+  outline-offset: 2px;
+}
+
 .cci-shell-auth .cci-auth-main {
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   padding: 16px 0 32px;
 }
@@ -784,9 +830,10 @@
 }
 
 .cci-shell-auth .form-check-label {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  align-content: center;
   min-height: 24px;
+  line-height: 1.5;
 }
 
 .cci-shell-auth .cci-auth-input:focus {
@@ -1316,55 +1363,422 @@
   inline-size: 100%;
 }
 
-/* ---------- Account forms: sized to fit one desktop viewport, no page scroll ---------- */
+/* ---------- Account forms: balanced UI/UX rhythm with generous breathing room ---------- */
 .cci-shell-auth .cci-auth-card .form-label {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.4375rem;
   font-size: 0.8125rem;
 }
 
+.cci-shell-auth .cci-label-optional {
+  color: var(--cci-text-muted);
+  font-weight: 400;
+}
+
 .cci-shell-auth .cci-auth-card header {
-  margin-bottom: 1rem !important;
+  margin-bottom: 1.5rem !important;
 }
 
 .cci-shell-auth .cci-auth-card header p {
-  font-size: 0.875rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .cci-shell-auth .cci-auth-card .cci-auth-input {
-  min-height: 2.75rem;
+  min-height: 3rem;
+}
+
+.cci-shell-auth .cci-auth-card .cci-auth-textarea {
+  min-height: 5.5rem;
+  padding: 0.75rem 0.875rem;
+  line-height: 1.5;
+  resize: vertical;
 }
 
 .cci-shell-auth .cci-auth-card form .mb-3,
 .cci-shell-auth .cci-auth-card form .mb-2 {
-  margin-bottom: 0.75rem !important;
+  margin-bottom: 1.125rem !important;
 }
 
-.cci-shell-auth .cci-auth-card form .form-check {
-  margin-bottom: 1rem !important;
+.cci-shell-auth .cci-auth-card form .form-check:not(.mb-0) {
+  margin-bottom: 1.25rem !important;
 }
 
-.cci-shell-auth .cci-auth-card form .row.g-3 {
-  --bs-gutter-y: 0.75rem;
-  margin-bottom: 0.75rem !important;
+.cci-shell-auth .cci-auth-card form .row.g-3,
+.cci-shell-auth .cci-auth-card form .row.g-2 {
+  --bs-gutter-x: 0.875rem;
+  --bs-gutter-y: 1rem;
+  margin-bottom: 1.125rem !important;
 }
 
-.cci-shell-auth .cci-auth-card .cci-auth-submit {
-  min-height: 2.75rem;
+.cci-shell-auth .cci-auth-card .cci-password-group .row.g-2 {
+  margin-bottom: 0.625rem !important;
 }
 
+.cci-shell-auth .cci-auth-card .cci-auth-submit,
+.cci-shell-auth .cci-auth-card .cci-auth-back-btn {
+  min-height: 3rem;
+}
+
+/* Account-type segmented switcher (Student | Organization) */
+.cci-auth-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 1.5rem;
+  padding: 4px;
+  border: 1px solid rgb(250 249 246 / 10%);
+  border-radius: 12px;
+  background: #171717;
+}
+
+.cci-auth-switch-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.375rem 0.75rem;
+  border-radius: 8px;
+  color: var(--cci-text-muted);
+  font-size: 0.875rem;
+  font-weight: 550;
+  text-decoration: none;
+  transition: background-color 160ms var(--cci-ease), color 160ms var(--cci-ease);
+}
+
+.cci-auth-switch-tab:hover {
+  color: var(--cci-text);
+}
+
+.cci-auth-switch-tab[aria-current="page"] {
+  background: #262626;
+  color: var(--cci-text-strong);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 1px 2px rgb(0 0 0 / 32%);
+}
+
+.cci-auth-switch-tab:focus-visible {
+  outline: 2px solid var(--cci-accent-ink);
+  outline-offset: 2px;
+}
+
+/* Organization registration 2-step progressive wizard */
+form[data-auth-wizard]:not(.is-wizard-ready) .cci-auth-steps,
+form[data-auth-wizard]:not(.is-wizard-ready) [data-wizard-next],
+form[data-auth-wizard]:not(.is-wizard-ready) [data-wizard-prev] {
+  display: none;
+}
+
+.cci-auth-steps {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+
+.cci-auth-step {
+  flex: none;
+}
+
+.cci-auth-step-sep {
+  flex: 1;
+  block-size: 1px;
+  background: rgb(250 249 246 / 12%);
+}
+
+.cci-auth-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  padding: 0.25rem 0.625rem 0.25rem 0.375rem;
+  border: 1px solid rgb(250 249 246 / 10%);
+  border-radius: 999px;
+  background: #1a1a1a;
+  color: var(--cci-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  transition: border-color 160ms var(--cci-ease), background-color 160ms var(--cci-ease), color 160ms var(--cci-ease);
+}
+
+.cci-auth-step-btn:hover {
+  border-color: rgb(250 249 246 / 24%);
+  color: var(--cci-text);
+}
+
+.cci-auth-step-btn.is-active {
+  border-color: rgb(250 249 246 / 24%);
+  background: #262626;
+  color: var(--cci-text-strong);
+  font-weight: 600;
+}
+
+.cci-auth-step-btn.is-complete {
+  border-color: rgb(143 214 166 / 28%);
+  color: var(--cci-text-secondary);
+}
+
+.cci-auth-step-btn:focus-visible {
+  outline: 2px solid var(--cci-accent-ink);
+  outline-offset: 2px;
+}
+
+.cci-auth-step-num {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border-radius: 50%;
+  background: #2b2b2b;
+  color: var(--cci-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.cci-auth-step-btn.is-active .cci-auth-step-num {
+  background: var(--cci-accent);
+  color: var(--cci-ink);
+}
+
+.cci-auth-step-btn.is-complete .cci-auth-step-num {
+  background: var(--cci-success-bg);
+  color: var(--cci-success-text);
+}
+
+.cci-auth-step-dot {
+  color: var(--cci-text-muted);
+}
+
+.cci-auth-step-panel[hidden] {
+  display: none;
+}
+
+.cci-auth-step-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 0.625rem;
+}
+
+.cci-auth-back-btn {
+  min-height: 44px;
+  padding-inline: 1.125rem;
+  border-color: rgb(250 249 246 / 26%);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cci-text);
+  font-weight: 550;
+}
+
+.cci-auth-back-btn:hover {
+  border-color: rgb(250 249 246 / 44%);
+  background: #232323;
+  color: var(--cci-text-strong);
+}
+
+.cci-auth-back-btn:focus-visible,
+.cci-logo-clear-btn:focus-visible {
+  outline: 2px solid var(--cci-accent-ink);
+  outline-offset: 2px;
+}
+
+/* Clean Organization logo uploader */
+.cci-logo-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid rgb(250 249 246 / 14%);
+  border-radius: 12px;
+  background: #181818;
+}
+
+.cci-logo-preview {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 56px;
+  overflow: hidden;
+  border: 1px solid rgb(250 249 246 / 14%);
+  border-radius: 12px;
+  background: #232323;
+  color: var(--cci-text-muted);
+}
+
+.cci-logo-preview-img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.cci-logo-preview-monogram {
+  color: var(--cci-accent);
+  font: 700 0.875rem / 1 var(--cci-display-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cci-logo-picker-body {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.cci-logo-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cci-logo-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0.25rem 0.75rem;
+  border-color: rgb(250 249 246 / 26%);
+  border-radius: 8px;
+  color: var(--cci-text);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.cci-logo-pick-btn:hover {
+  border-color: rgb(250 249 246 / 44%);
+  background: #262626;
+  color: var(--cci-text-strong);
+}
+
+.cci-logo-picker:has(.visually-hidden:focus-visible) .cci-logo-pick-btn {
+  outline: 2px solid var(--cci-accent-ink);
+  outline-offset: 2px;
+}
+
+.cci-logo-clear-btn {
+  min-height: 36px;
+  padding-inline: 0.375rem;
+  color: var(--cci-text-muted);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.cci-logo-clear-btn:hover {
+  color: var(--cci-text);
+  text-decoration: underline;
+}
+
+.cci-logo-picker-hint {
+  overflow: hidden;
+  color: var(--cci-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Compact calm password rules strip */
 .cci-shell-auth .cci-auth-card .cci-password-rules {
-  margin-top: 0.375rem !important;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.625rem !important;
+}
+
+.cci-shell-auth .cci-password-rule {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid rgb(250 249 246 / 10%);
+  border-radius: 999px;
+  background: rgb(250 249 246 / 3%);
+  color: var(--cci-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  opacity: 0.84;
+  transition: opacity 160ms var(--cci-ease), border-color 160ms var(--cci-ease), background-color 160ms var(--cci-ease), color 160ms var(--cci-ease);
+}
+
+.cci-shell-auth .cci-password-group:focus-within .cci-password-rule,
+.cci-shell-auth .cci-password-group.is-active .cci-password-rule {
+  opacity: 1;
+  border-color: rgb(250 249 246 / 18%);
+}
+
+.cci-shell-auth .cci-password-rule.is-met {
+  opacity: 1;
+  border-color: rgb(143 214 166 / 34%);
+  background: var(--cci-success-bg);
+  color: var(--cci-success-text);
+}
+
+.cci-shell-auth .cci-password-match:not(:empty) {
+  margin-top: 0.375rem;
+}
+
+.cci-shell-auth .cci-password-match:empty {
+  min-height: 0;
+}
+
+/* Left-aligned terms row */
+.cci-shell-auth .cci-auth-terms {
+  margin-block: 1.25rem 1.375rem !important;
+}
+
+.cci-shell-auth .cci-auth-terms .form-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding-inline-start: 0;
+  margin-bottom: 0 !important;
+}
+
+.cci-shell-auth .cci-auth-terms .form-check-input {
+  flex: none;
+  margin: 0.1875rem 0 0;
+}
+
+.cci-shell-auth .cci-auth-terms .form-check-label {
+  display: inline;
+  min-height: 0;
+  line-height: 1.5;
+}
+
+.cci-shell-auth .cci-auth-terms .form-check-label a {
+  text-underline-offset: 0.2em;
+}
+
+/* Quiet auth footer */
+.cci-auth-foot {
+  margin-top: 1.375rem;
+  line-height: 1.5;
+}
+
+.cci-auth-foot-sep {
+  margin-inline: 0.375rem;
+  color: var(--cci-text-muted);
 }
 
 .cci-shell-auth .cci-auth-card p.mt-3,
 .cci-shell-auth .cci-auth-card p.mt-4 {
-  margin-top: 0.75rem !important;
+  margin-top: 1.25rem !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cci-auth-switch-tab,
+  .cci-auth-step-btn,
+  .cci-shell-auth .cci-password-rule {
+    transition: none;
+  }
 }
 
 @media (min-width: 992px) {
+  .cci-shell-auth .cci-auth-topline {
+    min-height: 4.5rem;
+  }
 
   .cci-shell-auth .cci-auth-main {
-    padding-block: 0.5rem 1rem;
+    padding-block: 1.25rem 1.75rem;
   }
 
   .cci-shell-auth .cci-auth-heading {
@@ -1372,50 +1786,76 @@
   }
 
   .cci-shell-auth .cci-auth-content {
-    padding-bottom: 1rem;
+    padding-bottom: 1.25rem;
   }
 }
 
 @media (min-width: 992px) and (max-height: 800px) {
+  .cci-shell-auth .cci-auth-topline {
+    min-height: 3.75rem;
+  }
 
   .cci-shell-auth .cci-auth-main {
-    padding-block: 0 0.5rem;
+    padding-block: 0.75rem 1rem;
+  }
+
+  .cci-auth-switch {
+    margin-bottom: 1.125rem;
+  }
+
+  .cci-auth-steps {
+    margin-bottom: 1rem;
   }
 
   .cci-shell-auth .cci-auth-card header {
-    margin-bottom: 0.75rem !important;
+    margin-bottom: 1.125rem !important;
   }
 
   .cci-shell-auth .cci-auth-card .cci-auth-input {
-    min-height: 2.5rem;
+    min-height: 2.75rem;
+  }
+
+  .cci-shell-auth .cci-auth-card .cci-auth-textarea {
+    min-height: 4.5rem;
+  }
+
+  .cci-logo-picker {
+    padding: 0.75rem 0.875rem;
   }
 
   .cci-shell-auth .cci-auth-card form .mb-3,
   .cci-shell-auth .cci-auth-card form .mb-2,
-  .cci-shell-auth .cci-auth-card form .row.g-3 {
-    margin-bottom: 0.5rem !important;
+  .cci-shell-auth .cci-auth-card form .row.g-3,
+  .cci-shell-auth .cci-auth-card form .row.g-2 {
+    margin-bottom: 0.9375rem !important;
   }
 
   .cci-shell-auth .cci-auth-card .form-label {
-    margin-bottom: 0.1875rem;
+    margin-bottom: 0.375rem;
   }
 
-  .cci-shell-auth .cci-auth-card .cci-auth-submit {
-    min-height: 2.5rem;
+  .cci-shell-auth .cci-auth-terms {
+    margin-block: 1rem 1.125rem !important;
   }
 
+  .cci-shell-auth .cci-auth-card .cci-auth-submit,
+  .cci-auth-back-btn {
+    min-height: 2.75rem;
+  }
+
+  .cci-auth-foot,
   .cci-shell-auth .cci-auth-card p.mt-3,
   .cci-shell-auth .cci-auth-card p.mt-4 {
-    margin-top: 0.5rem !important;
+    margin-top: 1rem !important;
   }
 
   .cci-shell-auth .cci-auth-legal {
-    padding-top: 0.25rem;
+    padding-top: 0.5rem;
   }
 }
 
-/* Phones and touch tablets keep the account form in a single centered column. */
-@media (max-width: 991.98px), (pointer: coarse) and (max-width: 1440px) {
+/* Phones and narrow tablets keep the account form in a single centered column. */
+@media (max-width: 991.98px) {
   .cci-auth-shell {
     grid-template-columns: minmax(0, 1fr);
     background: radial-gradient(ellipse 34rem 26rem at 50% 0, rgb(41 58 148 / 26%), transparent);
@@ -1432,7 +1872,15 @@
     padding-block: env(safe-area-inset-top) max(0.5rem, env(safe-area-inset-bottom));
   }
 
+  .cci-shell-auth .cci-auth-topline {
+    min-height: 5rem;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
 
+  .cci-auth-back .cci-brand-logo {
+    block-size: clamp(1.5rem, 7.5vw, 2.125rem);
+  }
 
   .cci-shell-auth .cci-auth-main {
     padding-block: clamp(1.5rem, 4svh, 3rem);
@@ -1490,23 +1938,32 @@
     font-size: 0.9375rem;
   }
 
-  .cci-shell-auth .cci-auth-card :is(.cci-auth-input, .cci-auth-submit) {
+  .cci-shell-auth .cci-auth-card :is(.cci-auth-input, .cci-auth-submit, .cci-auth-back-btn) {
     min-height: 52px;
     font-size: max(1rem, 16px);
+  }
+
+  .cci-logo-pick-btn,
+  .cci-logo-clear-btn {
+    min-height: 44px;
   }
 
   .cci-shell-auth .cci-auth-card .form-label {
     margin-bottom: 0.5rem;
   }
 
-  .cci-shell-auth .cci-auth-card form :is(.mb-3, .mb-2, .row.g-3) {
-    --bs-gutter-y: 1.25rem;
-    margin-bottom: 1.25rem !important;
+  .cci-shell-auth .cci-auth-card form :is(.mb-3, .mb-2, .row.g-3, .row.g-2) {
+    --bs-gutter-y: 1rem;
+    margin-bottom: 1rem !important;
+  }
+
+  .cci-shell-auth .cci-auth-card .cci-password-group .row.g-2 {
+    margin-bottom: 0.625rem !important;
   }
 
   .cci-shell-auth .cci-password-rules {
-    gap: 0.375rem 0.875rem;
-    padding-top: 0.375rem;
+    gap: 0.375rem;
+    padding-top: 0.25rem;
   }
 
   .cci-shell-auth .cci-password-rule {
@@ -1531,12 +1988,16 @@
     font-size: clamp(0.8125rem, 4vw, 1rem);
   }
 
-  .cci-shell-auth .cci-auth-card form .form-check {
+  .cci-shell-auth .cci-auth-card form .form-check:not(.mb-0) {
     display: flex;
     align-items: center;
     gap: 0.625rem;
     padding-inline-start: 0;
     margin-bottom: 0.5rem !important;
+  }
+
+  .cci-shell-auth .cci-auth-terms .form-check {
+    align-items: flex-start;
   }
 
   .cci-shell-auth .form-check-input {
@@ -1546,9 +2007,24 @@
     margin: 0;
   }
 
+  .cci-shell-auth .cci-auth-terms .form-check-input {
+    margin-top: 0.125rem;
+  }
+
   .cci-shell-auth .form-check-label {
     min-height: 44px;
     align-content: center;
+  }
+
+  .cci-shell-auth .cci-auth-terms .form-check-label {
+    display: inline;
+    min-height: 0;
+    font-size: max(0.875rem, 13.5px);
+  }
+
+  .cci-logo-picker-hint {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .cci-shell-auth .cci-auth-card > p.text-center {

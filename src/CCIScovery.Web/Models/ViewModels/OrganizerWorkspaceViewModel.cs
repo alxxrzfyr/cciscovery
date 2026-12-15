@@ -17,7 +17,13 @@ public sealed record OrganizerWorkspaceViewModel(
     OrganizationStatus? OrganizationStatus = null,
     IReadOnlyList<OrganizerEventRowViewModel>? Events = null,
     int Page = 1,
-    int TotalPages = 1
+    int TotalPages = 1,
+    int OrganizationId = 0,
+    string? OrganizationShortCode = null,
+    string? OrganizationDescription = null,
+    string? ContactEmail = null,
+    bool HasLogo = false,
+    DateTime? OrganizationCreatedAtUtc = null
 )
 {
     public IReadOnlyList<OrganizerEventRowViewModel> Events { get; init; } = Events ?? [];

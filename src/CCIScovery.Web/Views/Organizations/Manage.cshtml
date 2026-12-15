@@ -1,88 +1,305 @@
 ﻿@using System.Globalization
 @model CCIScovery.Web.Models.ViewModels.OrganizerWorkspaceViewModel
 @{
-    ViewData["Title"] = "Organizer workspace";
+    var isPending = Model.OrganizationStatus == OrganizationStatus.Pending;
     var isSuspended = Model.OrganizationStatus == OrganizationStatus.Suspended;
     var isVerified = Model.OrganizationStatus == OrganizationStatus.Verified;
+    ViewData["Title"] = isPending
+        ? "Pending administrator approval"
+        : isSuspended
+            ? "Organization not active"
+            : "Organizer workspace";
 }
 
-<div class="cci-operations-panel">
-    <header class="cci-operations-head cci-operations-head-split">
-        <div>
-            <h1>Organizer workspace</h1>
-            @if (Model.OrganizationName is not null && Model.OrganizationStatus is { } status)
-            {
-                var statusClass = status switch
-                {
-                    OrganizationStatus.Verified => "is-positive",
-                    OrganizationStatus.Pending => "is-pending",
-                    _ => "is-attention"
-                };
-                <p class="cci-operations-tags">@Model.OrganizationName <span class="cci-operations-tag @statusClass">@status.Label()</span></p>
-            }
-        </div>
-        @if (!isSuspended)
+@if (isPending)
+{
+    <section class="cci-org-review-state" aria-labelledby="org-review-heading">
+        <header class="cci-org-review-head">
+            <span class="cci-approval-badge is-pending">
+                <span class="cci-approval-dot" aria-hidden="true"></span>
+                <span>Pending administrator approval</span>
+            </span>
+            <h1 id="org-review-heading">Your organization is under review</h1>
+            <p class="cci-org-review-lead">A CCIS administrator has been notified in real time. This page unlocks automatically the moment your organization is verified—no need to refresh.</p>
+        </header>
+
+        <ol class="cci-approval-stepper" aria-label="Verification progress">
+            <li class="cci-approval-step is-done">
+                <span class="cci-approval-step-marker" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M3.5 8.5 6.5 11.5 12.5 5" />
+                    </svg>
+                </span>
+                <div class="cci-approval-step-body">
+                    <p class="cci-approval-step-title">Application submitted</p>
+                    <p class="cci-approval-step-desc">Your organization profile and login were created.</p>
+                    @if (Model.OrganizationCreatedAtUtc is { } createdUtc)
+                    {
+                        var createdLocal = PhilippineTime.ToLocal(DateTime.SpecifyKind(createdUtc, DateTimeKind.Utc));
+                        var createdStamp = new DateTimeOffset(createdLocal.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+                        <time class="cci-approval-step-time" datetime="@createdStamp">Submitted @createdLocal.ToString("MMM d, yyyy · h:mm tt", CultureInfo.InvariantCulture)</time>
+                    }
+                </div>
+            </li>
+            <li class="cci-approval-step is-current" aria-current="step">
+                <span class="cci-approval-step-marker" aria-hidden="true">
+                    <span class="cci-approval-pulse"></span>
+                </span>
+                <div class="cci-approval-step-body">
+                    <p class="cci-approval-step-title">
+                        <span>Administrator review</span>
+                        <span class="cci-approval-step-pill">In progress</span>
+                    </p>
+                    <p class="cci-approval-step-desc">A CCIS administrator is verifying your organization details.</p>
+                </div>
+            </li>
+            <li class="cci-approval-step is-upcoming">
+                <span class="cci-approval-step-marker" aria-hidden="true"></span>
+                <div class="cci-approval-step-body">
+                    <p class="cci-approval-step-title">Workspace &amp; public page unlocked</p>
+                    <p class="cci-approval-step-desc">Create and publish events, scan QR attendance, and appear in student discovery.</p>
+                </div>
+            </li>
+        </ol>
+
+        @if (Model.OrganizationName is not null)
         {
+            <div class="cci-approval-summary">
+                <p class="cci-approval-summary-label">Submitted organization</p>
+                <div class="cci-approval-summary-row">
+                    @if (Model.HasLogo)
+                    {
+                        <img class="cci-approval-logo"
+                             src="@Url.Action("Logo", "Organizations")"
+                             alt="@Model.OrganizationName logo"
+                             width="56"
+                             height="56" />
+                    }
+                    else
+                    {
+                        <span class="cci-approval-monogram" aria-hidden="true">@(Model.OrganizationShortCode ?? "ORG")</span>
+                    }
+                    <div class="cci-approval-summary-body">
+                        <p class="cci-approval-summary-title">
+                            <span>@Model.OrganizationName</span>
+                            @if (!string.IsNullOrWhiteSpace(Model.OrganizationShortCode))
+                            {
+                                <span class="cci-admin-code">@Model.OrganizationShortCode</span>
+                            }
+                        </p>
+                        @if (!string.IsNullOrWhiteSpace(Model.OrganizationDescription))
+                        {
+                            <p class="cci-approval-summary-bio">@Model.OrganizationDescription</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.ContactEmail))
+                        {
+                            <p class="cci-approval-summary-meta">Contact: @Model.ContactEmail</p>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="cci-approval-actions">
+            <a class="btn btn-outline-secondary" asp-action="Profile">Edit profile &amp; logo</a>
+            <a class="btn btn-outline-secondary" asp-controller="Info" asp-action="Faq">Help &amp; FAQ</a>
+        </div>
+    </section>
+
+    @if (Model.Events.Count > 0)
+    {
+        <div class="cci-operations-panel cci-org-review-events">
+            <section class="cci-operations-section" aria-labelledby="organizer-events">
+                <h2 id="organizer-events">Events</h2>
+                <ul class="cci-operations-list">
+                    @foreach (var item in Model.Events)
+                    {
+                        var starts = PhilippineTime.ToLocal(item.StartDateUtc);
+                        var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+                        var (statusClass, statusLabel, nextStep) = item.Status switch
+                        {
+                            EventStatus.Approved => ("is-positive", item.Status.Label(), "Published to students"),
+                            EventStatus.PendingApproval => ("is-pending", "Pending approval", "Awaiting administrator review"),
+                            EventStatus.Rejected => ("is-attention", "Returned", "Edit the event before resubmitting"),
+                            _ => ("", item.Status.Label(), "")
+                        };
+                        <li class="cci-operations-row cci-organizer-event">
+                            <div>
+                                <div class="cci-operations-tags">
+                                    <span class="cci-operations-tag @statusClass">@statusLabel</span>
+                                    @if (nextStep.Length > 0)
+                                    {
+                                        <span class="cci-operations-caption">@nextStep</span>
+                                    }
+                                </div>
+                                <h3>@item.Title</h3>
+                                <p><time datetime="@startStamp">@starts.ToString("ddd, d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time> · @item.ConfirmedRegistrations of @item.Capacity confirmed</p>
+                            </div>
+                            <div class="cci-operations-actions">
+                                @if (item.Status is EventStatus.Draft or EventStatus.Rejected)
+                                {
+                                    <a class="btn btn-outline-secondary" asp-action="EditEvent" asp-route-id="@item.EventId">Edit event</a>
+                                }
+                                <a class="btn btn-outline-secondary" asp-action="Participants" asp-route-id="@item.EventId">Participants</a>
+                            </div>
+                        </li>
+                    }
+                </ul>
+                <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Organizer event pages", "Manage", "Organizations")' />
+            </section>
+        </div>
+    }
+}
+else if (isSuspended)
+{
+    <section class="cci-org-review-state is-suspended" aria-labelledby="org-suspended-heading">
+        <header class="cci-org-review-head">
+            <span class="cci-approval-badge is-suspended">
+                <span class="cci-approval-dot" aria-hidden="true"></span>
+                <span>Not approved / Suspended</span>
+            </span>
+            <h1 id="org-suspended-heading">This organization is not active</h1>
+            <p class="cci-org-review-lead" role="status">Your organization is currently suspended. Your organization application was not approved or has been suspended by a CCIS administrator. Event publishing and public discovery are disabled until an administrator restores access.</p>
+        </header>
+
+        @if (Model.OrganizationName is not null)
+        {
+            <div class="cci-approval-summary">
+                <p class="cci-approval-summary-label">Organization account</p>
+                <div class="cci-approval-summary-row">
+                    @if (Model.HasLogo)
+                    {
+                        <img class="cci-approval-logo"
+                             src="@Url.Action("Logo", "Organizations")"
+                             alt="@Model.OrganizationName logo"
+                             width="56"
+                             height="56" />
+                    }
+                    else
+                    {
+                        <span class="cci-approval-monogram" aria-hidden="true">@(Model.OrganizationShortCode ?? "ORG")</span>
+                    }
+                    <div class="cci-approval-summary-body">
+                        <p class="cci-approval-summary-title">
+                            <span>@Model.OrganizationName</span>
+                            @if (!string.IsNullOrWhiteSpace(Model.OrganizationShortCode))
+                            {
+                                <span class="cci-admin-code">@Model.OrganizationShortCode</span>
+                            }
+                        </p>
+                        @if (!string.IsNullOrWhiteSpace(Model.OrganizationDescription))
+                        {
+                            <p class="cci-approval-summary-bio">@Model.OrganizationDescription</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.ContactEmail))
+                        {
+                            <p class="cci-approval-summary-meta">Contact: @Model.ContactEmail</p>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="cci-approval-actions">
+            <a class="btn btn-outline-secondary" asp-controller="Info" asp-action="Faq">Contact &amp; FAQ</a>
+        </div>
+    </section>
+
+    @if (Model.Events.Count > 0)
+    {
+        <div class="cci-operations-panel cci-org-review-events">
+            <section class="cci-operations-section" aria-labelledby="organizer-events">
+                <h2 id="organizer-events">Events</h2>
+                <ul class="cci-operations-list">
+                    @foreach (var item in Model.Events)
+                    {
+                        var starts = PhilippineTime.ToLocal(item.StartDateUtc);
+                        var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+                        var (statusClass, statusLabel) = item.Status switch
+                        {
+                            EventStatus.Approved => ("is-positive", item.Status.Label()),
+                            EventStatus.PendingApproval => ("is-pending", "Pending approval"),
+                            EventStatus.Rejected => ("is-attention", "Returned"),
+                            _ => ("", item.Status.Label())
+                        };
+                        <li class="cci-operations-row cci-organizer-event">
+                            <div>
+                                <div class="cci-operations-tags">
+                                    <span class="cci-operations-tag @statusClass">@statusLabel</span>
+                                </div>
+                                <h3>@item.Title</h3>
+                                <p><time datetime="@startStamp">@starts.ToString("ddd, d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time> · @item.ConfirmedRegistrations of @item.Capacity confirmed</p>
+                            </div>
+                        </li>
+                    }
+                </ul>
+                <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Organizer event pages", "Manage", "Organizations")' />
+            </section>
+        </div>
+    }
+}
+else
+{
+    <div class="cci-operations-panel">
+        <header class="cci-operations-head cci-operations-head-split">
+            <div>
+                <h1>Organizer workspace</h1>
+                @if (Model.OrganizationName is not null && Model.OrganizationStatus is { } status)
+                {
+                    var statusClass = status switch
+                    {
+                        OrganizationStatus.Verified => "is-positive",
+                        OrganizationStatus.Pending => "is-pending",
+                        _ => "is-attention"
+                    };
+                    <p class="cci-operations-tags">@Model.OrganizationName <span class="cci-operations-tag @statusClass">@status.Label()</span></p>
+                }
+            </div>
             <div class="cci-operations-actions">
+                @if (isVerified && Model.OrganizationId > 0)
+                {
+                    <a class="btn btn-outline-secondary" asp-action="Show" asp-route-id="@Model.OrganizationId">View public page</a>
+                }
                 <a class="btn btn-outline-secondary" asp-action="Profile">Organization profile</a>
                 <a class="btn btn-cci-gold" asp-action="CreateEvent">Create draft event</a>
             </div>
-        }
-    </header>
+        </header>
 
-    @if (Model.OrganizationStatus == OrganizationStatus.Pending)
-    {
-        <p class="cci-operations-note">Your organization must be verified before you can submit events for approval.</p>
-    }
-    else if (isSuspended)
-    {
-        <p class="cci-operations-note" role="alert">Your organization is currently suspended. Event creation, editing, submissions, participant lists, check-in, and profile updates are disabled until an administrator restores your organization.</p>
-    }
-
-    <section class="cci-operations-section" aria-labelledby="organizer-events">
-        <h2 id="organizer-events">Events</h2>
-        @if (Model.Events.Count == 0)
-        {
-            <div class="cci-operations-empty">
-                <h3>No events yet</h3>
-                @if (isSuspended)
-                {
-                    <p>Event management is disabled while your organization is suspended.</p>
-                }
-                else
-                {
+        <section class="cci-operations-section" aria-labelledby="organizer-events">
+            <h2 id="organizer-events">Events</h2>
+            @if (Model.Events.Count == 0)
+            {
+                <div class="cci-operations-empty">
+                    <h3>No events yet</h3>
                     <p>Create a draft to add your first event.</p>
-                }
-            </div>
-        }
-        else
-        {
-            <ul class="cci-operations-list">
-                @foreach (var item in Model.Events)
-                {
-                    var starts = PhilippineTime.ToLocal(item.StartDateUtc);
-                    var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
-                    var (statusClass, statusLabel, nextStep) = item.Status switch
+                </div>
+            }
+            else
+            {
+                <ul class="cci-operations-list">
+                    @foreach (var item in Model.Events)
                     {
-                        EventStatus.Approved => ("is-positive", item.Status.Label(), "Published to students"),
-                        EventStatus.PendingApproval => ("is-pending", "Pending approval", "Awaiting administrator review"),
-                        EventStatus.Rejected => ("is-attention", "Returned", "Edit the event before resubmitting"),
-                        _ => ("", item.Status.Label(), "")
-                    };
-                    <li class="cci-operations-row cci-organizer-event">
-                        <div>
-                            <div class="cci-operations-tags">
-                                <span class="cci-operations-tag @statusClass">@statusLabel</span>
-                                @if (nextStep.Length > 0)
-                                {
-                                    <span class="cci-operations-caption">@nextStep</span>
-                                }
-                            </div>
-                            <h3>@item.Title</h3>
-                            <p><time datetime="@startStamp">@starts.ToString("ddd, d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time> · @item.ConfirmedRegistrations of @item.Capacity confirmed</p>
-                        </div>
-                        @if (!isSuspended)
+                        var starts = PhilippineTime.ToLocal(item.StartDateUtc);
+                        var startStamp = new DateTimeOffset(starts.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+                        var (statusClass, statusLabel, nextStep) = item.Status switch
                         {
+                            EventStatus.Approved => ("is-positive", item.Status.Label(), "Published to students"),
+                            EventStatus.PendingApproval => ("is-pending", "Pending approval", "Awaiting administrator review"),
+                            EventStatus.Rejected => ("is-attention", "Returned", "Edit the event before resubmitting"),
+                            _ => ("", item.Status.Label(), "")
+                        };
+                        <li class="cci-operations-row cci-organizer-event">
+                            <div>
+                                <div class="cci-operations-tags">
+                                    <span class="cci-operations-tag @statusClass">@statusLabel</span>
+                                    @if (nextStep.Length > 0)
+                                    {
+                                        <span class="cci-operations-caption">@nextStep</span>
+                                    }
+                                </div>
+                                <h3>@item.Title</h3>
+                                <p><time datetime="@startStamp">@starts.ToString("ddd, d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time> · @item.ConfirmedRegistrations of @item.Capacity confirmed</p>
+                            </div>
                             <div class="cci-operations-actions">
                                 @if (item.Status is EventStatus.Draft or EventStatus.Rejected)
                                 {
@@ -101,11 +318,11 @@
                                     <a class="btn btn-cci-gold" asp-controller="Attendance" asp-action="Scan" asp-route-eventId="@item.EventId">Check in attendees</a>
                                 }
                             </div>
-                        }
-                    </li>
-                }
-            </ul>
-            <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Organizer event pages", "Manage", "Organizations")' />
-        }
-    </section>
-</div>
+                        </li>
+                    }
+                </ul>
+                <partial name="_Pagination" model='new PaginationViewModel(Model.Page, Model.TotalPages, "Organizer event pages", "Manage", "Organizations")' />
+            }
+        </section>
+    </div>
+}

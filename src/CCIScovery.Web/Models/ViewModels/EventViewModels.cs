@@ -61,6 +61,7 @@ public sealed class EventListViewModel
 public sealed class EventDetailViewModel
 {
     public required int EventId { get; init; }
+    public int OrganizationId { get; init; }
     public required string Title { get; init; }
     public required string Description { get; init; }
     public required string OrganizationName { get; init; }

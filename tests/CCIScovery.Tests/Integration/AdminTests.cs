@@ -916,6 +916,97 @@ public sealed class AdminTests
         Assert.Contains("href=\"/Admin/Events/Approved\"", evilHtml);
     }
 
+    [Fact]
+    public async Task Administrator_can_reject_a_pending_organization_and_cannot_reject_non_pending_or_missing()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+        await client.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        var pendingId = await OrganizationIdByShortCodeAsync(factory, "CNCP");
+        var verifiedId = await OrganizationIdByShortCodeAsync(factory, "AWSCC");
+
+        var initialHtml = await GetHtmlAsync(client, "/Admin/Organizations");
+        Assert.Contains($"/Admin/Organizations/Reject/{pendingId}", initialHtml);
+        Assert.DoesNotContain($"/Admin/Organizations/Reject/{verifiedId}", initialHtml);
+
+        using var rejectPending = await client.PostFormAsync(
+            $"/Admin/Organizations/Reject/{pendingId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, rejectPending.StatusCode);
+        Assert.Contains("/Admin/Organizations", rejectPending.Headers.Location!.OriginalString);
+        Assert.Equal(OrganizationStatus.Suspended, await OrganizationStatusByIdAsync(factory, pendingId));
+
+        var afterRejectHtml = await GetHtmlAsync(client, "/Admin/Organizations");
+        Assert.Contains("Organization rejected.", afterRejectHtml);
+        Assert.DoesNotContain($"/Admin/Organizations/Reject/{pendingId}", afterRejectHtml);
+        Assert.DoesNotContain($"/Admin/Organizations/Verify/{pendingId}", afterRejectHtml);
+
+        using var rejectVerified = await client.PostFormAsync(
+            $"/Admin/Organizations/Reject/{verifiedId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, rejectVerified.StatusCode);
+        Assert.Contains("/Admin/Organizations", rejectVerified.Headers.Location!.OriginalString);
+        Assert.Equal(OrganizationStatus.Verified, await OrganizationStatusByIdAsync(factory, verifiedId));
+        Assert.Contains(
+            "Only pending organizations can be rejected.",
+            await GetHtmlAsync(client, "/Admin/Organizations")
+        );
+
+        using var rejectMissing = await client.PostFormAsync(
+            "/Admin/Organizations/Reject/2147483647",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+        Assert.Equal(HttpStatusCode.NotFound, rejectMissing.StatusCode);
+    }
+
+    [Fact]
+    public async Task Anonymous_student_organizer_and_missing_antiforgery_cannot_reject_organizations()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var pendingId = await OrganizationIdByShortCodeAsync(factory, "CNCP");
+
+        using var anonymous = factory.CreateNoRedirectClient();
+        using var anonymousPost = await anonymous.PostAsync(
+            $"/Admin/Organizations/Reject/{pendingId}",
+            new FormUrlEncodedContent(new Dictionary<string, string>())
+        );
+        Assert.Equal(HttpStatusCode.Redirect, anonymousPost.StatusCode);
+        Assert.Contains("/Auth/Login", anonymousPost.Headers.Location!.OriginalString);
+
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        using var studentPost = await student.PostAsync(
+            $"/Admin/Organizations/Reject/{pendingId}",
+            new FormUrlEncodedContent(new Dictionary<string, string>())
+        );
+        Assert.Equal(HttpStatusCode.Redirect, studentPost.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", studentPost.Headers.Location!.OriginalString);
+
+        using var organizer = factory.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        using var organizerPost = await organizer.PostAsync(
+            $"/Admin/Organizations/Reject/{pendingId}",
+            new FormUrlEncodedContent(new Dictionary<string, string>())
+        );
+        Assert.Equal(HttpStatusCode.Redirect, organizerPost.StatusCode);
+        Assert.Contains("/Auth/AccessDenied", organizerPost.Headers.Location!.OriginalString);
+
+        using var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        using var missingTokenPost = await admin.PostFormAsync(
+            $"/Admin/Organizations/Reject/{pendingId}",
+            new Dictionary<string, string>()
+        );
+        Assert.Equal(HttpStatusCode.BadRequest, missingTokenPost.StatusCode);
+
+        Assert.Equal(OrganizationStatus.Pending, await OrganizationStatusByIdAsync(factory, pendingId));
+    }
+
     private static async Task<string> GetHtmlAsync(HttpClient client, string url)
     {
         var response = await client.GetAsync(url);

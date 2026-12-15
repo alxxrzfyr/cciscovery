@@ -32,7 +32,8 @@ public sealed record AdminOrganizationItemViewModel(
     string? ContactEmail,
     OrganizationStatus Status,
     int EventCount,
-    DateTime CreatedAtUtc
+    DateTime CreatedAtUtc,
+    string Description = ""
 );
 
 public sealed class AdminOrganizationsViewModel

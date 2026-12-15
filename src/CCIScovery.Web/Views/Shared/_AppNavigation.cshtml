@@ -35,6 +35,15 @@ else if (isOrg)
                 </a>
             </li>
         </ul>
+        <p class="cci-app-nav-title">Support</p>
+        <ul class="list-unstyled mb-0">
+            <li>
+                <a asp-controller="Info" asp-action="Faq" aria-current="@Current(controller == "Info" && action == "Faq")">
+                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7" /><path d="M8 8a2 2 0 1 1 2.9 1.8c-.6.3-.9.7-.9 1.4v.3M10 14.2h.01" /></svg>
+                    <span>Help &amp; FAQ</span>
+                </a>
+            </li>
+        </ul>
     </nav>
 }
 else if (isStudent)
