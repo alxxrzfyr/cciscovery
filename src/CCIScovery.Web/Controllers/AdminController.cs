@@ -406,7 +406,8 @@ public sealed partial class AdminController(
                 o.ContactEmail,
                 o.Status,
                 o.Events.Count,
-                o.CreatedAtUtc
+                o.CreatedAtUtc,
+                o.Description
             ))
             .ToListAsync(cancellationToken);
 
@@ -463,6 +464,52 @@ public sealed partial class AdminController(
         );
         LogOrganizationVerified(logger, adminUserId, id);
         TempData["SuccessMessage"] = "Organization verified.";
+        return RedirectToPage(nameof(Organizations), page);
+    }
+
+    [HttpPost("/Admin/Organizations/Reject/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reject(int id, int? page = null, CancellationToken cancellationToken = default)
+    {
+        var organization = await db
+            .Organizations.AsNoTracking()
+            .SingleOrDefaultAsync(o => o.OrganizationId == id, cancellationToken);
+        if (organization is null)
+        {
+            return NotFound();
+        }
+
+        if (organization.Status != OrganizationStatus.Pending)
+        {
+            TempData["ErrorMessage"] = "Only pending organizations can be rejected.";
+            return RedirectToPage(nameof(Organizations), page);
+        }
+
+        var updated = await db
+            .Organizations.Where(o => o.OrganizationId == id && o.Status == OrganizationStatus.Pending)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(o => o.Status, OrganizationStatus.Suspended),
+                cancellationToken
+            );
+
+        if (updated == 0)
+        {
+            TempData["ErrorMessage"] = "Only pending organizations can be rejected.";
+            return RedirectToPage(nameof(Organizations), page);
+        }
+
+        cache.Remove(CacheKeys.VerifiedOrganizations);
+        await outputCache.EvictByTagAsync(CacheKeys.PublicEventsTag, cancellationToken);
+        liveUpdates.NotifyAllWorkspacesChanged();
+
+        _ = int.TryParse(
+            users.GetUserId(User),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out var adminUserId
+        );
+        LogOrganizationRejected(logger, adminUserId, id);
+        TempData["InfoMessage"] = "Organization rejected.";
         return RedirectToPage(nameof(Organizations), page);
     }
 
@@ -737,6 +784,12 @@ public sealed partial class AdminController(
         Message = "Organization {OrganizationId} verified by administrator {AdminUserId}"
     )]
     private static partial void LogOrganizationVerified(ILogger logger, int adminUserId, int organizationId);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Organization {OrganizationId} rejected by administrator {AdminUserId}"
+    )]
+    private static partial void LogOrganizationRejected(ILogger logger, int adminUserId, int organizationId);
 
     [LoggerMessage(
         Level = LogLevel.Information,

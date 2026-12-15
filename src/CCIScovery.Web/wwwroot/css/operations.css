@@ -769,6 +769,14 @@
   min-width: 0;
 }
 
+.cci-admin-org-bio {
+  display: -webkit-box;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .cci-admin-foot-meta {
   display: flex;
   flex-wrap: wrap;
