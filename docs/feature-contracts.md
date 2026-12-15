@@ -18,12 +18,12 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
 | Feature | Status | Entry routes | Backend Owner (Stage 1) | Frontend Owner (Stage 2) | Task IDs | Primary files |
 | --- | --- | --- | --- | --- | --- | --- |
 | `Events` | **Live** (discovery, search, filters, details, registration status hook) | `GET /`, `GET /Events`, `GET /Events/Details/{id}` | Levy Delos Reyes (`BE-L2`) | Alex Berin (`FE-A2`) | `BE-L2`, `FE-A2` | `Controllers/EventsController.cs`, `Models/ViewModels/EventViewModels.cs`, `Views/Events/` |
-| `Auth` | **Live** (login, registration, logout, access denied, role-aware navigation) | `GET/POST /Auth/Login`, `/Auth/Register`, `POST /Auth/Logout`, `GET /Auth/AccessDenied` | Scaffold baseline | Alex Berin (`FE-A3`) | `FE-A3` | `Controllers/AuthController.cs`, `Models/ViewModels/AuthViewModels.cs`, `Views/Auth/` |
+| `Auth` | **Live** (unified login, student registration, organization self-registration, logout, access denied, role-aware navigation) | `GET/POST /Auth/Login`, `GET/POST /Auth/Register`, `GET/POST /Auth/RegisterOrganization`, `POST /Auth/Logout`, `GET /Auth/AccessDenied` | Scaffold baseline | Alex Berin (`FE-A3`) | `FE-A3` | `Controllers/AuthController.cs`, `Models/ViewModels/AuthViewModels.cs`, `Views/Auth/` |
 | `Registrations` | **Live** (create, cancel, my registrations, styled workspace) | `POST /Registrations/Create`, `POST /Registrations/Cancel/{id}`, `GET /Registrations/Mine` | Levy Delos Reyes (`BE-L1`, `BE-L2`) | Alex Berin (`FE-A4`) | `BE-L1`, `BE-L2`, `FE-A4` | `Controllers/RegistrationsController.cs`, `Models/ViewModels/RegistrationViewModels.cs`, `Views/Registrations/Mine.cshtml` |
 | `Bookmarks` | **Live** (bookmarks toggle, my bookmarks, `/Schedule` conflict detection, styled workspace) | `POST /Bookmarks/Toggle`, `GET /Bookmarks/Mine`, `GET /Schedule` | Levy Delos Reyes (`BE-L3`, `BE-L4`) | Alex Berin (`FE-A4`) | `BE-L3`, `BE-L4`, `FE-A4` | `Controllers/BookmarksController.cs`, `Models/ViewModels/BookmarkViewModels.cs`, `Helpers/ScheduleConflictDetector.cs`, `Views/Bookmarks/` |
 | `Attendance` | **Live** (QR ticket & organizer check-in backend + styled UI) | `GET /Attendance/Ticket/{registrationId}`, `GET /Attendance/Scan/{eventId}`, `POST /Attendance/CheckIn` | Levy Delos Reyes (`BE-L5`, QA: Charlotte Almieda) | Alex Berin (`FE-A6`) | `BE-L5`, `FE-A6` | `Controllers/AttendanceController.cs`, `Models/ViewModels/AttendanceViewModels.cs`, `Views/Attendance/` |
-| `Organizations` | **Live** (styled workspace, draft create/edit, submit, participants, profile, check-in entry points) | `GET /Organizations/Manage`, `GET/POST /Organizations/Events/Create`, `GET/POST /Organizations/Events/Edit/{id}`, `POST /Organizations/Events/Submit/{id}`, `GET /Organizations/Events/Participants/{id}`, `GET/POST /Organizations/Profile` | Charles Galano (`BE-C1`, `BE-C2`) | Alex Berin (`FE-A5`) | `BE-C1`, `BE-C2`, `FE-A5` | `Controllers/OrganizationsController.cs`, `Models/ViewModels/OrganizationViewModels.cs`, `Views/Organizations/` |
-| `Admin` | **Live** (dashboard, pending & approved event moderation, read-only event inspection, organization verification, user role management, styled workspace) | `GET /Admin`, `GET /Admin/Events/Pending`, `GET /Admin/Events/Approved`, `GET /Admin/Events/Details/{id}`, `POST /Admin/Events/Approve/{id}`, `POST /Admin/Events/Return/{id}`, `GET /Admin/Organizations`, `POST /Admin/Organizations/Verify/{id}`, `GET /Admin/Users`, `POST /Admin/Users/SetRole` | Charles Galano (`BE-C3`, `BE-C4`, `BE-C5`) | Alex Berin (`FE-A5`) | `BE-C3`, `BE-C4`, `BE-C5`, `FE-A5` | `Controllers/AdminController.cs`, `Models/ViewModels/AdminViewModels.cs`, `Views/Admin/` |
+| `Organizations` | **Live** (public verified profile & event feed, styled workspace, draft create/edit, submit, participants, profile, check-in entry points) | `GET /Organizations/{id}`, `GET /Organizations/{id}/Logo`, `GET /Organizations/Manage`, `GET/POST /Organizations/Events/Create`, `GET/POST /Organizations/Events/Edit/{id}`, `POST /Organizations/Events/Submit/{id}`, `GET /Organizations/Events/Participants/{id}`, `GET/POST /Organizations/Profile` | Charles Galano (`BE-C1`, `BE-C2`) | Alex Berin (`FE-A5`) | `BE-C1`, `BE-C2`, `FE-A5` | `Controllers/OrganizationsController.cs`, `Models/ViewModels/OrganizationViewModels.cs`, `Views/Organizations/` |
+| `Admin` | **Live** (dashboard, pending & approved event moderation, read-only event inspection, organization verification & rejection, user role management, styled workspace) | `GET /Admin`, `GET /Admin/Events/Pending`, `GET /Admin/Events/Approved`, `GET /Admin/Events/Details/{id}`, `POST /Admin/Events/Approve/{id}`, `POST /Admin/Events/Return/{id}`, `GET /Admin/Organizations`, `POST /Admin/Organizations/Verify/{id}`, `POST /Admin/Organizations/Reject/{id}`, `GET /Admin/Users`, `POST /Admin/Users/SetRole` | Charles Galano (`BE-C3`, `BE-C4`, `BE-C5`) | Alex Berin (`FE-A5`) | `BE-C3`, `BE-C4`, `BE-C5`, `FE-A5` | `Controllers/AdminController.cs`, `Models/ViewModels/AdminViewModels.cs`, `Views/Admin/` |
 | `Shared` | **Live** (layout, flash alerts, role-aware navigation, error page) | `_Layout.cshtml`, `Error.cshtml`, `_ValidationScriptsPartial.cshtml` | Scaffold baseline | Alex Berin (`FE-A1`) | `FE-A1` | `Controllers/ErrorController.cs`, `Views/Shared/`, `wwwroot/` |
 
 ---
@@ -36,7 +36,21 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
     - `public bool IsRegistered { get; init; }`
     - `public int? CurrentRegistrationId { get; init; }`
     - `public bool IsBookmarked { get; init; }`
-  - `EventsController.Details(int id, CancellationToken)` checks the signed-in user's ID (when authenticated) via `AsNoTracking()` queries to populate `IsRegistered` (`RegistrationStatus.Confirmed`), `CurrentRegistrationId`, and `IsBookmarked`. Anonymous requests leave them `false`/`null`/`false`.
+  - `EventsController.Details(int id, CancellationToken)` checks the signed-in user's ID (when authenticated) via `AsNoTracking()` queries to populate `IsRegistered` (`RegistrationStatus.Confirmed`), `CurrentRegistrationId`, and `IsBookmarked`. Anonymous requests leave them `false`/`null`/`false`. `EventDetailViewModel.OrganizationId` links to the public organization profile (`GET /Organizations/{id}`).
+
+---
+
+## Auth (`FE-A3`)
+
+- **Routes & HTTP Methods:**
+  - `GET /Auth/Login` & `POST /Auth/Login` — unified login for all roles (`Student`, `Organization`, `Administrator`).
+  - `GET /Auth/Register` & `POST /Auth/Register` — public **Student-only** self-registration (always assigns `AppRoles.Student`).
+  - `GET /Auth/RegisterOrganization` & `POST /Auth/RegisterOrganization` — public **Organization** self-registration (`multipart/form-data`, rate-limited under `"auth-register"`, `[ValidateAntiForgeryToken]`).
+  - `POST /Auth/Logout` & `GET /Auth/AccessDenied`.
+- **Organization Registration Input & Rules (`RegisterOrganizationViewModel` in `src/CCIScovery.Web/Models/ViewModels/AuthViewModels.cs`):**
+  - Inputs: `OrganizationName`, `ShortCode` (normalized uppercase and unique), `Bio`, optional `LogoFile` (validated before DB write via `ProfileImages`, PNG/JPG/WebP up to 5 MB), `Email`, `Password`, `ConfirmPassword`, `AcceptTerms`, optional `ReturnUrl`.
+  - Atomically creates a `OrganizationStatus.Pending` `Organization` (storing `OrganizationName`, `ShortCode`, `Bio`, and `ContactEmail = Email`) and an `ApplicationUser` (`FullName = OrganizationName`, `OrganizationId = org.OrganizationId`) assigned to `AppRoles.Organization`, rolling back cleanly on duplicate email/short code or Identity failure so no orphan rows remain.
+  - Saves optional logo via `ProfileImages.Organization(org.OrganizationId)`, signs the organization account in, notifies Admin and Organization workspaces in real time, emits a `[LoggerMessage]` audit log (IDs only, no PII), sets `TempData["InfoMessage"]`, and redirects to `/Organizations/Manage` (or validated local `ReturnUrl`).
 
 ---
 
@@ -137,13 +151,15 @@ Shows a student their event-specific QR ticket and lets an organizer scan it to 
 `OrganizationsController.Manage` proves the `RequireOrganization` boundary. This feature delivers draft creation/editing, submission for approval, participant rosters, and organization profile updates.
 
 - **Routes & HTTP Methods:**
+  - `GET /Organizations/{id:int}` (`Show`, `[AllowAnonymous]`, optional `scope`: `all`, `upcoming`, `past`, optional `page`) — public verified organization profile and approved event feed.
+  - `GET /Organizations/{id:int}/Logo` (`PublicLogo`, `[AllowAnonymous]`, `[AllowPrivateRevalidation]`) — serves the uploaded logo for a verified organization (`404 Not Found` for unverified or missing logos).
   - `GET /Organizations/Manage` (exists; upgraded in `BE-C1` to list org events)
   - `GET /Organizations/Events/Create` & `POST /Organizations/Events/Create` (`BE-C1`)
   - `GET /Organizations/Events/Edit/{id:int}` & `POST /Organizations/Events/Edit/{id:int}` (`BE-C1`)
   - `POST /Organizations/Events/Submit/{id:int}` (`BE-C2`)
   - `GET /Organizations/Events/Participants/{id:int}` (`BE-C2`)
   - `GET /Organizations/Profile` & `POST /Organizations/Profile` (`BE-C2`)
-- **Policy:** `[Authorize(Policy = AppPolicies.RequireOrganization)]`. Every `POST` uses `[ValidateAntiForgeryToken]`. Every query and mutation scopes to `ApplicationUser.OrganizationId` (administrators remain moderation-only under `/Admin`).
+- **Policy:** `[Authorize(Policy = AppPolicies.RequireOrganization)]` on organizer management actions; `Show` and `PublicLogo` are `[AllowAnonymous]` and strictly gated to `OrganizationStatus.Verified` (`Pending` and `Suspended` organizations return `404 Not Found`). Every `POST` uses `[ValidateAntiForgeryToken]`. Every organizer query and mutation scopes to `ApplicationUser.OrganizationId` (administrators remain moderation-only under `/Admin`).
 - **POST Form Input Names:**
   - `Create` / `Edit`: `Title`, `Description`, `Category`, `EventType`, `StartDateLocal`, `EndDateLocal`, `RegistrationDeadlineLocal`, `Venue`, `VenueMapUrl`, `Capacity` (converted from Philippine time UTC+8 to UTC before saving)
   - `Submit`: route `id` (`int id`)
@@ -153,10 +169,12 @@ Shows a student their event-specific QR ticket and lets an organizer scan it to 
   - `OrganizationEventInputModel` (`sealed class` with data annotations for `Title`, `Description`, `Category`, `EventType`, `StartDateLocal`, `EndDateLocal`, `RegistrationDeadlineLocal`, `Venue`, `VenueMapUrl`, `Capacity`, plus `int? EventId` for edit).
   - `EventParticipantRowViewModel(int RegistrationId, string FullName, string? StudentNumber, string? ProgramCode, AttendanceStatus AttendanceStatus, DateTime RegisteredAtUtc)` and `EventParticipantsViewModel` (`EventId`, `EventTitle`, `Capacity`, `ConfirmedCount`, `RemainingSeats`, `Participants`).
   - `OrganizationProfileInputModel` (`OrganizationId`, `Name`, `ShortCode`, `Description`, `ContactEmail`, `Status`).
+  - `OrganizationPublicProfileViewModel` (`OrganizationId`, `Name`, `ShortCode`, `Description`, `ContactEmail`, `HasLogo`, `Events` (`IReadOnlyList<EventCardViewModel>`), `Scope`, `AllCount`, `UpcomingCount`, `PastCount`, `Page`, `TotalPages`).
 - **TempData Keys & Redirects:**
   - `Create` / `Edit` / `Submit` / `Profile` redirect to `Organizations/Manage` (or `Organizations/Profile`) with `TempData["SuccessMessage"]` on success or `TempData["ErrorMessage"]` when organization is unverified/unlinked or status transition is invalid.
 - **Entities touched:** `Event` (create/update), `Organization` (read/update profile), `Registration` (read participants).
 - **Workflow & Validation Rules:**
+  - `Show` and `PublicLogo` return `404 Not Found` unless the organization exists with `Status == OrganizationStatus.Verified`; `Show` lists only `EventStatus.Approved` events across `all`, `upcoming`, and `past` scopes (12 per page) with student registration/bookmark state hydrated when signed in as `AppRoles.Student`.
   - `Create` always saves `EventStatus.Draft` with `CreatedByUserId` and `OrganizationId` set from the signed-in user.
   - `Edit` is permitted only when `Event.OrganizationId` matches and `Status` is `EventStatus.Draft` or `EventStatus.Rejected` (returned). Never allow an organizer action to set `EventStatus.Approved`.
   - `Submit` moves `Draft`/`Rejected` → `EventStatus.PendingApproval` **only** when `Organization.Status == OrganizationStatus.Verified` (otherwise reject with `TempData["ErrorMessage"]`).
@@ -180,6 +198,7 @@ Shows a student their event-specific QR ticket and lets an organizer scan it to 
   - `POST /Admin/Events/Return/{id:int}` (`BE-C3`)
   - `GET /Admin/Organizations` (`BE-C4`)
   - `POST /Admin/Organizations/Verify/{id:int}` (`BE-C4`)
+  - `POST /Admin/Organizations/Reject/{id:int}`
   - `GET /Admin/Users` (`BE-C5`)
   - `POST /Admin/Users/SetRole` (`BE-C5`)
 - **Policy:** `[Authorize(Policy = AppPolicies.RequireAdministrator)]` on `AdminController`. All `POST` actions use `[ValidateAntiForgeryToken]`.
@@ -187,6 +206,7 @@ Shows a student their event-specific QR ticket and lets an organizer scan it to 
   - `Approve`: route `id` (`int id`), optional `page` (`int? page`)
   - `Return`: route `id` (`int id`), `reason` (`string reason`), optional `page` (`int? page`)
   - `Verify`: route `id` (`int id`), optional `page` (`int? page`)
+  - `Reject`: route `id` (`int id`), optional `page` (`int? page`)
   - `SetRole`: `userId` (`int userId`), `role` (`string role`), optional `organizationId` (`int? organizationId`), optional `page` (`int? page`)
 - **ViewModel Contracts (`src/CCIScovery.Web/Models/ViewModels/AdminViewModels.cs`):**
   - `PendingEventModerationItemViewModel(int EventId, string Title, string OrganizationName, string OrganizationShortCode, EventCategory Category, DateTime StartDateUtc, DateTime EndDateUtc, int Capacity, string Venue, string Description = "", EventType EventType = EventType.OnSite, DateTime? RegistrationDeadlineUtc = null, string? VenueMapUrl = null)`
@@ -194,13 +214,14 @@ Shows a student their event-specific QR ticket and lets an organizer scan it to 
   - `ApprovedEventItemViewModel(int EventId, string Title, string OrganizationName, string OrganizationShortCode, EventCategory Category, DateTime StartDateUtc, DateTime EndDateUtc, string Venue, int Capacity, int ConfirmedRegistrations, bool IsPast)`
   - `AdminApprovedEventsViewModel { public required IReadOnlyList<ApprovedEventItemViewModel> Events { get; init; } public string Scope { get; init; } public int AllCount { get; init; } public int UpcomingCount { get; init; } public int PastCount { get; init; } public int Page { get; init; } public int TotalPages { get; init; } }`
   - `AdminEventDetailsViewModel` (`EventId`, `Title`, `Description`, `OrganizationName`, `OrganizationShortCode`, `OrganizationStatus`, `Category`, `EventType`, `Status`, `StartDateUtc`, `EndDateUtc`, `RegistrationDeadlineUtc`, `Venue`, `VenueMapUrl`, `PosterPath`, `Capacity`, `ConfirmedRegistrations`, `PresentRegistrations`, `CreatedAtUtc`, `UpdatedAtUtc`, `ReturnScope`)
-  - `AdminOrganizationItemViewModel(int OrganizationId, string Name, string ShortCode, string? ContactEmail, OrganizationStatus Status, int EventCount, DateTime CreatedAtUtc)`
+  - `AdminOrganizationItemViewModel(int OrganizationId, string Name, string ShortCode, string? ContactEmail, OrganizationStatus Status, int EventCount, DateTime CreatedAtUtc, string Description = "")`
   - `AdminOrganizationsViewModel { public required IReadOnlyList<AdminOrganizationItemViewModel> Organizations { get; init; } public int Page { get; init; } public int TotalPages { get; init; } }`
   - `AdminUserItemViewModel(int UserId, string FullName, string Email, string Role, int? OrganizationId, string? OrganizationName)`
   - `AdminUsersViewModel { public required IReadOnlyList<AdminUserItemViewModel> Users { get; init; } public required IReadOnlyList<OrganizationOption> Organizations { get; init; } public int Page { get; init; } public int TotalPages { get; init; } }`
 - **TempData Keys & Redirects:**
   - `Approve` / `Return` redirect to `Admin/Events/Pending` (preserving optional `page`) with `TempData["SuccessMessage"]` / `TempData["InfoMessage"]` (or `TempData["ErrorMessage"]` if not `PendingApproval`, organization is unverified, event already ended, or missing reason).
-  - `Verify` redirects to `Admin/Organizations` (preserving optional `page`) with `TempData["SuccessMessage"]`.
+  - `Verify` redirects to `Admin/Organizations` (preserving optional `page`) with `TempData["SuccessMessage"] = "Organization verified."` (or `TempData["ErrorMessage"]` if not `Pending`).
+  - `Reject` redirects to `Admin/Organizations` (preserving optional `page`) with `TempData["InfoMessage"] = "Organization rejected."` (or `TempData["ErrorMessage"] = "Only pending organizations can be rejected."` if not `Pending`).
   - `SetRole` redirects to `Admin/Users` (preserving optional `page`) with `TempData["SuccessMessage"]`, `TempData["InfoMessage"]` (when no changes were needed), or `TempData["ErrorMessage"]` (self-demotion guard, last-administrator guard, or invalid role/organization).
 - **BE-C3 Baseline 5-Table Schema Note:**
   - `src/CCIScovery.Web/Models/Event.cs` has **no** `ReturnReason` column in the 5-table MVP baseline (`AspNetUsers`, `Organizations`, `Events`, `Registrations`, `Bookmarks`).
@@ -208,7 +229,7 @@ Shows a student their event-specific QR ticket and lets an organizer scan it to 
 - **Entities touched:** `Event` (`Status`), `Organization` (`Status`), `ApplicationUser` and Identity roles (`UserManager<ApplicationUser>`).
 - **Rules:**
   - Only `EventStatus.PendingApproval` events from `OrganizationStatus.Verified` organizations with `EndDateUtc > nowUtc` can be approved (`EventStatus.Approved`), enforced atomically in the `ExecuteUpdateAsync` predicate. Only `EventStatus.PendingApproval` events can be returned (`EventStatus.Rejected`).
-  - Log approvals and returns via `[LoggerMessage]` at `Information` level with `EventId` (no personal data).
-  - `Verify` moves `OrganizationStatus.Pending` → `OrganizationStatus.Verified`; `Organizations` lists `Pending` first, then `Verified`, then `Suspended`.
+  - Log approvals, returns, organization verification/rejection, and role updates via `[LoggerMessage]` at `Information` level using IDs only (no personal data).
+  - `Verify` atomically moves `OrganizationStatus.Pending` → `OrganizationStatus.Verified`, and `Reject` atomically moves `OrganizationStatus.Pending` → `OrganizationStatus.Suspended`; both evict `CacheKeys.VerifiedOrganizations` and `CacheKeys.PublicEventsTag` and notify all workspaces via `liveUpdates.NotifyAllWorkspacesChanged()`. `Organizations` lists `Pending` first, then `Verified`, then `Suspended`.
   - `SetRole` validates `role` against `AppRoles.All`, short-circuits with `TempData["InfoMessage"]` when role and organization are unchanged (avoiding unnecessary `SecurityStamp` rotation or self-logout), blocks an administrator from removing their own `AppRoles.Administrator` role, and prevents demoting the last remaining `Administrator`.
 - **Done when:** the core demo flow works end to end (organization creates & submits, admin approves, event appears in public discovery), non-admin access to every `/Admin/*` route is denied, self-demotion is blocked, and `AdminTests.cs` + `FE-A5` pass.

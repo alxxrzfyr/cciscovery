@@ -50,6 +50,7 @@ erDiagram
         datetime RegistrationDeadlineUtc
         string Venue
         string VenueMapUrl
+        string PosterPath
         int Capacity
         string Status
         datetime CreatedAtUtc
@@ -76,6 +77,8 @@ erDiagram
 ```
 
 ASP.NET Core Identity also creates its standard supporting tables (`AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims`) with integer primary keys (`int`).
+
+> **File-backed profile media note:** Organization logos and student profile photos are stored on disk via `ProfileImages` (under `App_Data/profiles/` by default, overridable via `Uploads:ProfileDirectory`), so the 5-table baseline schema requires zero additional columns or tables for organization branding or avatars.
 
 ## Core constraints and delete rules
 
