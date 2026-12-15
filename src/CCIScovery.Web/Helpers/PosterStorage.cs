@@ -31,12 +31,18 @@ public sealed partial class PosterStorage
         "This file is not a valid PNG, JPG, or WebP image. Export the poster again and retry.";
 
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    private readonly BlobUploadStore? _blobStore;
 
-    public PosterStorage(IWebHostEnvironment environment, IConfiguration configuration)
+    public PosterStorage(
+        IWebHostEnvironment environment,
+        IConfiguration configuration,
+        BlobUploadStore? blobStore = null
+    )
     {
         ArgumentNullException.ThrowIfNull(environment);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        _blobStore = blobStore;
         var configured = configuration[DirectoryConfigurationKey];
         var webRoot = string.IsNullOrWhiteSpace(environment.WebRootPath)
             ? Path.Combine(environment.ContentRootPath, "wwwroot")
@@ -47,8 +53,11 @@ public sealed partial class PosterStorage
         );
     }
 
-    /// <summary>Absolute directory that holds stored poster files.</summary>
+    /// <summary>Absolute directory that holds stored poster files when running on local disk.</summary>
     public string DirectoryPath { get; }
+
+    /// <summary>True when runtime posters are persisted in Azure Blob Storage instead of local disk.</summary>
+    public bool UseBlobStorage => _blobStore?.IsEnabled == true;
 
     /// <summary>True only for paths this class generated: <c>/uploads/posters/&lt;32 hex&gt;.png|jpg|webp</c>.</summary>
     public static bool IsManagedPath(string? posterPath) =>
@@ -138,17 +147,39 @@ public sealed partial class PosterStorage
         );
     }
 
-    /// <summary>Writes an already validated poster to disk and returns its public path.</summary>
+    /// <summary>Writes an already validated poster to Azure Blob Storage (when configured) or local disk and returns its public path.</summary>
     public async Task<string> SaveAsync(IFormFile file, string extension, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
-        if (extension is not (".png" or ".jpg" or ".webp"))
+        var contentType = extension switch
         {
-            throw new ArgumentException("Unsupported poster extension.", nameof(extension));
+            ".png" => "image/png",
+            ".jpg" => "image/jpeg",
+            ".webp" => "image/webp",
+            _ => throw new ArgumentException("Unsupported poster extension.", nameof(extension)),
+        };
+
+        var fileName = string.Concat(Guid.NewGuid().ToString("N"), extension);
+
+        if (_blobStore?.IsEnabled == true)
+        {
+            using var buffer = new MemoryStream(capacity: (int)Math.Min(file.Length, MaxBytes));
+            await using (var source = file.OpenReadStream())
+            {
+                await source.CopyToAsync(buffer, cancellationToken);
+            }
+
+            await _blobStore.UploadAsync(
+                string.Concat(BlobUploadStore.PostersPrefix, fileName),
+                buffer.GetBuffer().AsMemory(0, (int)buffer.Length),
+                contentType,
+                "public, max-age=31536000, immutable",
+                cancellationToken
+            );
+            return $"{RequestPath}/{fileName}";
         }
 
         Directory.CreateDirectory(DirectoryPath);
-        var fileName = string.Concat(Guid.NewGuid().ToString("N"), extension);
         var fullPath = Path.Combine(DirectoryPath, fileName);
 
         try
@@ -171,6 +202,34 @@ public sealed partial class PosterStorage
         }
 
         return $"{RequestPath}/{fileName}";
+    }
+
+    /// <summary>Reads a managed poster from Azure Blob Storage (served through <c>/uploads/posters/{fileName}</c>).</summary>
+    public Task<BlobUploadStore.BlobObject?> ReadBlobAsync(string fileName, CancellationToken cancellationToken)
+    {
+        if (_blobStore?.IsEnabled != true || !IsManagedPath($"{RequestPath}/{fileName}"))
+        {
+            return Task.FromResult<BlobUploadStore.BlobObject?>(null);
+        }
+
+        return _blobStore.DownloadAsync(string.Concat(BlobUploadStore.PostersPrefix, fileName), cancellationToken);
+    }
+
+    /// <summary>Deletes a stored poster from Azure Blob Storage or local disk. Unmanaged paths are ignored.</summary>
+    public Task<bool> TryDeleteAsync(string? posterPath, CancellationToken cancellationToken = default)
+    {
+        if (!IsManagedPath(posterPath))
+        {
+            return Task.FromResult(false);
+        }
+
+        if (_blobStore?.IsEnabled == true)
+        {
+            var blobName = string.Concat(BlobUploadStore.PostersPrefix, Path.GetFileName(posterPath!));
+            return _blobStore.TryDeleteAsync(blobName, cancellationToken);
+        }
+
+        return Task.FromResult(TryDelete(posterPath));
     }
 
     /// <summary>Deletes a stored poster. Anything that is not a managed poster path is ignored.</summary>

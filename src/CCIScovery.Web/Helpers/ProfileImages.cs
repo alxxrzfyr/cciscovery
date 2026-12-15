@@ -1,12 +1,17 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using Azure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 
 namespace CCIScovery.Web.Helpers;
 
-/// <summary>Keep profile images outside the static web root. Only server-resolved IDs can name files.</summary>
-public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguration configuration)
+/// <summary>Keep profile images outside the static web root (Azure Blob Storage in cloud, local App_Data offline). Only server-resolved IDs can name files.</summary>
+public sealed class ProfileImages(
+    IWebHostEnvironment environment,
+    IConfiguration configuration,
+    BlobUploadStore? blobStore = null
+)
 {
     private const int MaxCachedEntries = 10_000;
     private readonly string directory = Path.GetFullPath(
@@ -14,16 +19,18 @@ public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguratio
     );
     private readonly ConcurrentDictionary<string, ImageMeta> metadataCache = new(StringComparer.Ordinal);
 
+    public bool UseBlobStorage => blobStore?.IsEnabled == true;
+
     public ImageFile Student(int id)
     {
         var key = "student-" + id.ToString(CultureInfo.InvariantCulture);
-        return new(key, Path.Combine(directory, key + ".image"), metadataCache);
+        return new(key, Path.Combine(directory, key + ".image"), metadataCache, blobStore);
     }
 
     public ImageFile Organization(int id)
     {
         var key = "org-" + id.ToString(CultureInfo.InvariantCulture);
-        return new(key, Path.Combine(directory, key + ".image"), metadataCache);
+        return new(key, Path.Combine(directory, key + ".image"), metadataCache, blobStore);
     }
 
     public readonly record struct ImageMeta(bool Exists, long Length, long RawLastWriteUtcTicks, string? ContentType)
@@ -31,12 +38,24 @@ public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguratio
         public static ImageMeta Missing => new(false, 0, 0, null);
     }
 
-    public sealed class ImageFile(string key, string path, ConcurrentDictionary<string, ImageMeta> cache)
+    public sealed class ImageFile(
+        string key,
+        string path,
+        ConcurrentDictionary<string, ImageMeta> cache,
+        BlobUploadStore? blobStore
+    )
     {
+        private string BlobName => string.Concat(BlobUploadStore.ProfilesPrefix, key, ".image");
+
         public bool Exists
         {
             get
             {
+                if (blobStore?.IsEnabled == true)
+                {
+                    return blobStore.ProfileBlobExists(BlobName);
+                }
+
                 if (cache.TryGetValue(key, out var cached))
                 {
                     return cached.Exists;
@@ -58,6 +77,38 @@ public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguratio
         /// </summary>
         public async Task<IActionResult> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
         {
+            if (blobStore?.IsEnabled == true)
+            {
+                try
+                {
+                    var blob = await blobStore.DownloadAsync(BlobName, cancellationToken);
+                    if (blob is null)
+                    {
+                        return new NotFoundResult();
+                    }
+
+                    if (IsNotModified(request, blob.Bytes.Length, blob.RawLastWriteUtcTicks))
+                    {
+                        return CreateNotModifiedResult(request, blob.Bytes.Length, blob.RawLastWriteUtcTicks);
+                    }
+
+                    var (blobLastModified, blobEtag) = BuildValidators(
+                        key,
+                        blob.Bytes.Length,
+                        blob.RawLastWriteUtcTicks
+                    );
+                    return new FileContentResult(blob.Bytes, blob.ContentType)
+                    {
+                        LastModified = blobLastModified,
+                        EntityTag = blobEtag,
+                    };
+                }
+                catch (RequestFailedException)
+                {
+                    return new NotFoundResult();
+                }
+            }
+
             if (cache.TryGetValue(key, out var cached))
             {
                 if (!cached.Exists)
@@ -141,6 +192,55 @@ public sealed class ProfileImages(IWebHostEnvironment environment, IConfiguratio
 
         public async Task<string?> UpdateAsync(IFormFile? image, bool remove, CancellationToken cancellationToken)
         {
+            if (blobStore?.IsEnabled == true)
+            {
+                try
+                {
+                    if (remove)
+                    {
+                        await blobStore.TryDeleteAsync(BlobName, cancellationToken);
+                        return null;
+                    }
+
+                    if (image is null)
+                    {
+                        return "Choose a PNG, JPG or WebP image up to 5 MB.";
+                    }
+
+                    var validation = await PosterStorage.ValidateAsync(image, cancellationToken);
+                    if (!validation.IsValid)
+                    {
+                        return "Choose a PNG, JPG or WebP image up to 5 MB.";
+                    }
+
+                    var contentType = validation.Extension switch
+                    {
+                        ".png" => "image/png",
+                        ".jpg" => "image/jpeg",
+                        _ => "image/webp",
+                    };
+
+                    using var buffer = new MemoryStream(capacity: (int)Math.Min(image.Length, PosterStorage.MaxBytes));
+                    await using (var source = image.OpenReadStream())
+                    {
+                        await source.CopyToAsync(buffer, cancellationToken);
+                    }
+
+                    await blobStore.UploadAsync(
+                        BlobName,
+                        buffer.GetBuffer().AsMemory(0, (int)buffer.Length),
+                        contentType,
+                        "private, no-cache, must-revalidate",
+                        cancellationToken
+                    );
+                    return null;
+                }
+                catch (Exception ex) when (ex is RequestFailedException or IOException)
+                {
+                    return "Your image could not be updated. Please try again.";
+                }
+            }
+
             try
             {
                 if (remove)

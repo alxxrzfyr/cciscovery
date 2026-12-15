@@ -24,7 +24,7 @@ flowchart LR
 
 - **`Models/`** holds shared domain entities (`ApplicationUser`, `Organization`, `Event`, `Registration`, `Bookmark`), `Models/Enums/` (`AppRoles`, `AppPolicies`, statuses, categories), and `Models/ViewModels/`. Entities have no dependency on `Controllers/` or HTTP concerns.
 - **`Data/`** owns persistence (`AppDbContext` with consolidated `OnModelCreating` configurations, SQL Server migrations, `DemoDataSeeder`, `DatabaseInitializer`).
-- **`Helpers/`** provides shared utilities and cross-cutting plumbing (`EventCapacityCalculator`, `PhilippineTime`, `EnumExtensions`, `DatabaseOptions`, `FileLoggingOptions`, `SecurityHeadersMiddleware`, `HealthResponseWriter`, `LogDirectoryResolver`).
+- **`Helpers/`** provides shared utilities and cross-cutting plumbing (`EventCapacityCalculator`, `PhilippineTime`, `EnumExtensions`, `DatabaseOptions`, `FileLoggingOptions`, `BlobUploadStore`, `PosterStorage`, `ProfileImages`, `LiveUpdateTracker`, `SecurityHeadersMiddleware`, `HealthResponseWriter`, `LogDirectoryResolver`).
 - **`Controllers/` and `Views/`** handle HTTP routing, authorization, queries/mutations, and Razor rendering, using `Views/Shared/` (`_Layout.cshtml`, `_ValidationScriptsPartial.cshtml`, `Error.cshtml`) for the shared shell.
 
 ### State lifecycles
@@ -65,3 +65,4 @@ Accepted ADRs live in [`decisions/`](decisions/README.md):
 - [ADR 0002: ASP.NET Core Identity with EF Core Code-First on SQL Server](decisions/0002-aspnet-core-identity-with-ef-core-sql-server.md) (Accepted)
 - [ADR 0003: .NET 10 LTS, Bootstrap 5, Serilog File Logging, and CSharpier](decisions/0003-net10-lts-bootstrap5-and-serilog-file-logging.md) (Accepted)
 - [ADR 0004: Standard ASP.NET Core MVC Folder Structure](decisions/0004-standard-mvc-folder-structure.md) (Accepted)
+- [ADR 0005: Azure Blob Storage (Free Tier LRS Hot) for Runtime Uploads](decisions/0005-azure-blob-storage-for-uploads.md) (Accepted)

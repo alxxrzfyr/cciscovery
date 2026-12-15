@@ -368,7 +368,7 @@ public sealed class OrganizationsController(
         }
         catch
         {
-            posters.TryDelete(posterPath);
+            await posters.TryDeleteAsync(posterPath, CancellationToken.None);
             throw;
         }
 
@@ -495,13 +495,13 @@ public sealed class OrganizationsController(
         }
         catch
         {
-            posters.TryDelete(savedPosterPath);
+            await posters.TryDeleteAsync(savedPosterPath, CancellationToken.None);
             throw;
         }
 
         if (updated == 0)
         {
-            posters.TryDelete(savedPosterPath);
+            await posters.TryDeleteAsync(savedPosterPath, CancellationToken.None);
             TempData["ErrorMessage"] =
                 "This event was updated or its status changed while you were editing. Reload the event and try again.";
             return RedirectToAction(nameof(Manage));
@@ -509,7 +509,7 @@ public sealed class OrganizationsController(
 
         if (!string.Equals(previousPosterPath, posterPath, StringComparison.Ordinal))
         {
-            posters.TryDelete(previousPosterPath);
+            await posters.TryDeleteAsync(previousPosterPath, CancellationToken.None);
         }
 
         liveUpdates.NotifyOrganizationsChanged();

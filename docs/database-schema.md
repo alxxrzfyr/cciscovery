@@ -78,7 +78,7 @@ erDiagram
 
 ASP.NET Core Identity also creates its standard supporting tables (`AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims`) with integer primary keys (`int`).
 
-> **File-backed profile media note:** Organization logos and student profile photos are stored on disk via `ProfileImages` (under `App_Data/profiles/` by default, overridable via `Uploads:ProfileDirectory`), so the 5-table baseline schema requires zero additional columns or tables for organization branding or avatars.
+> **Runtime uploads (`PosterStorage` & `ProfileImages`):** Event posters (`/uploads/posters/<guid>.<ext>`), organization logos (`org-{id}.image`), and student profile photos (`student-{id}.image`) are never stored as SQL `varbinary` blobs. In cloud production (`Uploads:BlobConnectionString` set), they persist in a private Azure Blob Storage container (`uploads`, Free Tier LRS Hot) via `BlobUploadStore` with a bounded 48 MB in-memory cache; locally and in tests, they fall back automatically to disk (`wwwroot/uploads/posters/` and `App_Data/profiles/`), keeping the 5-table baseline schema unchanged.
 
 ## Core constraints and delete rules
 
