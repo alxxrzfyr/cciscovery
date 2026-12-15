@@ -1,16 +1,27 @@
 # Team Workflow
 
-## Team roles and ownership
+> **At a Glance:** Developed by the 5-member AppDev Group for **COMP 019 – Applications Development and Emerging Technologies** (PUP CCIS – Main Campus). Core implementation is **complete on `dev`** (`270` NUnit 4 tests). Active work is **Documentation (`DOC-X1..X2`)**, **QA (`QA-CH1..CH2`)**, and targeted **`polish/*` / `fix/*`** PRs branched fresh from `dev`.
 
-CCIScovery is developed by the five-member AppDev Group for **COMP 019 – Applications Development and Emerging Technologies** (PUP CCIS – Main Campus).
+| Key | Value |
+| --- | --- |
+| **Current Phase** | Polish, QA & Documentation (post-implementation) |
+| **Default / Integration Branch** | `dev` (`prod` receives merges from `dev` at milestones) |
+| **Active Branches** | `polish/*`, `fix/*`, `docs/*`, `qa/*` (archived `feat/*` branches are frozen) |
+| **Test & Format Gate** | CSharpier + Release `/warnaserror` + NUnit 4 (`270` tests) + `node scripts/verify-docs.mjs` |
+
+---
+
+## Team roles and ownership
 
 | Member | Brief role | Track / Secondary focus | Primary repository ownership |
 | --- | --- | --- | --- |
 | **Alex Berin** (`@alxxrzfyr`) | Project Coordinator & Frontend Lead | All Frontend UI & CI/CD | All Razor UI & assets (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`) implementing finalized UI concepts, plus GitHub repo, CI/CD, `.github/`, PR reviews, and `AppDbContext` coordination |
-| **Levy Delos Reyes** | Backend Developer | Track A: Student Journey & Attendance | `Registrations`, `Bookmarks` & Personal Schedule, and `Attendance` backend (`Controllers/`, `Models/ViewModels/`, pure `Helpers/`, minimal unstyled placeholder views, and xUnit tests) |
-| **Charles Galano** | Backend Developer | Track B: Organization, Admin & Cloud/DB | `Organizations` and `Admin` backend (`Controllers/`, `Models/ViewModels/`, minimal unstyled placeholder views, and xUnit tests), database schema evolution (`Models/` entities & `Data/Migrations/`, coordinated with Alex Berin), and **Azure account (Azure SQL, SSMS & App Service portal/env vars)** |
-| **Xander Rodriguez** | Business Analyst & Documentation | COMP 019 Alignment | `docs/` narrative alignment, user stories, requirements, and COMP 019 final report |
-| **Charlotte Almieda** | QA Tester & Usability | Verification & Usability | `docs/qa-test-plan.md`, Criteria for Finals manual verification, 5+ student usability tests, and bug reports |
+| **Levy Delos Reyes** | Backend Developer | Track A: Student Journey & Attendance (**Done**) | `Registrations`, `Bookmarks` & Personal Schedule, and `Attendance` backend (`Controllers/`, `Models/ViewModels/`, pure `Helpers/`, and NUnit tests) |
+| **Charles Galano** | Backend Developer | Track B: Organization, Admin & Cloud/DB (**Done**) | `Organizations` and `Admin` backend (`Controllers/`, `Models/ViewModels/`, and NUnit tests), database schema evolution (`Models/` entities & `Data/Migrations/`, coordinated with Alex Berin), and **Azure account (Azure SQL, SSMS & App Service portal/env vars)** |
+| **Xander Rodriguez** | Business Analyst & Documentation (**Active**) | COMP 019 Alignment | `docs/` narrative alignment, user stories, requirements, and COMP 019 final report (`DOC-X1`, `DOC-X2`) |
+| **Charlotte Almieda** | QA Tester & Usability (**Active**) | Verification & Usability | `docs/qa-test-plan.md`, Criteria for Finals manual verification, 5+ student usability tests, and bug reports (`QA-CH1`, `QA-CH2`) |
+
+---
 
 ## Current phase: Polish, QA & Documentation
 
@@ -18,6 +29,8 @@ All core backend (`BE-L1..L5`, `BE-C1..C5`, `DB-C0`) and frontend (`FE-A1..A6`) 
 
 - **Legacy Branches Archived:** Never checkout, reuse, or push to completed `feat/be-*` or `feat/fe-*` branches.
 - **Preserving Live Contracts:** Any backend or frontend polishment must preserve existing `@model`, `asp-action`, `asp-for`/`name`, `TempData`, and antiforgery bindings so integration tests remain green.
+
+---
 
 ## Git branching strategy
 
@@ -28,16 +41,18 @@ All core backend (`BE-L1..L5`, `BE-C1..C5`, `DB-C0`) and frontend (`FE-A1..A6`) 
 - **Documentation & QA branches (`docs/<short-name>`, `qa/<short-name>`):** Documentation (`DOC-X1..X2`) or QA (`QA-CH1..CH2`) updates created fresh from `dev`.
 - **Completed feature branches (`feat/<task-id>-<short-name>`):** Historical roadmap branches (archived — do not reuse).
 
+---
+
 ## Pull request and formatting rules
 
-1. Format all C# changes with CSharpier (`dotnet csharpier format .`) before pushing; CI fails if `dotnet csharpier check .` finds diffs.
-2. Title every PR as `[<TAG>] <Short imperative title>` (for example `[POLISH] Refine event card spacing`, `[FIX] Guard empty attendance token`, or `[DOC-X1] Align COMP 019 mapping`), and fill out `.github/PULL_REQUEST_TEMPLATE.md` honestly (`Summary`, `Changes`, conditional `Breaking Changes` / `Screenshots`, `Testing & Verification`, `Additional Notes`). Never tick a check that did not run.
+1. Format all C# changes with CSharpier (`dotnet csharpier format .`) and run all 5 verification commands (`dotnet csharpier check .`, `dotnet build CCIScovery.sln --configuration Release /warnaserror`, `dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal`, `node scripts/verify-docs.mjs`) before pushing.
+2. Title every PR as `[<TAG>] <Short imperative title>` (for example `[POLISH] Refine event card spacing`, `[FIX] Guard empty attendance token`, `[DOC-X1] Align COMP 019 mapping`, or `[QA-CH1] Record Finals manual test results`), and fill out `.github/PULL_REQUEST_TEMPLATE.md` honestly (`Summary`, `Changes`, conditional `Breaking Changes` / `Screenshots`, `Testing & Verification`, `Additional Notes`). Never tick a check that did not run.
 3. Keep each PR tightly scoped so teammates can review it in one sitting.
 4. Require at least one teammate review plus green GitHub Actions CI before merging.
 
-## Development timeline (November 22 – December 15, 2026)
+---
 
-Test each slice as soon as it is built rather than deferring QA to the final week.
+## Development timeline (November 22 – December 15, 2026)
 
 | Dates | Phase | Core deliverables |
 | --- | --- | --- |

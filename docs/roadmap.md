@@ -2,13 +2,18 @@
 
 > **Status: Core Engineering Implementation Complete (Polish, QA & Documentation Phase)**
 > All backend, frontend, and cloud setup roadmap tasks (`DB-C0`, `BE-L1`..`BE-L5`, `BE-C1`..`BE-C5`, `FE-A1`..`FE-A6`) are **completed and merged into `dev`**.
->
-> **What remains:**
-> 1. **Documentation (`DOC-X1`, `DOC-X2`)** — Xander Rodriguez (COMP 019 final report in Google Docs + repo doc alignment + final PDF export).
-> 2. **QA & Usability (`QA-CH1`, `QA-CH2`)** — Charlotte Almieda (Criteria for Finals manual verification + 5+ student usability tests + bug triage).
-> 3. **Targeted Polish & Bug Fixes** — Any backend or frontend polishments requested during QA/pre-demo freeze MUST branch fresh from up-to-date `dev` (`polish/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, or `qa/<short-name>`). **Never checkout, reuse, or push to archived `feat/be-*` or `feat/fe-*` branches.**
 
-This roadmap records the completed implementation slices and tracks the remaining QA, documentation, and final release work aligned with [`../AGENTS.md`](../AGENTS.md), [`feature-contracts.md`](feature-contracts.md), [`mvc-development-guide.md`](mvc-development-guide.md), [`frontend-ui-guide.md`](frontend-ui-guide.md), [ADR 0004](decisions/0004-standard-mvc-folder-structure.md), and [ADR 0005](decisions/0005-azure-blob-storage-for-uploads.md).
+## At a Glance
+
+| Item | Current State |
+| --- | --- |
+| **Default / Base Branch** | `dev` (all `feat/be-*` and `feat/fe-*` branches are archived — never reuse them) |
+| **Active Roadmap Tasks** | `DOC-X1`, `DOC-X2` (Xander Rodriguez) and `QA-CH1`, `QA-CH2` (Charlotte Almieda) |
+| **Completed Engineering** | `DB-C0`, `BE-L1..L5`, `BE-C1..C5`, `FE-A1..A6` (live on `dev`) |
+| **Automated Test Suite** | **NUnit 4** (`270` tests: `50` Unit + `220` Integration) |
+| **New Branch Prefixes** | `polish/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, `qa/<short-name>` |
+
+This roadmap records the completed implementation slices and tracks the remaining QA, documentation, and final release work aligned with [`../AGENTS.md`](../AGENTS.md), [`feature-contracts.md`](feature-contracts.md), [`mvc-development-guide.md`](mvc-development-guide.md), [`frontend-ui-guide.md`](frontend-ui-guide.md), [ADR 0004](decisions/0004-standard-mvc-folder-structure.md), [ADR 0005](decisions/0005-azure-blob-storage-for-uploads.md), and [ADR 0006](decisions/0006-nunit-test-framework.md).
 
 ---
 
@@ -56,7 +61,7 @@ Task:
 Rules:
 1. Preserve all live MVC contracts (@model, asp-action, asp-for/name, TempData keys, antiforgery) and styled Razor views.
 2. Keep controllers, view models, and tests sealed; use AppDbContext directly (no Services/Repositories/MediatR).
-3. Update or add xUnit tests if behavior changes.
+3. Update or add NUnit 4 tests if behavior changes.
 4. Before replying done, check git status and git diff --stat against Target files, then run all 5 verification commands in order:
    dotnet csharpier format .
    dotnet csharpier check .
@@ -75,11 +80,11 @@ All tasks below are **Done and merged into `dev`**. Their historical branches (`
 
 | Task ID | Status | Archived Branch | Scope Summary |
 | --- | --- | --- | --- |
-| `FE-A1` | **Done** | `feat/fe-a1-design-shell` | Design system foundation & shared shell (`site.css`, `site.js`, `_Layout.cshtml`, `Error.cshtml`) |
-| `FE-A2` | **Done** | `feat/fe-a2-events-discovery` | Public Event Discovery & Details UI (`Views/Events/Index.cshtml`, `Details.cshtml`) |
-| `FE-A3` | **Done** | `feat/fe-a3-auth-pages` | Auth & Access Denied UI (`Views/Auth/Login.cshtml`, `Register.cshtml`, `AccessDenied.cshtml`) |
-| `FE-A4` | **Done** | `feat/fe-a4-student-workspace` | Student Workspace UI (`Registrations/Mine`, `Bookmarks/Mine`, `Bookmarks/Schedule`, live event controls) |
-| `FE-A5` | **Done** | `feat/fe-a5-org-admin-workspaces` | Organization & Admin Workspace UI (`Views/Organizations/*.cshtml`, `Views/Admin/*.cshtml`) |
+| `FE-A1` | **Done** | `feat/fe-a1-design-shell` | Design system foundation & shared shell (`site.css`, `app-shell.css`, `site.js`, `_Layout.cshtml`, `Error.cshtml`) |
+| `FE-A2` | **Done** | `feat/fe-a2-events-discovery` | Public Event Discovery & Details UI (`Views/Events/Index.cshtml`, `Details.cshtml`, `events.css`) |
+| `FE-A3` | **Done** | `feat/fe-a3-auth-pages` | Auth & Access Denied UI (`Views/Auth/Login.cshtml`, `Register.cshtml`, `RegisterOrganization.cshtml`, `AccessDenied.cshtml`, `auth-register.js`) |
+| `FE-A4` | **Done** | `feat/fe-a4-student-workspace` | Student Workspace UI (`Registrations/Mine`, `Bookmarks/Mine`, `Bookmarks/Schedule`, `Profile/Index`, `workspace.css`) |
+| `FE-A5` | **Done** | `feat/fe-a5-org-admin-workspaces` | Organization & Admin Workspace UI (`Views/Organizations/*.cshtml`, `Views/Admin/*.cshtml`, `operations.css`) |
 | `FE-A6` | **Done** | `feat/fe-a6-attendance-polish` | Attendance QR Ticket & Scanner UI + responsive `375px` & WCAG AA polish |
 
 ### Levy Delos Reyes — Backend Track A (`BE-L1`..`BE-L5`) — All Done
