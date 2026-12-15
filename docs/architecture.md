@@ -8,12 +8,13 @@ Three roles share one application (`Student`, `Organization`, and `Administrator
 
 ```mermaid
 flowchart LR
-    Browser["Browser (Bootstrap 5 + Razor)"] --> Host["Azure App Service / Local Kestrel"]
+    Browser["Browser (Bootstrap 5 + Razor + SSE)"] --> Host["Azure App Service / Local Kestrel"]
     Host --> MVC["ASP.NET Core MVC Pipeline"]
     MVC --> Sec["ForwardedHeaders + SecurityHeaders + Antiforgery + Identity Auth"]
-    Sec --> Ctrl["Controllers + Views (Events, Auth, Admin, Organizations)"]
+    Sec --> Ctrl["Controllers + Views (Events, Auth, Registrations, Bookmarks, Attendance, Organizations, Admin, Profile, Live)"]
     Ctrl --> Db["AppDbContext (EF Core Code-First + SQL Retry)"]
     Db --> Sql["Azure SQL Database (Cloud) / LocalDB (Fallback)"]
+    Ctrl --> Uploads["BlobUploadStore (Azure Blob Storage Free Tier LRS Hot / Local Disk Fallback)"]
     MVC --> Logs["Serilog Console / Rolling Logs (logs/)"]
     MVC --> Health["GET /health (DB readiness probe)"]
 ```

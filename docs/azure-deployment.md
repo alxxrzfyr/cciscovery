@@ -137,7 +137,9 @@ Right-click `CCIScovery.Web` in Solution Explorer → **Publish…** → **Azure
 
 1. Open `https://<your-app-name>.azurewebsites.net/health` and confirm HTTP `200` with `"status": "Healthy"` and `"database": "Healthy"`.
 2. Open `/Auth/Login` and sign in with your `BootstrapAdminEmail` and `BootstrapAdminPassword`.
-3. Open `/Admin` to confirm the Administrator dashboard loads and `/Events` shows the verified organization filter list.
+3. Open `/Admin` and `/Admin/Organizations` to confirm the Administrator dashboard and seeded CCIS organizations load.
+4. Open `/Events` in a separate guest/incognito browser window to confirm public discovery and the verified organization filter list load (signed-in Admins and Organizations are separated into their own workspaces).
+5. *(When `Uploads__BlobConnectionString` is configured)* Upload an event poster or organization logo, confirm the image renders via `/uploads/posters/...` or `/Organizations/{id}/Logo`, and verify the corresponding blob appears under `posters/` or `profiles/` in your private `uploads` Azure Blob Storage container.
 
 ---
 

@@ -49,7 +49,7 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
   - `GET /Auth/RegisterOrganization` & `POST /Auth/RegisterOrganization` — public **Organization** self-registration (`multipart/form-data`, rate-limited under `"auth-register"`, `[ValidateAntiForgeryToken]`).
   - `POST /Auth/Logout` & `GET /Auth/AccessDenied`.
 - **Organization Registration Input & Rules (`RegisterOrganizationViewModel` in `src/CCIScovery.Web/Models/ViewModels/AuthViewModels.cs`):**
-  - Inputs: `OrganizationName`, `ShortCode` (normalized uppercase and unique), `Bio`, optional `LogoFile` (validated before DB write via `ProfileImages`, PNG/JPG/WebP up to 5 MB), `Email`, `Password`, `ConfirmPassword`, `AcceptTerms`, optional `ReturnUrl`.
+  - Inputs: `OrganizationName`, `ShortCode` (normalized uppercase and unique), `Bio`, optional `LogoFile` (validated before DB write via `PosterStorage.ValidateAsync`, PNG/JPG/WebP up to 5 MB, and saved via `ProfileImages`), `Email`, `Password`, `ConfirmPassword`, `AcceptTerms`, optional `ReturnUrl`.
   - Atomically creates a `OrganizationStatus.Pending` `Organization` (storing `OrganizationName`, `ShortCode`, `Bio`, and `ContactEmail = Email`) and an `ApplicationUser` (`FullName = OrganizationName`, `OrganizationId = org.OrganizationId`) assigned to `AppRoles.Organization`, rolling back cleanly on duplicate email/short code or Identity failure so no orphan rows remain.
   - Saves optional logo via `ProfileImages.Organization(org.OrganizationId)`, signs the organization account in, notifies Admin and Organization workspaces in real time, emits a `[LoggerMessage]` audit log (IDs only, no PII), sets `TempData["InfoMessage"]`, and redirects to `/Organizations/Manage` (or validated local `ReturnUrl`).
 
@@ -160,9 +160,10 @@ Shows a student their event-specific QR ticket and lets an organizer scan it to 
   - `POST /Organizations/Events/Submit/{id:int}` (`BE-C2`)
   - `GET /Organizations/Events/Participants/{id:int}` (`BE-C2`)
   - `GET /Organizations/Profile` & `POST /Organizations/Profile` (`BE-C2`)
+  - `GET /Organizations/Logo` & `POST /Organizations/Logo` (upload or remove the signed-in organization's logo via `ProfileImages`)
 - **Policy:** `[Authorize(Policy = AppPolicies.RequireOrganization)]` on organizer management actions; `Show` and `PublicLogo` are `[AllowAnonymous]` and strictly gated to `OrganizationStatus.Verified` (`Pending` and `Suspended` organizations return `404 Not Found`). Every `POST` uses `[ValidateAntiForgeryToken]`. Every organizer query and mutation scopes to `ApplicationUser.OrganizationId` (administrators remain moderation-only under `/Admin`).
 - **POST Form Input Names:**
-  - `Create` / `Edit`: `Title`, `Description`, `Category`, `EventType`, `StartDateLocal`, `EndDateLocal`, `RegistrationDeadlineLocal`, `Venue`, `VenueMapUrl`, `Capacity` (converted from Philippine time UTC+8 to UTC before saving)
+  - `Create` / `Edit`: `Title`, `Description`, `Category`, `EventType`, `StartDateLocal`, `EndDateLocal`, `RegistrationDeadlineLocal`, `Venue`, `VenueMapUrl`, `Capacity`, optional `PosterFile` (PNG/JPG/WebP up to 5 MB; `Edit` also accepts `RemovePoster`) (dates converted from Philippine time UTC+8 to UTC before saving)
   - `Submit`: route `id` (`int id`)
   - `Profile`: `Name`, `ShortCode`, `Description`, `ContactEmail`
 - **ViewModel Contracts (`src/CCIScovery.Web/Models/ViewModels/OrganizerWorkspaceViewModel.cs` & `OrganizationViewModels.cs`):**
@@ -244,7 +245,7 @@ Provides instant cross-role workspace synchronization and an app-shell notificat
 
 - **Routes & HTTP Methods:**
   - `GET /live/version` (`[AllowAnonymous]`, `[EnableRateLimiting("live-version")]`, `Cache-Control: no-store`) — returns `{ version, authenticated, role }`.
-  - `GET /live/stream` (`[AllowAnonymous]`, SSE `text/event-stream`, `X-Accel-Buffering: no`) — pushes live version snapshots and session revocation frames over `EventSource`.
+  - `GET /live/stream` (`[AllowAnonymous]`, `[EnableRateLimiting("live-stream")]`, SSE `text/event-stream`, `X-Accel-Buffering: no`) — pushes live version snapshots and session revocation frames over `EventSource`.
   - `GET /live/notifications` (`[Authorize]`, `[EnableRateLimiting("live-version")]`, `Cache-Control: no-store`) — returns role-scoped JSON `{ version, role, items }` (max 15 items ordered by `timestampUtc` descending; each item carries `{ id, kind, title, message, href, timestampUtc }`).
 - **Role-Scoped Notification Rules (`LiveController.Notifications`):**
   - Anonymous requests are rejected (`302` redirect to `/Auth/Login` or `401` when session stamp is revoked).
