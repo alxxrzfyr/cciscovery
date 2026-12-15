@@ -14,8 +14,8 @@
             : isStudent
                 ? Url.Content("~/Events")
                 : Url.Content("~/");
-    var isAccountForm = currentController == "Auth" && currentAction is "Login" or "Register";
-    var isRegister = isAccountForm && currentAction == "Register";
+    var isAccountForm = currentController == "Auth" && currentAction is "Login" or "Register" or "RegisterOrganization";
+    var isRegister = isAccountForm && currentAction is "Register" or "RegisterOrganization";
     var useAppShell = isSignedIn && !isAccountForm;
     var area = currentController switch
     {
@@ -217,6 +217,12 @@ else if (isAccountForm)
             }
         </div>
         <div class="cci-auth-content">
+            <header class="cci-auth-topline">
+                <a class="cci-auth-back" href="@brandHref">
+                    <partial name="_BrandMark" />
+                </a>
+                <a class="cci-auth-topline-link" href="~/Events">Explore events</a>
+            </header>
             <main id="main-content" class="cci-auth-main" tabindex="-1">
                 <partial name="_FlashToasts" />
                 @RenderBody()

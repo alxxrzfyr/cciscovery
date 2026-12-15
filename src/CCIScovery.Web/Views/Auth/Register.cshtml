@@ -80,6 +80,9 @@
     <p class="small text-muted text-center mt-3 mb-0">
         Already have an account? <a asp-action="Login" asp-route-returnUrl="@returnUrl">Log in</a>
     </p>
+    <p class="small text-muted text-center mt-2 mb-0">
+        Representing a CCIS organization? <a asp-action="RegisterOrganization" asp-route-returnUrl="@returnUrl">Create an organization account</a>
+    </p>
     @if (returnUrl is not null)
     {
         <p class="text-center mt-2 mb-0">
