@@ -335,6 +335,76 @@ public sealed class OrganizationRegistrationAndFeedTests
         );
     }
 
+    [Fact]
+    public async Task Pending_org_sees_under_review_screen_with_stepper_and_unlocks_full_workspace_when_verified()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var registrant = factory.CreateNoRedirectClient();
+        using var admin = factory.CreateNoRedirectClient();
+
+        const string orgName = "PUP Systems Circle";
+        const string bio = "Systems engineering, Linux, and distributed computing guild inside CCIS.";
+
+        using var registerResponse = await PostOrganizationRegistrationAsync(
+            registrant,
+            RegistrationFields(orgName, "SYSC", bio, "sysc@cciscovery.local", "Systems@2026!")
+        );
+        Assert.Equal(HttpStatusCode.Redirect, registerResponse.StatusCode);
+
+        var orgId = await OrganizationIdByShortCodeAsync(factory, "SYSC");
+
+        // Newly registered pending organization lands on the dedicated Pending Administrator Approval screen.
+        using var pendingManageResponse = await registrant.GetAsync("/Organizations/Manage");
+        Assert.Equal(HttpStatusCode.OK, pendingManageResponse.StatusCode);
+        var pendingHtml = await pendingManageResponse.Content.ReadAsStringAsync();
+        Assert.Contains("Your organization is under review", pendingHtml, StringComparison.Ordinal);
+        Assert.Contains("Pending administrator approval", pendingHtml, StringComparison.Ordinal);
+        Assert.Contains("Application submitted", pendingHtml, StringComparison.Ordinal);
+        Assert.Contains("Administrator review", pendingHtml, StringComparison.Ordinal);
+        Assert.Contains(orgName, pendingHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("View public page", pendingHtml, StringComparison.Ordinal);
+
+        // Once Admin verifies, /Organizations/Manage unlocks the full Organizer workspace with "View public page".
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        using var verifyResponse = await admin.PostFormAsync(
+            $"/Admin/Organizations/Verify/{orgId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, verifyResponse.StatusCode);
+
+        using var verifiedManageResponse = await registrant.GetAsync("/Organizations/Manage");
+        Assert.Equal(HttpStatusCode.OK, verifiedManageResponse.StatusCode);
+        var verifiedHtml = await verifiedManageResponse.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Your organization is under review", verifiedHtml, StringComparison.Ordinal);
+        Assert.Contains("View public page", verifiedHtml, StringComparison.Ordinal);
+        Assert.Contains($"/Organizations/{orgId}", verifiedHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Registration_pages_render_student_and_organization_account_type_switcher()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+
+        using var studentRegisterResponse = await client.GetAsync("/Auth/Register");
+        Assert.Equal(HttpStatusCode.OK, studentRegisterResponse.StatusCode);
+        var studentHtml = await studentRegisterResponse.Content.ReadAsStringAsync();
+        Assert.Contains("cci-auth-switch", studentHtml, StringComparison.Ordinal);
+        Assert.Contains("/Auth/RegisterOrganization", studentHtml, StringComparison.Ordinal);
+        Assert.Contains("Student", studentHtml, StringComparison.Ordinal);
+        Assert.Contains("Organization", studentHtml, StringComparison.Ordinal);
+
+        using var orgRegisterResponse = await client.GetAsync("/Auth/RegisterOrganization");
+        Assert.Equal(HttpStatusCode.OK, orgRegisterResponse.StatusCode);
+        var orgHtml = await orgRegisterResponse.Content.ReadAsStringAsync();
+        Assert.Contains("cci-auth-switch", orgHtml, StringComparison.Ordinal);
+        Assert.Contains("/Auth/Register", orgHtml, StringComparison.Ordinal);
+        Assert.Contains("data-auth-wizard", orgHtml, StringComparison.Ordinal);
+        Assert.Contains("Student", orgHtml, StringComparison.Ordinal);
+        Assert.Contains("Organization", orgHtml, StringComparison.Ordinal);
+    }
+
     private static Dictionary<string, string> RegistrationFields(
         string organizationName,
         string shortCode,
