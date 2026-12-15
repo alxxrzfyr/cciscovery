@@ -2622,10 +2622,14 @@
   margin-block-end: 1.5rem;
 }
 
+.cci-org-page .cci-evd-back {
+  min-block-size: max(2.75rem, 44px);
+}
+
 .cci-org-tab {
   display: inline-flex;
   align-items: center;
-  min-block-size: 2.75rem;
+  min-block-size: max(2.75rem, 44px);
   padding: 0.4rem 1rem;
   border: 1px solid #343437;
   border-radius: 999px;

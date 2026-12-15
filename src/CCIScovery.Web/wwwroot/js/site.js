@@ -1509,8 +1509,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const link = document.createElement("a");
       link.className = "cci-toast-notif-link";
-      link.href = safeHref(item.href);
-      link.addEventListener("click", () => {
+      const toastHref = safeHref(item.href);
+      link.href = toastHref;
+      link.addEventListener("click", (event) => {
+        if (toastHref === "#") {
+          event.preventDefault();
+        }
         if (typeof item.id === "string" && item.id) {
           readSet.add(item.id);
           saveIdSet(window.localStorage, readKey, readSet);
@@ -1667,7 +1671,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const isUnread = !readSet.has(item.id);
         const link = document.createElement("a");
         link.className = isUnread ? "cci-notif-item is-unread" : "cci-notif-item";
-        link.href = safeHref(item.href);
+        const itemHref = safeHref(item.href);
+        link.href = itemHref;
 
         const dot = document.createElement("span");
         dot.className = `cci-notif-dot cci-notif-dot-${safeKind(item.kind)}`;
@@ -1710,7 +1715,10 @@ document.addEventListener("DOMContentLoaded", () => {
           link.appendChild(pip);
         }
 
-        link.addEventListener("click", () => {
+        link.addEventListener("click", (event) => {
+          if (itemHref === "#") {
+            event.preventDefault();
+          }
           readSet.add(item.id);
           saveIdSet(window.localStorage, readKey, readSet);
           renderAll();

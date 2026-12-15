@@ -770,10 +770,18 @@
   text-underline-offset: 0.2em;
 }
 
+.cci-auth-topline-link:focus-visible,
+.cci-auth-back:focus-visible {
+  border-radius: 0.375rem;
+  outline: 2px solid var(--cci-accent-ink);
+  outline-offset: 2px;
+}
+
 .cci-shell-auth .cci-auth-main {
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   padding: 16px 0 32px;
 }
@@ -1566,6 +1574,12 @@ form[data-auth-wizard]:not(.is-wizard-ready) [data-wizard-prev] {
   border-color: rgb(250 249 246 / 44%);
   background: #232323;
   color: var(--cci-text-strong);
+}
+
+.cci-auth-back-btn:focus-visible,
+.cci-logo-clear-btn:focus-visible {
+  outline: 2px solid var(--cci-accent-ink);
+  outline-offset: 2px;
 }
 
 /* Clean Organization logo uploader */

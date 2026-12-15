@@ -167,7 +167,18 @@ else if (isSuspended)
             <div class="cci-approval-summary">
                 <p class="cci-approval-summary-label">Organization account</p>
                 <div class="cci-approval-summary-row">
-                    <span class="cci-approval-monogram" aria-hidden="true">@(Model.OrganizationShortCode ?? "ORG")</span>
+                    @if (Model.HasLogo)
+                    {
+                        <img class="cci-approval-logo"
+                             src="@Url.Action("Logo", "Organizations")"
+                             alt="@Model.OrganizationName logo"
+                             width="56"
+                             height="56" />
+                    }
+                    else
+                    {
+                        <span class="cci-approval-monogram" aria-hidden="true">@(Model.OrganizationShortCode ?? "ORG")</span>
+                    }
                     <div class="cci-approval-summary-body">
                         <p class="cci-approval-summary-title">
                             <span>@Model.OrganizationName</span>

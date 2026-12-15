@@ -66,6 +66,7 @@
         }
 
         const logoClientError = form.querySelector("[data-logo-client-error]");
+        const logoInput = form.querySelector("[data-logo-input]");
         const hasLogoError = logoClientError instanceof HTMLElement && !logoClientError.hidden;
 
         if (firstInvalid) {
@@ -76,7 +77,21 @@
           return false;
         }
 
-        return !hasLogoError;
+        // Logo is optional: if a previously rejected file was already cleared, clear the stale warning so Step 2 is not blocked.
+        if (hasLogoError) {
+          const hasAttachedFile = logoInput instanceof HTMLInputElement && Boolean(logoInput.files && logoInput.files.length > 0);
+          if (!hasAttachedFile) {
+            logoClientError.textContent = "";
+            logoClientError.hidden = true;
+            return true;
+          }
+          if (logoInput instanceof HTMLElement) {
+            logoInput.focus({ preventScroll: true });
+          }
+          return false;
+        }
+
+        return true;
       };
 
       const showStep = (step, options = {}) => {
