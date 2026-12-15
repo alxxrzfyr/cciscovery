@@ -11,35 +11,59 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CCIScovery.Tests.Integration;
 
+[TestFixture]
 public sealed class PosterUploadTests
 {
     private const string CreateUrl = "/Organizations/Events/Create";
 
-    public static TheoryData<string, string, string> ValidPosters =>
-        new()
+    public static IEnumerable<TestCaseData> ValidPosters
+    {
+        get
         {
-            { "launch-night.png", "image/png", ".png" },
-            { "launch-night.JPEG", "image/jpeg", ".jpg" },
-            { "launch-night.webp", "image/webp", ".webp" },
-        };
+            yield return new TestCaseData("launch-night.png", "image/png", ".png");
+            yield return new TestCaseData("launch-night.JPEG", "image/jpeg", ".jpg");
+            yield return new TestCaseData("launch-night.webp", "image/webp", ".webp");
+        }
+    }
 
-    public static TheoryData<string, string, string, string> InvalidPosters =>
-        new()
+    public static IEnumerable<TestCaseData> InvalidPosters
+    {
+        get
         {
-            {
+            yield return new TestCaseData(
                 "poster.svg",
                 "image/svg+xml",
                 "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>",
                 PosterStorage.InvalidTypeMessage
-            },
-            { "notes.txt", "text/plain", "just some text, not an image", PosterStorage.InvalidTypeMessage },
-            { "poster.gif", "image/gif", "GIF89a fake gif payload", PosterStorage.InvalidTypeMessage },
-            { "spoofed.png", "image/png", "MZ this is really an executable", PosterStorage.SignatureMismatchMessage },
-            { "spoofed.webp", "image/webp", "RIFF0000AVI not a webp file", PosterStorage.SignatureMismatchMessage },
-        };
+            );
+            yield return new TestCaseData(
+                "notes.txt",
+                "text/plain",
+                "just some text, not an image",
+                PosterStorage.InvalidTypeMessage
+            );
+            yield return new TestCaseData(
+                "poster.gif",
+                "image/gif",
+                "GIF89a fake gif payload",
+                PosterStorage.InvalidTypeMessage
+            );
+            yield return new TestCaseData(
+                "spoofed.png",
+                "image/png",
+                "MZ this is really an executable",
+                PosterStorage.SignatureMismatchMessage
+            );
+            yield return new TestCaseData(
+                "spoofed.webp",
+                "image/webp",
+                "RIFF0000AVI not a webp file",
+                PosterStorage.SignatureMismatchMessage
+            );
+        }
+    }
 
-    [Theory]
-    [MemberData(nameof(ValidPosters))]
+    [TestCaseSource(nameof(ValidPosters))]
     public async Task Organizer_can_create_event_with_png_jpg_or_webp_poster_and_it_renders_everywhere(
         string fileName,
         string contentType,
@@ -58,8 +82,8 @@ public sealed class PosterUploadTests
             (fileName, contentType, bytes),
             CreateUrl
         );
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Contains("/Organizations/Manage", response.Headers.Location!.OriginalString);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location!.OriginalString, Does.Contain("/Organizations/Manage"));
 
         int eventId;
         string posterPath;
@@ -67,13 +91,15 @@ public sealed class PosterUploadTests
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var evt = await db.Events.SingleAsync(e => e.Title == "Poster Upload Showcase");
-            Assert.NotNull(evt.PosterPath);
+            Assert.That(evt.PosterPath, Is.Not.Null);
             posterPath = evt.PosterPath!;
-            Assert.Matches(
-                "^/uploads/posters/[0-9a-f]{32}"
-                    + expectedExtension.Replace(".", "\\.", StringComparison.Ordinal)
-                    + "$",
-                posterPath
+            Assert.That(
+                posterPath,
+                Does.Match(
+                    "^/uploads/posters/[0-9a-f]{32}"
+                        + expectedExtension.Replace(".", "\\.", StringComparison.Ordinal)
+                        + "$"
+                )
             );
             evt.Status = EventStatus.Approved;
             await db.SaveChangesAsync();
@@ -81,23 +107,23 @@ public sealed class PosterUploadTests
         }
 
         var storedFile = Path.Combine(factory.PosterDirectory, Path.GetFileName(posterPath));
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(storedFile));
+        Assert.That(await File.ReadAllBytesAsync(storedFile), Is.EqualTo(bytes));
 
         var visitor = factory.CreateNoRedirectClient();
         var detailsHtml = await visitor.GetStringAsync($"/Events/Details/{eventId}");
-        Assert.Contains($"src=\"{posterPath}\"", detailsHtml);
-        Assert.Contains("cci-poster-photo", detailsHtml);
+        Assert.That(detailsHtml, Does.Contain($"src=\"{posterPath}\""));
+        Assert.That(detailsHtml, Does.Contain("cci-poster-photo"));
 
         var listHtml = await visitor.GetStringAsync("/Events?Search=Poster+Upload+Showcase");
-        Assert.Contains($"src=\"{posterPath}\"", listHtml);
+        Assert.That(listHtml, Does.Contain($"src=\"{posterPath}\""));
 
         using var image = await visitor.GetAsync(posterPath);
-        Assert.Equal(HttpStatusCode.OK, image.StatusCode);
-        Assert.Equal(contentType, image.Content.Headers.ContentType!.MediaType);
-        Assert.Equal(bytes, await image.Content.ReadAsByteArrayAsync());
+        Assert.That(image.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(image.Content.Headers.ContentType!.MediaType, Is.EqualTo(contentType));
+        Assert.That(await image.Content.ReadAsByteArrayAsync(), Is.EqualTo(bytes));
     }
 
-    [Fact]
+    [Test]
     public async Task Organizer_can_replace_keep_and_remove_an_uploaded_poster()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -115,18 +141,18 @@ public sealed class PosterUploadTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
+            Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         var (eventId, firstPath) = await GetPosterAsync(factory, "Poster Lifecycle Draft");
-        Assert.NotNull(firstPath);
-        Assert.True(File.Exists(StoredPath(factory, firstPath!)));
+        Assert.That(firstPath, Is.Not.Null);
+        Assert.That(File.Exists(StoredPath(factory, firstPath!)), Is.True);
 
         var editUrl = $"/Organizations/Events/Edit/{eventId}";
         var editHtml = await client.GetStringAsync(editUrl);
-        Assert.Contains("enctype=\"multipart/form-data\"", editHtml);
-        Assert.Contains($"data-saved-src=\"{firstPath}\"", editHtml);
-        Assert.Contains("Change poster", editHtml);
+        Assert.That(editHtml, Does.Contain("enctype=\"multipart/form-data\""));
+        Assert.That(editHtml, Does.Contain($"data-saved-src=\"{firstPath}\""));
+        Assert.That(editHtml, Does.Contain("Change poster"));
 
         // Replace with a WebP poster: the new file is stored and the old one is deleted.
         var webp = PosterBytes("image/webp");
@@ -134,43 +160,42 @@ public sealed class PosterUploadTests
             var replaced = await PostEventAsync(client, editUrl, fields, ("second.webp", "image/webp", webp), editUrl)
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, replaced.StatusCode);
+            Assert.That(replaced.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         var (_, secondPath) = await GetPosterAsync(factory, "Poster Lifecycle Draft");
-        Assert.NotNull(secondPath);
-        Assert.NotEqual(firstPath, secondPath);
-        Assert.EndsWith(".webp", secondPath, StringComparison.Ordinal);
-        Assert.False(File.Exists(StoredPath(factory, firstPath!)));
-        Assert.Equal(webp, await File.ReadAllBytesAsync(StoredPath(factory, secondPath!)));
+        Assert.That(secondPath, Is.Not.Null);
+        Assert.That(secondPath, Is.Not.EqualTo(firstPath));
+        Assert.That(secondPath, Does.EndWith(".webp"));
+        Assert.That(File.Exists(StoredPath(factory, firstPath!)), Is.False);
+        Assert.That(await File.ReadAllBytesAsync(StoredPath(factory, secondPath!)), Is.EqualTo(webp));
 
         // Saving without a new file keeps the current poster.
         using (var kept = await PostEventAsync(client, editUrl, fields, null, editUrl))
         {
-            Assert.Equal(HttpStatusCode.Redirect, kept.StatusCode);
+            Assert.That(kept.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
-        Assert.Equal(secondPath, (await GetPosterAsync(factory, "Poster Lifecycle Draft")).PosterPath);
-        Assert.True(File.Exists(StoredPath(factory, secondPath!)));
+        Assert.That((await GetPosterAsync(factory, "Poster Lifecycle Draft")).PosterPath, Is.EqualTo(secondPath));
+        Assert.That(File.Exists(StoredPath(factory, secondPath!)), Is.True);
 
         // RemovePoster returns the event to its generated artwork and deletes the file.
         var removeFields = new Dictionary<string, string>(fields) { ["RemovePoster"] = "true" };
         using (var removed = await PostEventAsync(client, editUrl, removeFields, null, editUrl))
         {
-            Assert.Equal(HttpStatusCode.Redirect, removed.StatusCode);
+            Assert.That(removed.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
-        Assert.Null((await GetPosterAsync(factory, "Poster Lifecycle Draft")).PosterPath);
-        Assert.False(File.Exists(StoredPath(factory, secondPath!)));
-        Assert.Empty(Directory.EnumerateFiles(factory.PosterDirectory));
+        Assert.That((await GetPosterAsync(factory, "Poster Lifecycle Draft")).PosterPath, Is.Null);
+        Assert.That(File.Exists(StoredPath(factory, secondPath!)), Is.False);
+        Assert.That(Directory.EnumerateFiles(factory.PosterDirectory), Is.Empty);
 
         var afterRemoveHtml = await client.GetStringAsync(editUrl);
-        Assert.DoesNotContain("/uploads/posters/", afterRemoveHtml);
-        Assert.Contains("Upload poster", afterRemoveHtml);
+        Assert.That(afterRemoveHtml, Does.Not.Contain("/uploads/posters/"));
+        Assert.That(afterRemoveHtml, Does.Contain("Upload poster"));
     }
 
-    [Theory]
-    [MemberData(nameof(InvalidPosters))]
+    [TestCaseSource(nameof(InvalidPosters))]
     public async Task Create_rejects_unsupported_or_spoofed_poster_files(
         string fileName,
         string contentType,
@@ -190,13 +215,13 @@ public sealed class PosterUploadTests
             CreateUrl
         );
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains(expectedError, html);
+        Assert.That(html, Does.Contain(expectedError));
         await AssertNothingStoredAsync(factory, "Rejected Poster Draft");
     }
 
-    [Fact]
+    [Test]
     public async Task Create_rejects_poster_with_mismatched_content_type_and_oversized_poster()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -213,8 +238,8 @@ public sealed class PosterUploadTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.OK, mismatched.StatusCode);
-            Assert.Contains(PosterStorage.InvalidTypeMessage, await mismatched.Content.ReadAsStringAsync());
+            Assert.That(mismatched.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(await mismatched.Content.ReadAsStringAsync(), Does.Contain(PosterStorage.InvalidTypeMessage));
         }
 
         var oversized = new byte[PosterStorage.MaxBytes + 1];
@@ -229,40 +254,40 @@ public sealed class PosterUploadTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.OK, tooLarge.StatusCode);
-            Assert.Contains(PosterStorage.TooLargeMessage, await tooLarge.Content.ReadAsStringAsync());
+            Assert.That(tooLarge.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(await tooLarge.Content.ReadAsStringAsync(), Does.Contain(PosterStorage.TooLargeMessage));
         }
 
         await AssertNothingStoredAsync(factory, "Rejected Poster Draft");
     }
 
-    [Theory]
-    [InlineData("/uploads/posters/../../appsettings.json")]
-    [InlineData("/uploads/posters/0123456789abcdef0123456789abcdef.svg")]
-    [InlineData("/uploads/posters/..%2F0123456789abcdef0123456789abcdef.png")]
-    [InlineData("https://evil.example.com/uploads/posters/0123456789abcdef0123456789abcdef.png")]
-    [InlineData("/css/site.css")]
-    [InlineData("")]
+    [TestCase("/uploads/posters/../../appsettings.json")]
+    [TestCase("/uploads/posters/0123456789abcdef0123456789abcdef.svg")]
+    [TestCase("/uploads/posters/..%2F0123456789abcdef0123456789abcdef.png")]
+    [TestCase("https://evil.example.com/uploads/posters/0123456789abcdef0123456789abcdef.png")]
+    [TestCase("/css/site.css")]
+    [TestCase("")]
     public void Poster_paths_outside_the_managed_upload_folder_are_never_treated_as_posters(string path)
     {
-        Assert.False(PosterStorage.IsManagedPath(path));
+        Assert.That(PosterStorage.IsManagedPath(path), Is.False);
     }
 
-    [Fact]
+    [Test]
     public void Generated_poster_paths_are_recognized()
     {
-        Assert.True(PosterStorage.IsManagedPath("/uploads/posters/0123456789abcdef0123456789abcdef.png"));
-        Assert.True(PosterStorage.IsManagedPath("/uploads/posters/0123456789abcdef0123456789abcdef.jpg"));
-        Assert.True(PosterStorage.IsManagedPath("/uploads/posters/0123456789abcdef0123456789abcdef.webp"));
+        Assert.That(PosterStorage.IsManagedPath("/uploads/posters/0123456789abcdef0123456789abcdef.png"), Is.True);
+        Assert.That(PosterStorage.IsManagedPath("/uploads/posters/0123456789abcdef0123456789abcdef.jpg"), Is.True);
+        Assert.That(PosterStorage.IsManagedPath("/uploads/posters/0123456789abcdef0123456789abcdef.webp"), Is.True);
     }
 
     private static async Task AssertNothingStoredAsync(CCIScoveryWebApplicationFactory factory, string title)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.False(await db.Events.AnyAsync(e => e.Title == title));
-        Assert.True(
-            !Directory.Exists(factory.PosterDirectory) || !Directory.EnumerateFiles(factory.PosterDirectory).Any()
+        Assert.That(await db.Events.AnyAsync(e => e.Title == title), Is.False);
+        Assert.That(
+            !Directory.Exists(factory.PosterDirectory) || !Directory.EnumerateFiles(factory.PosterDirectory).Any(),
+            Is.True
         );
     }
 

@@ -1,30 +1,92 @@
 # CCIScovery Test Suite
 
-Automated xUnit tests covering pure domain logic (`Unit/`) and real end-to-end HTTP + database behavior (`Integration/`).
+> **At a Glance — NUnit 4 Suite (`270` Tests Total)**
+>
+> | Category | Directory | Files | Tests | What It Covers |
+> | --- | --- | --- | --- | --- |
+> | **Unit Tests** | `tests/CCIScovery.Tests/Unit/` | **6** | **50** | Pure domain logic, time conversion, capacity, conflict detection, live tracker, blob store config |
+> | **Integration Tests** | `tests/CCIScovery.Tests/Integration/` | **17** | **220** | Real ASP.NET Core MVC pipeline, RBAC, antiforgery, SQLite FK/`UNIQUE` constraints, uploads, SSE, health |
+> | **Total** | `tests/CCIScovery.Tests/` | **23** | **270** | Run in Visual Studio Test Explorer or via `dotnet test` ([ADR 0006](../../docs/decisions/0006-nunit-test-framework.md)) |
 
-## How tests run
+---
+
+Automated **NUnit 4** tests (`NUnit`, `NUnit3TestAdapter`, `NUnit.Analyzers`) following the **Arrange-Act-Assert (AAA)** pattern and running fixtures in parallel via `[assembly: Parallelizable(ParallelScope.Fixtures)]` in [`TestAssembly.cs`](TestAssembly.cs).
+
+## How to run tests
+
+### CLI (PowerShell from repository root `cciscovery/`)
 
 ```powershell
-# From repository root (cciscovery/)
+# Full suite (Release, matching CI)
 dotnet test CCIScovery.sln --configuration Release --verbosity normal
 
-# Only unit tests
+# Unit tests only (50 tests)
 dotnet test tests/CCIScovery.Tests/CCIScovery.Tests.csproj --configuration Release --filter "FullyQualifiedName~CCIScovery.Tests.Unit"
 
-# Only integration tests
+# Integration tests only (220 tests)
 dotnet test tests/CCIScovery.Tests/CCIScovery.Tests.csproj --configuration Release --filter "FullyQualifiedName~CCIScovery.Tests.Integration"
 ```
 
-## Architecture of the test host
+### Visual Studio Test Explorer
 
-- `Infrastructure/CCIScoveryWebApplicationFactory.cs` boots the real ASP.NET Core `Program` in the `Testing` environment with an isolated in-memory **SQLite** database and `PRAGMA foreign_keys = ON;`.
-- Using relational SQLite (rather than EF Core InMemory) enforces real SQL `UNIQUE` indexes (`Registrations(UserId, EventId)`, `Bookmarks(UserId, EventId)`, `Registrations(CheckInToken)`) and foreign keys while running in seconds on both Windows and Linux CI.
-- File logging is disabled (`Logging:DisableFileSink=true`) during tests so running `dotnet test` never writes into `logs/`.
-- `CCIScoveryWebApplicationFactory.CreateUnseeded()` spins up a host with `Database:SeedDemoData=false` so tests can prove Production-like role initialization works without demo data.
+1. Open `CCIScovery.sln` in Visual Studio.
+2. Open **Test → Test Explorer** (`Ctrl+E, T`).
+3. Click **Run All Tests** (discovered automatically via `NUnit3TestAdapter`) or filter by `CCIScovery.Tests.Unit` / `CCIScovery.Tests.Integration`.
 
-## Writing tests for a new feature
+---
+
+## NUnit 4 conventions & test host architecture
+
+- **Fixture parallelism:** [`TestAssembly.cs`](TestAssembly.cs) sets `[assembly: Parallelizable(ParallelScope.Fixtures)]` so independent `[TestFixture]` classes run concurrently while tests inside a single fixture stay isolated.
+- **Attributes used:**
+  - `[TestFixture]` on `sealed` test classes.
+  - `[Test]` for single-case tests, `[TestCase(...)]` for inline parameterized cases, and `[TestCaseSource(nameof(...))]` for structured/complex datasets (e.g., `ModelAndHelperTests.cs`, `PosterUploadTests.cs`).
+  - `[OneTimeSetUp]` / `[OneTimeTearDown]` paired with `IDisposable` when a fixture shares a `CCIScoveryWebApplicationFactory` instance (e.g., `AttendanceTests`, `AuthAndRbacTests`, `BookmarksTests`, `DatabaseConstraintsTests`, `EventDiscoveryTests`, `HealthEndpointTests`, `InfoPagesTests`, `RegistrationsTests`).
+- **Arrange-Act-Assert (AAA):** Every test separates setup (`// Arrange`), execution (`// Act`), and NUnit constraint assertions (`Assert.That(..., Is.EqualTo(...))` / `Does.Contain(...)`).
+- **Real relational test host ([`Infrastructure/CCIScoveryWebApplicationFactory.cs`](Infrastructure/CCIScoveryWebApplicationFactory.cs)):**
+  - Boots the real ASP.NET Core `Program` in the `Testing` environment with an isolated in-memory **SQLite** database and `PRAGMA foreign_keys = ON;`.
+  - Enforces real SQL `UNIQUE` indexes (`Registrations(UserId, EventId)`, `Bookmarks(UserId, EventId)`, `Registrations(CheckInToken)`, `Organizations(ShortCode)`) and foreign keys while running in seconds on Windows and Linux CI.
+  - Disables file logging (`Logging:DisableFileSink=true`) so `dotnet test` never writes into `logs/`.
+  - Provides `CCIScoveryWebApplicationFactory.CreateUnseeded()` (`Database:SeedDemoData=false`) to verify Production-like startup and role initialization without demo passwords.
+
+---
+
+## Test inventory
+
+### Unit tests (`Unit/`, 6 files — 50 tests)
+
+- `BlobUploadStoreTests.cs` — container name normalization, disabled-mode guard, and Azure Blob configuration behavior.
+- `EventCapacityCalculatorTests.cs` — remaining-seat clamping and registration deadline/status/capacity open checks.
+- `LiveUpdateTrackerTests.cs` — role-scoped/user-scoped version increments and async change notifications.
+- `ModelAndHelperTests.cs` — enum display `.Label()` formatting, entity normalization, and helper invariants.
+- `PhilippineTimeTests.cs` — fixed UTC+8 conversion, year rollovers, and `DateTime.MinValue`/`MaxValue` clamping.
+- `ScheduleConflictDetectorTests.cs` — interval overlap detection and adjacent boundary handling (`end == start`).
+
+### Integration tests (`Integration/`, 17 files — 220 tests)
+
+- `AdminTests.cs` — dashboard counts, pending/approved event moderation, return-without-`ReturnReason`-column audit, org verify/reject, user role updates, self-demotion & last-admin guards.
+- `AttendanceTests.cs` — QR ticket rendering, token check-in (`Present`), duplicate scan idempotency, wrong-event/cancelled/ended rejections, cross-student/cross-org isolation.
+- `AuthAndRbacTests.cs` — login, student registration, lockout/generic errors, role policies (`403` / `/Auth/Login` redirect), logout & security-stamp revocation.
+- `BookmarksTests.cs` — bookmark toggle, `My Bookmarks`, `/Schedule` conflict detection, past/unapproved event rejection.
+- `CloudReadinessTests.cs` — production config guards, `EnsureBootstrapAdminAsync`, `EnsureOrganizationsAsync`, `EnsureSampleEventsAsync`, `Logging:DisableFileSink`.
+- `DatabaseConstraintsTests.cs` — SQL-layer `UNIQUE` constraints (`(UserId, EventId)`, `CheckInToken`, `ShortCode`) and foreign-key delete rules.
+- `EventDiscoveryTests.cs` — search, org/category/type/date filters, pagination, student status hooks, unapproved/past event hiding.
+- `EventLifecycleIntegrationTests.cs` — end-to-end Draft → PendingApproval → Approved → Registration → Cancellation → Attendance flow.
+- `HealthEndpointTests.cs` — `/health` JSON payload (`status`, `database`) and rate limiting.
+- `InfoPagesTests.cs` — `/Info/Privacy`, `/Info/Terms`, `/Info/Faq`, `/Info/Accessibility`, `/sitemap.xml`.
+- `LiveUpdatesTests.cs` — `/live/version`, SSE `/live/stream`, and role-scoped PII-free `/live/notifications`.
+- `OrganizationRegistrationAndFeedTests.cs` — `/Auth/RegisterOrganization`, atomic rollback on failure, pending/suspended workspace states, public `/Organizations/{id}` feed & `/Organizations/{id}/Logo`.
+- `OrganizationsTests.cs` — organizer workspace, Draft create/edit, Submit, Participants roster, profile & logo updates, cross-org isolation.
+- `PosterUploadTests.cs` — PNG/JPG/WebP magic-byte & size validation, immutable poster serving, cleanup on replace/remove.
+- `ProfileTests.cs` — `/Profile` edit, `/Profile/Photo` upload/remove/ETag `304`, `/Profile/Logos/{id}`.
+- `RegistrationsTests.cs` — registration create/cancel, re-registration from `Cancelled`, last-seat race handling, cross-student isolation.
+- `SecurityAndRemediationTests.cs` — antiforgery, open-redirect blocking, `https://` map link validation, security headers, rate limits, suspended org hiding.
+
+---
+
+## Writing tests for a new polish or fix
 
 1. Put pure business calculations in `Unit/` without touching `AppDbContext`.
-2. Put controller, authorization, antiforgery, and SQL constraint behavior in `Integration/` using `IClassFixture<CCIScoveryWebApplicationFactory>` and `HttpClientExtensions` (`LoginAsync`, `PostFormAsync`, `GetAntiforgeryTokenAsync`).
-3. Always cover four paths per feature: happy path, unauthenticated/wrong-role denial, missing/invalid input, and duplicate or boundary conditions.
-4. Always dispose `IServiceScope` with `using var scope = factory.Services.CreateScope();` when inspecting `AppDbContext` directly.
+2. Put controller, authorization, antiforgery, and SQL constraint behavior in `Integration/` using `[TestFixture]`, `[OneTimeSetUp]`/`[OneTimeTearDown]` + `IDisposable` around `CCIScoveryWebApplicationFactory` (or a per-test `using var factory = new CCIScoveryWebApplicationFactory()`), and [`Infrastructure/HttpClientExtensions.cs`](Infrastructure/HttpClientExtensions.cs) (`LoginAsync`, `PostFormAsync`, `GetAntiforgeryTokenAsync`).
+3. Cover four paths per feature: happy path, unauthenticated/wrong-role denial, missing/invalid input, and duplicate or boundary conditions.
+4. Dispose `IServiceScope` with `using var scope = factory.Services.CreateScope();` whenever inspecting `AppDbContext` directly.

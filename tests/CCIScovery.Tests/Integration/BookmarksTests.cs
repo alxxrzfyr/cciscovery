@@ -12,47 +12,64 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CCIScovery.Tests.Integration;
 
-public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
-    : IClassFixture<CCIScoveryWebApplicationFactory>
+[TestFixture]
+public sealed class BookmarksTests : IDisposable
 {
+    private CCIScoveryWebApplicationFactory _factory = null!;
+
+    [OneTimeSetUp]
+    public void OneTimeSetUp() => _factory = new CCIScoveryWebApplicationFactory();
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown() => Dispose();
+
+    public void Dispose()
+    {
+        if (_factory is not null)
+        {
+            _factory.Dispose();
+            _factory = null!;
+        }
+    }
+
     private const string AwsEvent = "AWS Cloud Practitioner Study Jam";
     private const string AiEvent = "Build with AI Workshop";
 
-    [Fact]
+    [Test]
     public async Task Student_can_bookmark_an_event_and_remove_it_from_my_bookmarks()
     {
-        using var client = factory.CreateNoRedirectClient();
+        using var client = _factory.CreateNoRedirectClient();
         await client.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
-        var eventId = await EventIdAsync(factory.Services, AwsEvent);
+        var eventId = await EventIdAsync(_factory.Services, AwsEvent);
 
         using var added = await client.PostFormAsync(
             "/Bookmarks/Toggle",
             ToggleFields(eventId, "https://example.test/"),
             "/Events"
         );
-        Assert.Equal(HttpStatusCode.Redirect, added.StatusCode);
-        Assert.Equal("/Bookmarks/Mine", added.Headers.Location!.OriginalString);
+        Assert.That(added.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(added.Headers.Location!.OriginalString, Is.EqualTo("/Bookmarks/Mine"));
 
         var list = await client.GetStringAsync("/Bookmarks/Mine");
-        Assert.Contains(AwsEvent, list);
-        Assert.Contains("39 of 40 seats left", list);
-        Assert.Contains("Event bookmarked.", list);
-        Assert.Contains("action=\"/Bookmarks/Toggle\"", list);
-        Assert.Contains($"name=\"eventId\" value=\"{eventId}\"", list);
+        Assert.That(list, Does.Contain(AwsEvent));
+        Assert.That(list, Does.Contain("39 of 40 seats left"));
+        Assert.That(list, Does.Contain("Event bookmarked."));
+        Assert.That(list, Does.Contain("action=\"/Bookmarks/Toggle\""));
+        Assert.That(list, Does.Contain($"name=\"eventId\" value=\"{eventId}\""));
 
         using var removed = await client.PostFormAsync(
             "/Bookmarks/Toggle",
             ToggleFields(eventId, "/Bookmarks/Mine?page=1"),
             "/Bookmarks/Mine"
         );
-        Assert.Equal(HttpStatusCode.Redirect, removed.StatusCode);
-        Assert.Equal("/Bookmarks/Mine?page=1", removed.Headers.Location!.OriginalString);
+        Assert.That(removed.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(removed.Headers.Location!.OriginalString, Is.EqualTo("/Bookmarks/Mine?page=1"));
         list = await client.GetStringAsync(removed.Headers.Location);
-        Assert.Contains("Bookmark removed.", list);
-        Assert.Contains("You have no bookmarks.", list);
+        Assert.That(list, Does.Contain("Bookmark removed."));
+        Assert.That(list, Does.Contain("You have no bookmarks."));
     }
 
-    [Fact]
+    [Test]
     public async Task Mine_lists_only_the_students_approved_bookmarks_in_event_start_order()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -80,26 +97,29 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
         }
 
         var list = await client.GetStringAsync("/Bookmarks/Mine");
-        Assert.Contains(AwsEvent, list);
-        Assert.Contains(AiEvent, list);
-        Assert.True(list.IndexOf(AwsEvent, StringComparison.Ordinal) < list.IndexOf(AiEvent, StringComparison.Ordinal));
-        Assert.DoesNotContain(DemoDataSeeder.PendingEventTitle, list);
-        Assert.DoesNotContain(DemoDataSeeder.FullEventTitle, list);
+        Assert.That(list, Does.Contain(AwsEvent));
+        Assert.That(list, Does.Contain(AiEvent));
+        Assert.That(
+            list.IndexOf(AwsEvent, StringComparison.Ordinal) < list.IndexOf(AiEvent, StringComparison.Ordinal),
+            Is.True
+        );
+        Assert.That(list, Does.Not.Contain(DemoDataSeeder.PendingEventTitle));
+        Assert.That(list, Does.Not.Contain(DemoDataSeeder.FullEventTitle));
     }
 
-    [Fact]
+    [Test]
     public async Task Bookmark_actions_require_student_access_and_toggle_requires_antiforgery()
     {
-        using var anonymous = factory.CreateNoRedirectClient();
-        var eventId = await EventIdAsync(factory.Services, AwsEvent);
+        using var anonymous = _factory.CreateNoRedirectClient();
+        var eventId = await EventIdAsync(_factory.Services, AwsEvent);
         using var anonymousMine = await anonymous.GetAsync("/Bookmarks/Mine");
         using var anonymousToggle = await anonymous.PostFormAsync("/Bookmarks/Toggle", ToggleFields(eventId));
-        Assert.Equal(HttpStatusCode.Redirect, anonymousMine.StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, anonymousToggle.StatusCode);
-        Assert.Contains("/Auth/Login", anonymousMine.Headers.Location!.OriginalString);
-        Assert.Contains("/Auth/Login", anonymousToggle.Headers.Location!.OriginalString);
+        Assert.That(anonymousMine.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(anonymousToggle.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(anonymousMine.Headers.Location!.OriginalString, Does.Contain("/Auth/Login"));
+        Assert.That(anonymousToggle.Headers.Location!.OriginalString, Does.Contain("/Auth/Login"));
 
-        using var organizer = factory.CreateNoRedirectClient();
+        using var organizer = _factory.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
         using var organizerMine = await organizer.GetAsync("/Bookmarks/Mine");
         using var organizerToggle = await organizer.PostFormAsync(
@@ -107,30 +127,30 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
             ToggleFields(eventId),
             "/Organizations/Manage"
         );
-        Assert.Equal(HttpStatusCode.Redirect, organizerMine.StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, organizerToggle.StatusCode);
-        Assert.Contains("/Auth/AccessDenied", organizerMine.Headers.Location!.OriginalString);
-        Assert.Contains("/Auth/AccessDenied", organizerToggle.Headers.Location!.OriginalString);
+        Assert.That(organizerMine.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(organizerToggle.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(organizerMine.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
+        Assert.That(organizerToggle.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
 
-        using var student = factory.CreateNoRedirectClient();
+        using var student = _factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         using var missingToken = await student.PostFormAsync("/Bookmarks/Toggle", ToggleFields(eventId));
-        Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
+        Assert.That(missingToken.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
-    [Fact]
+    [Test]
     public async Task Toggle_rejects_unapproved_and_unknown_events()
     {
-        using var student = factory.CreateNoRedirectClient();
+        using var student = _factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
-        var pendingEvent = await EventIdAsync(factory.Services, DemoDataSeeder.PendingEventTitle);
+        var pendingEvent = await EventIdAsync(_factory.Services, DemoDataSeeder.PendingEventTitle);
         using var pending = await student.PostFormAsync("/Bookmarks/Toggle", ToggleFields(pendingEvent), "/Events");
         using var unknown = await student.PostFormAsync("/Bookmarks/Toggle", ToggleFields(int.MaxValue), "/Events");
-        Assert.Equal(HttpStatusCode.NotFound, pending.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.That(pending.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(unknown.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Fact]
+    [Test]
     public async Task Concurrent_bookmark_insert_shows_a_notice_and_keeps_one_row()
     {
         using var parent = new CCIScoveryWebApplicationFactory();
@@ -143,15 +163,18 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
         await client.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         var eventId = await EventIdAsync(isolated.Services, AwsEvent);
         using var result = await client.PostFormAsync("/Bookmarks/Toggle", ToggleFields(eventId), "/Events");
-        Assert.Equal(HttpStatusCode.Redirect, result.StatusCode);
-        Assert.Contains("This event is already bookmarked.", await client.GetStringAsync(result.Headers.Location));
+        Assert.That(result.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(
+            await client.GetStringAsync(result.Headers.Location),
+            Does.Contain("This event is already bookmarked.")
+        );
 
         using var scope = isolated.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.Equal(1, await db.Bookmarks.CountAsync(b => b.EventId == eventId));
+        Assert.That(await db.Bookmarks.CountAsync(b => b.EventId == eventId), Is.EqualTo(1));
     }
 
-    [Fact]
+    [Test]
     public async Task Schedule_merges_owned_upcoming_events_and_displays_only_real_conflicts()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -190,26 +213,26 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
         }
 
         var html = await student.GetStringAsync("/Schedule");
-        Assert.Contains("Registered and bookmarked", html);
-        Assert.Contains("<p>Bookmarked</p>", html);
-        Assert.Contains("<p>Registered</p>", html);
-        Assert.Contains("Time conflict with: Saved workshop", html);
-        Assert.Contains("Time conflict with: Overlap workshop", html);
-        Assert.DoesNotContain("Time conflict with: Adjacent workshop", html);
-        Assert.DoesNotContain("Past workshop", html);
-        Assert.DoesNotContain("Cancelled registration workshop", html);
-        Assert.DoesNotContain("Pending workshop", html);
-        Assert.DoesNotContain("Other user", html);
-        Assert.Equal(2, html.Split("Time conflict with:", StringSplitOptions.None).Length - 1);
+        Assert.That(html, Does.Contain("Registered and bookmarked"));
+        Assert.That(html, Does.Contain("<p>Bookmarked</p>"));
+        Assert.That(html, Does.Contain("<p>Registered</p>"));
+        Assert.That(html, Does.Contain("Time conflict with: Saved workshop"));
+        Assert.That(html, Does.Contain("Time conflict with: Overlap workshop"));
+        Assert.That(html, Does.Not.Contain("Time conflict with: Adjacent workshop"));
+        Assert.That(html, Does.Not.Contain("Past workshop"));
+        Assert.That(html, Does.Not.Contain("Cancelled registration workshop"));
+        Assert.That(html, Does.Not.Contain("Pending workshop"));
+        Assert.That(html, Does.Not.Contain("Other user"));
+        Assert.That(html.Split("Time conflict with:", StringSplitOptions.None).Length - 1, Is.EqualTo(2));
 
         var savedHeading = html.IndexOf(">Saved workshop</a>", StringComparison.Ordinal);
         var overlapHeading = html.IndexOf(">Overlap workshop</a>", StringComparison.Ordinal);
         var adjacentHeading = html.IndexOf(">Adjacent workshop</a>", StringComparison.Ordinal);
-        Assert.True(savedHeading >= 0 && savedHeading < overlapHeading && overlapHeading < adjacentHeading);
-        Assert.Equal(savedHeading, html.LastIndexOf(">Saved workshop</a>", StringComparison.Ordinal));
+        Assert.That(savedHeading >= 0 && savedHeading < overlapHeading && overlapHeading < adjacentHeading, Is.True);
+        Assert.That(html.LastIndexOf(">Saved workshop</a>", StringComparison.Ordinal), Is.EqualTo(savedHeading));
     }
 
-    [Fact]
+    [Test]
     public async Task Schedule_navigation_keeps_conflicts_between_events_on_adjacent_pages()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -237,32 +260,32 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
         }
 
         var firstPage = await student.GetStringAsync("/Schedule");
-        Assert.Contains("Page 1 of 2", firstPage);
-        Assert.Contains("href=\"/Schedule?page=2\">Next</a>", firstPage);
-        Assert.Contains("Time conflict with: Schedule page event 12", firstPage);
-        Assert.DoesNotContain(">Schedule page event 12</a>", firstPage);
+        Assert.That(firstPage, Does.Contain("Page 1 of 2"));
+        Assert.That(firstPage, Does.Contain("href=\"/Schedule?page=2\">Next</a>"));
+        Assert.That(firstPage, Does.Contain("Time conflict with: Schedule page event 12"));
+        Assert.That(firstPage, Does.Not.Contain(">Schedule page event 12</a>"));
         var secondPage = await student.GetStringAsync("/Schedule?page=2");
-        Assert.Contains("Page 2 of 2", secondPage);
-        Assert.Contains("href=\"/Schedule?page=1\">Previous</a>", secondPage);
-        Assert.Contains(">Schedule page event 12</a>", secondPage);
-        Assert.Contains("Time conflict with: Schedule page event 11", secondPage);
+        Assert.That(secondPage, Does.Contain("Page 2 of 2"));
+        Assert.That(secondPage, Does.Contain("href=\"/Schedule?page=1\">Previous</a>"));
+        Assert.That(secondPage, Does.Contain(">Schedule page event 12</a>"));
+        Assert.That(secondPage, Does.Contain("Time conflict with: Schedule page event 11"));
     }
 
-    [Fact]
+    [Test]
     public async Task Schedule_requires_student_access_and_handles_an_empty_schedule()
     {
-        using var anonymous = factory.CreateNoRedirectClient();
+        using var anonymous = _factory.CreateNoRedirectClient();
         using var anonymousResponse = await anonymous.GetAsync("/Schedule");
-        Assert.Equal(HttpStatusCode.Redirect, anonymousResponse.StatusCode);
-        Assert.Contains("/Auth/Login", anonymousResponse.Headers.Location!.OriginalString);
+        Assert.That(anonymousResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(anonymousResponse.Headers.Location!.OriginalString, Does.Contain("/Auth/Login"));
 
-        using var organizer = factory.CreateNoRedirectClient();
+        using var organizer = _factory.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
         using var organizerResponse = await organizer.GetAsync("/Schedule");
-        Assert.Equal(HttpStatusCode.Redirect, organizerResponse.StatusCode);
-        Assert.Contains("/Auth/AccessDenied", organizerResponse.Headers.Location!.OriginalString);
+        Assert.That(organizerResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(organizerResponse.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
 
-        using var student = factory.CreateNoRedirectClient();
+        using var student = _factory.CreateNoRedirectClient();
         using var signedUp = await student.PostFormAsync(
             "/Auth/Register",
             new Dictionary<string, string>
@@ -275,14 +298,14 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
             },
             "/Auth/Register"
         );
-        Assert.True(signedUp.IssuedAuthCookie());
-        Assert.Contains(
-            "You have no upcoming bookmarked events or confirmed registrations.",
-            await student.GetStringAsync("/Schedule")
+        Assert.That(signedUp.IssuedAuthCookie(), Is.True);
+        Assert.That(
+            await student.GetStringAsync("/Schedule"),
+            Does.Contain("You have no upcoming bookmarked events or confirmed registrations.")
         );
     }
 
-    [Fact]
+    [Test]
     public async Task Schedule_shows_ongoing_event_and_detects_conflict_with_overlapping_upcoming_event()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -308,13 +331,13 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
         }
 
         var html = await student.GetStringAsync("/Schedule");
-        Assert.Contains(">Ongoing workshop</a>", html);
-        Assert.Contains(">Overlapping upcoming workshop</a>", html);
-        Assert.Contains("Time conflict with: Overlapping upcoming workshop", html);
-        Assert.Contains("Time conflict with: Ongoing workshop", html);
+        Assert.That(html, Does.Contain(">Ongoing workshop</a>"));
+        Assert.That(html, Does.Contain(">Overlapping upcoming workshop</a>"));
+        Assert.That(html, Does.Contain("Time conflict with: Overlapping upcoming workshop"));
+        Assert.That(html, Does.Contain("Time conflict with: Ongoing workshop"));
     }
 
-    [Fact]
+    [Test]
     public async Task Toggle_rejects_adding_bookmark_for_ended_event_but_allows_removing_existing_bookmark()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -347,25 +370,31 @@ public sealed class BookmarksTests(CCIScoveryWebApplicationFactory factory)
             ToggleFields(unbookmarkedEndedId, "/Bookmarks/Mine"),
             "/Events"
         );
-        Assert.Equal(HttpStatusCode.Redirect, addResponse.StatusCode);
-        Assert.Equal("/Bookmarks/Mine", addResponse.Headers.Location!.OriginalString);
+        Assert.That(addResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(addResponse.Headers.Location!.OriginalString, Is.EqualTo("/Bookmarks/Mine"));
         var afterAdd = await student.GetStringAsync("/Bookmarks/Mine");
-        Assert.Contains("Past events cannot be bookmarked.", afterAdd);
+        Assert.That(afterAdd, Does.Contain("Past events cannot be bookmarked."));
 
         using var removeResponse = await student.PostFormAsync(
             "/Bookmarks/Toggle",
             ToggleFields(bookmarkedEndedId, "/Bookmarks/Mine"),
             "/Bookmarks/Mine"
         );
-        Assert.Equal(HttpStatusCode.Redirect, removeResponse.StatusCode);
-        Assert.Equal("/Bookmarks/Mine", removeResponse.Headers.Location!.OriginalString);
+        Assert.That(removeResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(removeResponse.Headers.Location!.OriginalString, Is.EqualTo("/Bookmarks/Mine"));
         var afterRemove = await student.GetStringAsync("/Bookmarks/Mine");
-        Assert.Contains("Bookmark removed.", afterRemove);
+        Assert.That(afterRemove, Does.Contain("Bookmark removed."));
 
         using var verifyScope = isolated.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.False(await verifyDb.Bookmarks.AnyAsync(b => b.UserId == studentId && b.EventId == unbookmarkedEndedId));
-        Assert.False(await verifyDb.Bookmarks.AnyAsync(b => b.UserId == studentId && b.EventId == bookmarkedEndedId));
+        Assert.That(
+            await verifyDb.Bookmarks.AnyAsync(b => b.UserId == studentId && b.EventId == unbookmarkedEndedId),
+            Is.False
+        );
+        Assert.That(
+            await verifyDb.Bookmarks.AnyAsync(b => b.UserId == studentId && b.EventId == bookmarkedEndedId),
+            Is.False
+        );
     }
 
     private static Task<int> UserIdAsync(AppDbContext db, string email) =>

@@ -43,7 +43,7 @@ dotnet_diagnostic.CA1716.severity = none
 dotnet_diagnostic.CA1861.severity = none
 
 [tests/**/*.cs]
-# Readable sentence-style xUnit test names use underscores.
+# Readable sentence-style NUnit test names use underscores.
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA2007.severity = none
