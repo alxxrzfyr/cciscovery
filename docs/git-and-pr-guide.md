@@ -1,6 +1,16 @@
 # Branching & Pull Request Guide
 
-CCIScovery uses a **one-branch-per-task** (**One Task ID = One Branch = One PR**) workflow paired with [`docs/roadmap.md`](roadmap.md) and a structured pull request template ([`.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md)) so every change is reviewable in one sitting and maps cleanly to COMP 019's Git evaluation rubric.
+> **At a Glance:** `dev` is the **default branch**; `prod` is the protected release branch. All core `feat/*` branches are **archived**. Create fresh branches from `dev` using `polish/*`, `fix/*`, `docs/*`, or `qa/*`, run all 5 verification checks, and open a PR against `dev` using [`.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md).
+
+| Setting | Value |
+| --- | --- |
+| **Default / PR Target Branch** | `dev` |
+| **Protected Release Branch** | `prod` (PRs from `dev` only; no direct pushes or force-pushes) |
+| **Active Branch Prefixes** | `polish/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, `qa/<short-name>` |
+| **Archived Branches (Frozen)** | `feat/*`, `chore/m*`, `backup/*`, `release/*` (never checkout or push) |
+| **PR Title Format** | `[<TAG>] <Short imperative title>` (`[POLISH]`, `[FIX]`, `[DOCS]`, `[QA]`, `[DOC-X1]`, `[DOC-X2]`, `[QA-CH1]`, `[QA-CH2]`) |
+
+---
 
 ## Branching model
 
@@ -16,7 +26,8 @@ CCIScovery uses a **one-branch-per-task** (**One Task ID = One Branch = One PR**
 
 ### `prod` branch protection ruleset (GitHub Settings → Rules → Rulesets)
 
-Apply these rules on `prod` once the remote repository is created:
+Keep these protections active on `prod`:
+
 - Restrict deletions and block force pushes.
 - Require a pull request before merging (minimum 1 approval, dismiss stale approvals on new commits).
 - Require status checks to pass (`build-and-test` from `.github/workflows/ci.yml`) and require branches to be up to date before merging.
@@ -24,12 +35,12 @@ Apply these rules on `prod` once the remote repository is created:
 
 ### Current branch examples (Post-Implementation Phase)
 
-All core roadmap feature branches (`feat/be-*`, `feat/fe-*`) are **completed and archived** in `dev`. Always branch fresh from `dev`:
-
 - `polish/events-filter-spacing` (Frontend or backend polishment)
 - `fix/attendance-scan-empty-token` (QA bug or regression fix)
 - `docs/doc-x1-comp019-alignment` (Documentation alignment)
 - `qa/qa-ch1-finals-verification` (QA test plan & usability updates)
+
+---
 
 ## Creating a branch per task (step by step)
 
@@ -63,19 +74,21 @@ node scripts/verify-docs.mjs
 git push -u origin polish/your-change-name
 ```
 
+---
+
 ## Pull request standard (`pr-style`)
 
 A pull request is an engineering record (**why, what changed, what was proven, and what remains uncertain**), never a raw commit log.
 
 ### Title rules
 
-- Format: `[<TAG>] <Short imperative title>` — uppercase tag (`[POLISH]`, `[FIX]`, `[DOCS]`, `[QA]`, `[HOTFIX]`, or remaining roadmap IDs `[DOC-X1]`, `[DOC-X2]`, `[QA-CH1]`, `[QA-CH2]`), sentence-case, imperative, specific, and no trailing period.
+- Format: `[<TAG>] <Short imperative title>` — uppercase tag (`[POLISH]`, `[FIX]`, `[DOCS]`, `[QA]`, `[HOTFIX]`, `[DOC-X1]`, `[DOC-X2]`, `[QA-CH1]`, `[QA-CH2]`), sentence-case, imperative, specific, and no trailing period.
 - Examples:
   - `[POLISH] Refine event card spacing and mobile filter layout`
   - `[FIX] Guard empty token submission on attendance check-in`
   - `[DOC-X1] Align architecture and COMP 019 mapping with live code`
   - `[QA-CH1] Record Criteria for Finals manual test results`
-- If the title needs **"and"** to cover two unrelated features, split the PR into two smaller PRs. GitHub Issues are optional for roadmap tasks (used mainly for QA bug reports).
+- If the title needs **"and"** to cover two unrelated changes, split the PR into two smaller PRs. GitHub Issues are optional for roadmap tasks (used mainly for QA bug reports).
 
 ### Required section order
 
@@ -97,36 +110,33 @@ Do not add extra headings (`Motivation`, `Description`, `What/Why/How`, `Risks`,
 | **Additional Notes** | Always | State pending acceptance work, unrun checks, schema migrations reviewers must apply, or environment limits. Write `None.` only if nothing applies. |
 
 <details>
-<summary>Example filled-in pull request</summary>
+<summary>Example filled-in pull request (`[FIX] Guard empty token submission on attendance check-in`)</summary>
 
 ```markdown
 ## Summary
 
-Adds student event registration so signed-in students can register for approved events and cancel existing registrations. This completes the core student participation step and enforces real-time seat updates on the Event Details page.
+Prevents blank attendance check-in submissions from triggering an ambiguous lookup on the organizer scanner screen and returns a clear validation message instead. This addresses a QA usability finding on mobile scanners without altering live route contracts.
 
-Closes #14
+Closes #42
 
 ## Changes
 
+- Fixed
+  - Trimmed and rejected empty `token` submissions in `AttendanceController.CheckIn` (`POST /Attendance/CheckIn`) with a `TempData["ErrorMessage"]` prompt and focus preserved on the scan input.
 - Added
-  - Student registration creation (`POST /Registrations/Create`), cancellation (`POST /Registrations/Cancel/{id}`), and personal list (`GET /Registrations/Mine`) in `RegistrationsController` and `Views/Registrations/`.
-  - Cryptographic `CheckInToken` generation per confirmed registration.
-  - Integration tests covering registration, seat decrement, duplicate rejection, cancellation, and cross-user denial.
-- Updated
-  - Enabled the live registration form button on `Views/Events/Details.cshtml` for authenticated students.
+  - NUnit integration test in `AttendanceTests` verifying empty token rejection preserves existing check-in counts.
 
 ## Testing & Verification
 
-- [x] `dotnet csharpier check .`: passed; 57 files checked, 0 diffs.
+- [x] `dotnet csharpier check .`: passed; zero formatting diffs.
 - [x] `dotnet build CCIScovery.sln --configuration Release /warnaserror`: passed; 0 warnings, 0 errors.
-- [x] `dotnet test CCIScovery.sln --no-build --configuration Release`: 56 tests passed.
+- [x] `dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal`: 270 tests passed under NUnit Adapter.
 - [x] `node scripts/verify-docs.mjs`: passed; 0 stubs, 0 broken links.
-- [x] Manual verification: Windows 11 + MSSQLLocalDB; registered as `student@cciscovery.local`, verified seats left dropped from 39 to 38, and verified a second submit showed a duplicate warning.
+- [x] Manual verification: Windows 11 + MSSQLLocalDB; submitted empty scanner form as `org.awscc@cciscovery.local` and confirmed the validation toast appeared with zero database writes.
 
 ## Additional Notes
 
-- No new EF Core migration is required; uses existing `Registrations` table and `UNIQUE (UserId, EventId)` index.
-- QR ticket rendering is deferred to the `Attendance` feature (#16).
+- No EF Core migration or configuration change is required.
 ```
 
 </details>

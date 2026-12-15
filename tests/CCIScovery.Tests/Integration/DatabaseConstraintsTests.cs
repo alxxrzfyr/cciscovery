@@ -8,12 +8,29 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CCIScovery.Tests.Integration;
 
 /// <summary>These tests prove the database engine itself rejects bad rows, not just application code.</summary>
-public sealed class DatabaseConstraintsTests(CCIScoveryWebApplicationFactory factory)
-    : IClassFixture<CCIScoveryWebApplicationFactory>
+[TestFixture]
+public sealed class DatabaseConstraintsTests : IDisposable
 {
+    private CCIScoveryWebApplicationFactory _factory = null!;
+
+    [OneTimeSetUp]
+    public void OneTimeSetUp() => _factory = new CCIScoveryWebApplicationFactory();
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown() => Dispose();
+
+    public void Dispose()
+    {
+        if (_factory is not null)
+        {
+            _factory.Dispose();
+            _factory = null!;
+        }
+    }
+
     private async Task<(int studentId, Event approvedWithRegistration, Event otherApproved)> LoadSeedAsync()
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var studentId = await db
             .Users.Where(u => u.Email == DemoDataSeeder.StudentEmail)
@@ -24,11 +41,11 @@ public sealed class DatabaseConstraintsTests(CCIScoveryWebApplicationFactory fac
         return (studentId, registered, other);
     }
 
-    [Fact]
+    [Test]
     public async Task Second_registration_for_same_user_and_event_is_rejected()
     {
         var (studentId, registered, _) = await LoadSeedAsync();
-        using var scope = factory.Services.CreateScope();
+        using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var before = await db.Registrations.CountAsync();
 
@@ -41,36 +58,36 @@ public sealed class DatabaseConstraintsTests(CCIScoveryWebApplicationFactory fac
             }
         );
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
 
-        using var verifyScope = factory.Services.CreateScope();
+        using var verifyScope = _factory.Services.CreateScope();
         var verify = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.Equal(before, await verify.Registrations.CountAsync());
+        Assert.That(await verify.Registrations.CountAsync(), Is.EqualTo(before));
     }
 
-    [Fact]
+    [Test]
     public async Task Second_bookmark_for_same_user_and_event_is_rejected()
     {
         var (studentId, _, other) = await LoadSeedAsync();
-        using (var firstScope = factory.Services.CreateScope())
+        using (var firstScope = _factory.Services.CreateScope())
         {
             var first = firstScope.ServiceProvider.GetRequiredService<AppDbContext>();
             first.Bookmarks.Add(new Bookmark { UserId = studentId, EventId = other.EventId });
             await first.SaveChangesAsync();
         }
 
-        using var secondScope = factory.Services.CreateScope();
+        using var secondScope = _factory.Services.CreateScope();
         var second = secondScope.ServiceProvider.GetRequiredService<AppDbContext>();
         second.Bookmarks.Add(new Bookmark { UserId = studentId, EventId = other.EventId });
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => second.SaveChangesAsync());
+        Assert.ThrowsAsync<DbUpdateException>(() => second.SaveChangesAsync());
     }
 
-    [Fact]
+    [Test]
     public async Task Duplicate_check_in_token_is_rejected()
     {
         var (studentId, registered, other) = await LoadSeedAsync();
-        using var scope = factory.Services.CreateScope();
+        using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var existingToken = await db
             .Registrations.Where(r => r.EventId == registered.EventId)
@@ -86,14 +103,14 @@ public sealed class DatabaseConstraintsTests(CCIScoveryWebApplicationFactory fac
             }
         );
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 
-    [Fact]
+    [Test]
     public async Task Registration_for_a_missing_event_is_rejected_by_the_foreign_key()
     {
         var (studentId, _, _) = await LoadSeedAsync();
-        using var scope = factory.Services.CreateScope();
+        using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         db.Registrations.Add(
@@ -105,19 +122,19 @@ public sealed class DatabaseConstraintsTests(CCIScoveryWebApplicationFactory fac
             }
         );
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 
-    [Fact]
+    [Test]
     public async Task Seed_data_contains_the_three_roles_and_a_pending_event_that_is_not_approved()
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        Assert.Equal(AppRoles.All.Length, await db.Roles.CountAsync());
-        Assert.Equal(
-            EventStatus.PendingApproval,
-            (await db.Events.SingleAsync(e => e.Title == DemoDataSeeder.PendingEventTitle)).Status
+        Assert.That(await db.Roles.CountAsync(), Is.EqualTo(AppRoles.All.Length));
+        Assert.That(
+            (await db.Events.SingleAsync(e => e.Title == DemoDataSeeder.PendingEventTitle)).Status,
+            Is.EqualTo(EventStatus.PendingApproval)
         );
     }
 }

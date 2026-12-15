@@ -4,47 +4,67 @@ using CCIScovery.Tests.Infrastructure;
 
 namespace CCIScovery.Tests.Integration;
 
-public sealed class HealthEndpointTests(CCIScoveryWebApplicationFactory factory)
-    : IClassFixture<CCIScoveryWebApplicationFactory>
+[TestFixture]
+public sealed class HealthEndpointTests : IDisposable
 {
-    [Fact]
+    private CCIScoveryWebApplicationFactory _factory = null!;
+
+    [OneTimeSetUp]
+    public void OneTimeSetUp() => _factory = new CCIScoveryWebApplicationFactory();
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown() => Dispose();
+
+    public void Dispose()
+    {
+        if (_factory is not null)
+        {
+            _factory.Dispose();
+            _factory = null!;
+        }
+    }
+
+    [Test]
     public async Task Health_returns_200_with_healthy_status_and_database_check()
     {
-        var client = factory.CreateNoRedirectClient();
+        var client = _factory.CreateNoRedirectClient();
 
         var response = await client.GetAsync("/health");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("Healthy", json.RootElement.GetProperty("status").GetString());
+        Assert.That(json.RootElement.GetProperty("status").GetString(), Is.EqualTo("Healthy"));
         var database = json
             .RootElement.GetProperty("checks")
             .EnumerateArray()
             .Single(c => c.GetProperty("name").GetString() == "database");
-        Assert.Equal("Healthy", database.GetProperty("status").GetString());
+        Assert.That(database.GetProperty("status").GetString(), Is.EqualTo("Healthy"));
     }
 
-    [Fact]
+    [Test]
     public async Task Responses_include_baseline_security_headers()
     {
-        var client = factory.CreateNoRedirectClient();
+        var client = _factory.CreateNoRedirectClient();
 
         var response = await client.GetAsync("/health");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
-        Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
-        Assert.Equal("none", response.Headers.GetValues("X-Permitted-Cross-Domain-Policies").Single());
-        Assert.Equal("strict-origin-when-cross-origin", response.Headers.GetValues("Referrer-Policy").Single());
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Headers.GetValues("X-Content-Type-Options").Single(), Is.EqualTo("nosniff"));
+        Assert.That(response.Headers.GetValues("X-Frame-Options").Single(), Is.EqualTo("DENY"));
+        Assert.That(response.Headers.GetValues("X-Permitted-Cross-Domain-Policies").Single(), Is.EqualTo("none"));
+        Assert.That(
+            response.Headers.GetValues("Referrer-Policy").Single(),
+            Is.EqualTo("strict-origin-when-cross-origin")
+        );
         var permissionsPolicy = response.Headers.GetValues("Permissions-Policy").Single();
-        Assert.Contains("camera=()", permissionsPolicy, StringComparison.Ordinal);
-        Assert.Contains("usb=()", permissionsPolicy, StringComparison.Ordinal);
-        Assert.DoesNotContain("browsing-topics", permissionsPolicy, StringComparison.Ordinal);
-        Assert.False(response.Headers.Contains("Server"));
-        Assert.False(response.Headers.Contains("X-Powered-By"));
+        Assert.That(permissionsPolicy, Does.Contain("camera=()"));
+        Assert.That(permissionsPolicy, Does.Contain("usb=()"));
+        Assert.That(permissionsPolicy, Does.Not.Contain("browsing-topics"));
+        Assert.That(response.Headers.Contains("Server"), Is.False);
+        Assert.That(response.Headers.Contains("X-Powered-By"), Is.False);
         var csp = response.Headers.GetValues("Content-Security-Policy").Single();
-        Assert.Contains("frame-src 'none'", csp, StringComparison.Ordinal);
-        Assert.Contains("worker-src 'none'", csp, StringComparison.Ordinal);
-        Assert.Contains("connect-src 'self'", csp, StringComparison.Ordinal);
+        Assert.That(csp, Does.Contain("frame-src 'none'"));
+        Assert.That(csp, Does.Contain("worker-src 'none'"));
+        Assert.That(csp, Does.Contain("connect-src 'self'"));
     }
 }

@@ -1,57 +1,48 @@
 # MVC Development Guide
 
-CCIScovery uses a standard **ASP.NET Core MVC** folder layout under `src/CCIScovery.Web/`:
+> **At a Glance:** CCIScovery uses standard **ASP.NET Core MVC (`.NET 10 LTS / C# 14`)** under `src/CCIScovery.Web/` with `AppDbContext` used directly in `sealed` controllers (no repositories, services, or MediatR). All core feature slices are **live on `dev`**. New backend/frontend changes use `polish/*` or `fix/*` branches off `dev`, preserve existing contracts in [`feature-contracts.md`](feature-contracts.md), and are verified by **270 NUnit 4 tests** (`50` Unit + `220` Integration).
 
-- `Models/` — EF Core domain entities, `Enums/`, and `ViewModels/`
-- `Controllers/` — MVC controllers handling routing, authorization, queries, and commands
-- `Views/` — Razor `.cshtml` views organized by controller (`Views/<Controller>/<Action>.cshtml`) and `Views/Shared/`
-- `Data/` — `AppDbContext`, EF Core migrations, `DatabaseInitializer`, and `DemoDataSeeder`
-- `Helpers/` — Cross-cutting helpers (`EventCapacityCalculator`, `ScheduleConflictDetector`, `PhilippineTime`, `EnumExtensions`, `BlobUploadStore`, `PosterStorage`, `ProfileImages`, `LiveUpdateTracker`, options, middleware, health/logging helpers)
+| Folder (`src/CCIScovery.Web/`) | Owns | Key Rule |
+| --- | --- | --- |
+| `Controllers/` | Routing, authorization, queries, commands (`EventsController`, `AuthController`, `RegistrationsController`, `BookmarksController`, `AttendanceController`, `OrganizationsController`, `AdminController`, `ProfileController`, `LiveController`, `InfoController`, `ErrorController`) | Mark `sealed`; use `AppDbContext` directly; pass `CancellationToken` |
+| `Models/` | EF Core domain entities (`ApplicationUser`, `Organization`, `Event`, `Registration`, `Bookmark`), `Enums/`, and `ViewModels/` | Entities have zero HTTP/MVC dependencies; ViewModels are `sealed` |
+| `Views/` | Razor `.cshtml` views (`Views/<Controller>/<Action>.cshtml`) and `Views/Shared/` | Preserve `@model`, `asp-action`, `asp-for`/`name`, `TempData` keys, and antiforgery |
+| `Data/` | `AppDbContext`, `Migrations/`, `DatabaseInitializer`, `DemoDataSeeder` | 5-table schema locked; coordinate edits with Alex Berin & Charles Galano |
+| `Helpers/` | `EventCapacityCalculator`, `ScheduleConflictDetector`, `PhilippineTime`, `EnumExtensions`, `BlobUploadStore`, `PosterStorage`, `ProfileImages`, `LiveUpdateTracker`, options, middleware, health/logging helpers | Pure domain logic or cross-cutting helpers only |
 
-## Reference feature: `EventsController`
+---
 
-Study `src/CCIScovery.Web/Controllers/EventsController.cs`, `src/CCIScovery.Web/Models/ViewModels/EventViewModels.cs`, and `src/CCIScovery.Web/Views/Events/` before building a new feature:
+## Reference Pattern: `EventsController`
 
-- `EventsController.cs`: Thin MVC controller using `AppDbContext` (`AsNoTracking()` for reads), SQL projections (no N+1 queries), and `TimeProvider`.
+Study `src/CCIScovery.Web/Controllers/EventsController.cs`, `src/CCIScovery.Web/Models/ViewModels/EventViewModels.cs`, and `src/CCIScovery.Web/Views/Events/` before changing or extending any MVC feature:
+
+- `EventsController.cs`: Thin `sealed` MVC controller using `AppDbContext` (`AsNoTracking()` for reads), SQL projections (no N+1 loops), bounded pagination (`PageSize = 12`), and `TimeProvider`.
 - `Helpers/EventCapacityCalculator.cs`: Pure static domain logic that is cheap to unit test without a database.
-- `Models/ViewModels/EventViewModels.cs`: Immutable view models and search criteria (using C# 14 `field` normalization where appropriate).
-- `Views/Events/Index.cshtml` and `Details.cshtml`: Razor views resolved automatically by ASP.NET Core MVC.
+- `Models/ViewModels/EventViewModels.cs`: Immutable `sealed` view models and search criteria (using C# 14 `field` normalization where appropriate).
+- `Views/Events/Index.cshtml` and `Details.cshtml`: Strongly-typed Razor views resolved automatically by ASP.NET Core MVC.
 
-## 2-stage workflow and guardrails
+---
 
-CCIScovery splits delivery into **Stage 1 (Backend Tracks A & B)** and **Stage 2 (Frontend UI)** under strict scope rules:
+## Making a Polish or Bug Fix Change (Current Phase)
 
-1. **Check your Task ID and allowlist first:** Read [`docs/roadmap.md`](roadmap.md) and [`docs/feature-contracts.md`](feature-contracts.md) for your assigned Task ID (`BE-L1..L5` for Levy Delos Reyes, `BE-C1..C5` for Charles Galano, `FE-A1..A6` for Alex Berin) and edit **only** the files allowed for that task.
-2. **One Task ID = One Branch = One PR:** Never combine multiple Task IDs into one branch or PR. Stop once that single task's acceptance criteria and all 5 checks pass.
-3. **Anti-overengineering rule:** Use `AppDbContext` directly inside `sealed` controllers, copying `EventsController.cs`. Never add `Services/`, `Repositories/`, `Interfaces/`, `DTOs/`, MediatR, AutoMapper, FluentValidation, or unapproved NuGet packages.
-4. **Standard `TempData` flash keys:** Always use `TempData["SuccessMessage"]`, `TempData["ErrorMessage"]`, and `TempData["InfoMessage"]` so shared layout alerts work uniformly across backend placeholders and polished UI views.
-5. **Minimal unstyled view rule (Backend Stage 1 — Levy & Charles):**
-   - Backend developers write minimal, unstyled functional `.cshtml` views using bare semantic HTML (`<h1>`, `<p>`, `<table>`, `<form>`, `<label>`, `<input>`, `<button>`) with exact `@model`, `asp-action`, `asp-for`/`name`, and antiforgery bindings so `return View(model)` and `WebApplicationFactory` integration tests pass.
-   - Backend developers must **never** add `<style>` blocks, inline `style="..."`, custom CSS classes, or custom JS, and must **never** touch `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`, or `Views/Auth/`.
-   - Keep Track A (Levy: `Registrations`, `Bookmarks`, `Attendance`) and Track B (Charles: `Organizations`, `Admin`, schema evolution coordinated with Alex Berin) strictly separated. Levy never modifies `Models/` entities or `Data/Migrations/`.
-6. **Frontend UI polish rule (Stage 2 — Alex Berin):**
-   - Alex styles or replaces placeholder Razor views in a Stage 2 `feat/ui-<feature>` PR using the finalized UI concepts while preserving every backend `@model`, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery token.
-
-## Adding a new feature (step by step)
-
-1. **Read the roadmap and feature contract first:** Check [`docs/roadmap.md`](roadmap.md) for your Task ID and file allowlist, and [`docs/feature-contracts.md`](feature-contracts.md) for your target area (`Registrations`, `Bookmarks`, `Attendance`, `Organizations`, or `Admin`).
-2. **Create one branch per Task ID** from `dev`: `git checkout -b feat/<feature>-<short-description>` (or `feat/ui-<feature>` for Stage 2 UI PRs).
-3. **Add view models and controller actions (Stage 1):**
-   - Place view models in `src/CCIScovery.Web/Models/ViewModels/` and controllers in `src/CCIScovery.Web/Controllers/`.
-   - Mark concrete controllers and view models `sealed`.
-   - Use `AppDbContext` directly (no services/repositories/DTO abstractions) and pass `CancellationToken` through every async EF Core call.
-   - Use `[LoggerMessage]` partial methods for structured logs; never log emails, passwords, or student numbers.
-4. **Enforce security on every action:**
-   - Apply `[Authorize(Policy = AppPolicies.<Policy>)]` at controller or action level.
+1. **Read context & state Pre-Flight Gate:** Check [`../AGENTS.md`](../AGENTS.md), [`roadmap.md`](roadmap.md), and [`feature-contracts.md`](feature-contracts.md) for your target area.
+2. **Branch fresh from `dev`:** Run `git checkout -b polish/<short-name>` or `git checkout -b fix/<short-name>`. Never checkout or reuse archived `feat/be-*` or `feat/fe-*` branches.
+3. **Keep architecture lean (Anti-Overengineering Rule):**
+   - Use `AppDbContext` directly inside `sealed` controllers. Never add `Services/`, `Repositories/`, `Interfaces/`, `DTOs/`, `MediatR`, `AutoMapper`, `FluentValidation`, or unapproved NuGet packages.
+   - Do not add columns, tables, or EF Core migrations without explicit approval from Charles Galano and Alex Berin.
+4. **Enforce security, logging & culture rules:**
+   - Apply `[Authorize(Policy = AppPolicies.<Policy>)]` on every non-public controller or action.
    - Apply `[ValidateAntiForgeryToken]` on every `POST` action.
-   - Re-verify record ownership on every mutation (for example a student can only cancel their own registration; an organizer can only edit their own organization's events).
-5. **Add minimal functional Razor views in `Views/<Controller>/` (Stage 1):**
-   - Place `<Action>.cshtml` directly in `src/CCIScovery.Web/Views/<Controller>/`. `Views/_ViewImports.cshtml` and `Views/_ViewStart.cshtml` automatically supply TagHelpers, shared namespaces, and `_Layout.cshtml`.
-   - Keep backend placeholder views bare semantic HTML with exact form/route bindings and standard `TempData` flash keys; defer styling and layout polish to Alex's Stage 2 `feat/ui-<feature>` PR.
-6. **Write real unit and integration tests:**
-   - Pure rules go under `tests/CCIScovery.Tests/Unit/`.
-   - Full HTTP + SQLite relational behavior (happy path, wrong role, missing antiforgery token, duplicate/invalid input) goes under `tests/CCIScovery.Tests/Integration/`.
-7. **Format and verify before opening a PR:**
+   - Re-verify record ownership on every mutation (for example, a student cancels only their own registration; an organizer edits only their own `OrganizationId`'s events).
+   - Guard redirects with `Url.IsLocalUrl(...)` and external URLs with `Uri.TryCreate(..., UriKind.Absolute)` + `Uri.UriSchemeHttps`.
+   - Use `[LoggerMessage]` partial methods (`CA1848`), pass `CultureInfo.InvariantCulture` (`CA1305`), and never log emails, passwords, student numbers, or secrets.
+5. **Preserve live contracts & standard `TempData` keys:**
+   - Keep `@model`, `asp-action`, `asp-for`/`name`, and antiforgery bindings intact when editing views or controller actions.
+   - Always use `TempData["SuccessMessage"]`, `TempData["ErrorMessage"]`, and `TempData["InfoMessage"]` so `_FlashToasts.cshtml` renders notifications uniformly.
+6. **Update or add NUnit 4 tests:**
+   - Pure domain rules go in `tests/CCIScovery.Tests/Unit/` using explicit Arrange-Act-Assert blocks.
+   - End-to-end HTTP + relational SQLite (`WebApplicationFactory`) behavior (happy path, wrong role, missing antiforgery token, duplicate/invalid input) goes in `tests/CCIScovery.Tests/Integration/`.
+7. **Format and verify all 5 gates before opening a PR:**
    ```powershell
    dotnet csharpier format .
    dotnet csharpier check .
@@ -59,3 +50,13 @@ CCIScovery splits delivery into **Stage 1 (Backend Tracks A & B)** and **Stage 2
    dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
    node scripts/verify-docs.mjs
    ```
+
+---
+
+## Historical Context: 2-Stage Delivery Model (Completed in `dev`)
+
+> [!NOTE]
+> Core feature tasks (`BE-L1..L5`, `BE-C1..C5`, `FE-A1..A6`) are **complete and merged into `dev`**. This section documents the historical delivery split that shaped the codebase; do **not** revert styled Razor views to unstyled HTML or open new `feat/*` branches.
+
+- **Stage 1 — Backend Tracks A & B (Levy Delos Reyes & Charles Galano):** Delivered `sealed` controllers, ViewModels, pure helpers, minimal semantic HTML Razor views (locking `@model`, routes, form inputs, `TempData` keys, and antiforgery), and NUnit integration tests. Track A (`Registrations`, `Bookmarks`, `Attendance`) and Track B (`Organizations`, `Admin`, schema evolution coordinated with Alex Berin) stayed strictly isolated.
+- **Stage 2 — Frontend UI (Alex Berin):** Styled and replaced the minimal Stage 1 placeholders under `FE-A1..A6` using modular CSS (`wwwroot/css/`), vanilla JS (`wwwroot/js/`), and shared partials (`Views/Shared/`) while keeping every backend contract and integration test green.

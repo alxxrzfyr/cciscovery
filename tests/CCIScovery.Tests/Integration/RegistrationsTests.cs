@@ -8,21 +8,38 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CCIScovery.Tests.Integration;
 
-public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
-    : IClassFixture<CCIScoveryWebApplicationFactory>
+[TestFixture]
+public sealed class RegistrationsTests : IDisposable
 {
-    [Fact]
+    private CCIScoveryWebApplicationFactory _factory = null!;
+
+    [OneTimeSetUp]
+    public void OneTimeSetUp() => _factory = new CCIScoveryWebApplicationFactory();
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown() => Dispose();
+
+    public void Dispose()
+    {
+        if (_factory is not null)
+        {
+            _factory.Dispose();
+            _factory = null!;
+        }
+    }
+
+    [Test]
     public async Task Mine_requires_a_student_and_shows_only_their_approved_event_registrations()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
         var anonymous = isolated.CreateNoRedirectClient();
         var redirect = await anonymous.GetAsync("/Registrations/Mine");
-        Assert.Contains("/Auth/Login", redirect.Headers.Location!.OriginalString);
+        Assert.That(redirect.Headers.Location!.OriginalString, Does.Contain("/Auth/Login"));
 
         var organizer = isolated.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
         redirect = await organizer.GetAsync("/Registrations/Mine");
-        Assert.Contains("/Auth/AccessDenied", redirect.Headers.Location!.OriginalString);
+        Assert.That(redirect.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
 
         var student = isolated.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
@@ -48,12 +65,12 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
             await db.SaveChangesAsync();
         }
         var response = await student.GetAsync("/Registrations/Mine");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("AWS Cloud Practitioner Study Jam", html);
-        Assert.Contains("Cancel registration", html);
-        Assert.Contains("__RequestVerificationToken", html);
-        Assert.DoesNotContain(DemoDataSeeder.PendingEventTitle, html);
+        Assert.That(html, Does.Contain("AWS Cloud Practitioner Study Jam"));
+        Assert.That(html, Does.Contain("Cancel registration"));
+        Assert.That(html, Does.Contain("__RequestVerificationToken"));
+        Assert.That(html, Does.Not.Contain(DemoDataSeeder.PendingEventTitle));
 
         var emptyStudent = isolated.CreateNoRedirectClient();
         await emptyStudent.PostFormAsync(
@@ -69,11 +86,11 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
             "/Auth/Register"
         );
         var emptyHtml = await emptyStudent.GetStringAsync("/Registrations/Mine");
-        Assert.Contains("You have no registrations.", emptyHtml);
-        Assert.DoesNotContain("AWS Cloud Practitioner Study Jam", emptyHtml);
+        Assert.That(emptyHtml, Does.Contain("You have no registrations."));
+        Assert.That(emptyHtml, Does.Not.Contain("AWS Cloud Practitioner Study Jam"));
     }
 
-    [Fact]
+    [Test]
     public async Task Mine_paginates_all_approved_registrations()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -117,16 +134,16 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         }
 
         var first = await client.GetStringAsync("/Registrations/Mine");
-        Assert.Contains("Page 1 of 2", first);
-        Assert.Contains("Next", first);
-        Assert.DoesNotContain("Pagination event 10", first);
+        Assert.That(first, Does.Contain("Page 1 of 2"));
+        Assert.That(first, Does.Contain("Next"));
+        Assert.That(first, Does.Not.Contain("Pagination event 10"));
         var second = await client.GetStringAsync("/Registrations/Mine?page=2");
-        Assert.Contains("Page 2 of 2", second);
-        Assert.Contains("Previous", second);
-        Assert.Contains("Pagination event 10", second);
+        Assert.That(second, Does.Contain("Page 2 of 2"));
+        Assert.That(second, Does.Contain("Previous"));
+        Assert.That(second, Does.Contain("Pagination event 10"));
     }
 
-    [Fact]
+    [Test]
     public async Task Details_status_is_scoped_to_the_signed_in_student_and_excludes_cancelled_registrations()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -153,33 +170,33 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         var student = isolated.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         var registeredHtml = await student.GetStringAsync(detailsUrl);
-        Assert.Contains("Cancel registration", registeredHtml);
-        Assert.Contains($"/Registrations/Cancel/{registrationId}", registeredHtml);
-        Assert.DoesNotContain("Register for this event", registeredHtml);
+        Assert.That(registeredHtml, Does.Contain("Cancel registration"));
+        Assert.That(registeredHtml, Does.Contain($"/Registrations/Cancel/{registrationId}"));
+        Assert.That(registeredHtml, Does.Not.Contain("Register for this event"));
 
         var cancelled = await student.PostFormAsync(
             $"/Registrations/Cancel/{registrationId}",
             new Dictionary<string, string>(),
             detailsUrl
         );
-        Assert.Equal(HttpStatusCode.Redirect, cancelled.StatusCode);
+        Assert.That(cancelled.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         var afterCancelHtml = await student.GetStringAsync(detailsUrl);
-        Assert.Contains("Register for this event", afterCancelHtml);
-        Assert.Contains("/Registrations/Create", afterCancelHtml);
-        Assert.DoesNotContain("Cancel registration", afterCancelHtml);
+        Assert.That(afterCancelHtml, Does.Contain("Register for this event"));
+        Assert.That(afterCancelHtml, Does.Contain("/Registrations/Create"));
+        Assert.That(afterCancelHtml, Does.Not.Contain("Cancel registration"));
 
         var organizer = isolated.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
         var organizerDetails = await organizer.GetAsync(detailsUrl);
-        Assert.Equal(HttpStatusCode.Redirect, organizerDetails.StatusCode);
-        Assert.Contains("/Auth/AccessDenied", organizerDetails.Headers.Location!.OriginalString);
+        Assert.That(organizerDetails.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(organizerDetails.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
 
         var anonymousHtml = await isolated.CreateNoRedirectClient().GetStringAsync(detailsUrl);
-        Assert.Contains("Sign in to register", anonymousHtml);
+        Assert.That(anonymousHtml, Does.Contain("Sign in to register"));
     }
 
-    [Fact]
+    [Test]
     public async Task Details_hides_cancel_button_and_shows_checked_in_after_attendance_is_recorded()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -206,14 +223,14 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
 
         using var response = await student.GetAsync($"/Events/Details/{eventId}");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Checked in", html);
-        Assert.DoesNotContain("Cancel registration", html);
-        Assert.DoesNotContain($"/Registrations/Cancel/{registrationId}", html);
+        Assert.That(html, Does.Contain("Checked in"));
+        Assert.That(html, Does.Not.Contain("Cancel registration"));
+        Assert.That(html, Does.Not.Contain($"/Registrations/Cancel/{registrationId}"));
     }
 
-    [Fact]
+    [Test]
     public async Task Full_and_expired_events_are_rejected_and_external_return_urls_are_not_followed()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -245,22 +262,22 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
                 },
                 "/Events"
             );
-            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-            Assert.Equal($"/Events/Details/{eventId}", response.Headers.Location!.OriginalString);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(response.Headers.Location!.OriginalString, Is.EqualTo($"/Events/Details/{eventId}"));
         }
 
         using var verification = isolated.Services.CreateScope();
         var database = verification.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.Equal(
-            1,
+        Assert.That(
             await database.Registrations.CountAsync(r =>
                 r.EventId == fullId && r.Status == RegistrationStatus.Confirmed
-            )
+            ),
+            Is.EqualTo(1)
         );
-        Assert.False(await database.Registrations.AnyAsync(r => r.EventId == expiredId));
+        Assert.That(await database.Registrations.AnyAsync(r => r.EventId == expiredId), Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task Student_can_register_cancel_and_reactivate_without_duplicate_rows()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -281,7 +298,7 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
             ["eventId"] = eventId.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
         var created = await client.PostFormAsync("/Registrations/Create", fields, "/Events");
-        Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         int registrationId;
         string originalToken;
         using (var scope = isolated.Services.CreateScope())
@@ -290,15 +307,15 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
             var registration = await db.Registrations.SingleAsync(r => r.EventId == eventId);
             registrationId = registration.RegistrationId;
             originalToken = registration.CheckInToken;
-            Assert.Equal(32, originalToken.Length);
-            Assert.Equal(RegistrationStatus.Confirmed, registration.Status);
+            Assert.That(originalToken.Length, Is.EqualTo(32));
+            Assert.That(registration.Status, Is.EqualTo(RegistrationStatus.Confirmed));
         }
 
         await client.PostFormAsync("/Registrations/Create", fields, "/Events");
         using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            Assert.Equal(1, await db.Registrations.CountAsync(r => r.EventId == eventId));
+            Assert.That(await db.Registrations.CountAsync(r => r.EventId == eventId), Is.EqualTo(1));
         }
 
         var cancelled = await client.PostFormAsync(
@@ -306,12 +323,12 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
             new Dictionary<string, string>(),
             "/Events"
         );
-        Assert.Equal(HttpStatusCode.Redirect, cancelled.StatusCode);
+        Assert.That(cancelled.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var registration = await db.Registrations.SingleAsync(r => r.RegistrationId == registrationId);
-            Assert.Equal(RegistrationStatus.Cancelled, registration.Status);
+            Assert.That(registration.Status, Is.EqualTo(RegistrationStatus.Cancelled));
             registration.AttendanceStatus = AttendanceStatus.Present;
             registration.CheckedInAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync();
@@ -322,40 +339,40 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var registration = await db.Registrations.SingleAsync(r => r.EventId == eventId);
-            Assert.Equal(registrationId, registration.RegistrationId);
-            Assert.Equal(RegistrationStatus.Confirmed, registration.Status);
-            Assert.Equal(AttendanceStatus.Pending, registration.AttendanceStatus);
-            Assert.Null(registration.CheckedInAtUtc);
-            Assert.NotEqual(originalToken, registration.CheckInToken);
+            Assert.That(registration.RegistrationId, Is.EqualTo(registrationId));
+            Assert.That(registration.Status, Is.EqualTo(RegistrationStatus.Confirmed));
+            Assert.That(registration.AttendanceStatus, Is.EqualTo(AttendanceStatus.Pending));
+            Assert.That(registration.CheckedInAtUtc, Is.Null);
+            Assert.That(registration.CheckInToken, Is.Not.EqualTo(originalToken));
         }
     }
 
-    [Fact]
+    [Test]
     public async Task Posts_require_student_authorization_and_antiforgery()
     {
-        var anonymous = factory.CreateNoRedirectClient();
+        var anonymous = _factory.CreateNoRedirectClient();
         var fields = new Dictionary<string, string> { ["eventId"] = "1" };
         var response = await anonymous.PostFormAsync("/Registrations/Create", fields);
-        Assert.Contains("/Auth/Login", response.Headers.Location!.OriginalString);
+        Assert.That(response.Headers.Location!.OriginalString, Does.Contain("/Auth/Login"));
 
-        var student = factory.CreateNoRedirectClient();
+        var student = _factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
-        Assert.Equal(
-            HttpStatusCode.BadRequest,
-            (await student.PostFormAsync("/Registrations/Create", fields)).StatusCode
+        Assert.That(
+            (await student.PostFormAsync("/Registrations/Create", fields)).StatusCode,
+            Is.EqualTo(HttpStatusCode.BadRequest)
         );
-        Assert.Equal(
-            HttpStatusCode.BadRequest,
-            (await student.PostFormAsync("/Registrations/Cancel/1", fields)).StatusCode
+        Assert.That(
+            (await student.PostFormAsync("/Registrations/Cancel/1", fields)).StatusCode,
+            Is.EqualTo(HttpStatusCode.BadRequest)
         );
 
-        var organizer = factory.CreateNoRedirectClient();
+        var organizer = _factory.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
         response = await organizer.PostFormAsync("/Registrations/Create", fields, "/Organizations/Manage");
-        Assert.Contains("/Auth/AccessDenied", response.Headers.Location!.OriginalString);
+        Assert.That(response.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
     }
 
-    [Fact]
+    [Test]
     public async Task Invalid_events_and_other_students_registration_are_inaccessible()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
@@ -383,19 +400,19 @@ public sealed class RegistrationsTests(CCIScoveryWebApplicationFactory factory)
         {
             ["eventId"] = pendingId.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
-        Assert.Equal(
-            HttpStatusCode.NotFound,
-            (await client.PostFormAsync("/Registrations/Create", fields, "/Events")).StatusCode
+        Assert.That(
+            (await client.PostFormAsync("/Registrations/Create", fields, "/Events")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
         );
-        Assert.Equal(
-            HttpStatusCode.NotFound,
+        Assert.That(
             (
                 await client.PostFormAsync(
                     $"/Registrations/Cancel/{otherRegistrationId}",
                     new Dictionary<string, string>(),
                     "/Events"
                 )
-            ).StatusCode
+            ).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
         );
     }
 }
