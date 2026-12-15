@@ -276,11 +276,13 @@ node scripts/verify-docs.mjs
 
 The PUP CCIS AppDev Group developed CCIScovery for **COMP 019 (Applications Development and Emerging Technologies)**:
 
-- **Alex Berin** (`@alxxrzfyr`) — Scrum Master and Frontend Lead: Razor user interface and design system, shared application shell, CI/CD pipelines, pull request reviews, and release coordination.
-- **Levy Delos Reyes** — Backend Developer (Track A): Student registrations, bookmarks, conflict-checked personal schedule, and QR attendance logic.
-- **Charles Galano** — Backend Developer (Track B and Cloud/Database): Organization and administrator workspaces, SQL Server schema evolution, and Azure SQL and App Service setup.
-- **Xander Rodriguez** — Business Analyst and Documentation: Requirements documentation, user stories, narrative alignment, and COMP 019 final report.
-- **Charlotte Almieda** — QA Tester and Usability: Finals verification matrix, student usability testing, and defect reports.
+| Name | Role | Contributions |
+| --- | --- | --- |
+| **Alex Berin** | Project Coordinator & Frontend Lead | Razor UI and design system, shared application shell, CI/CD pipelines, pull request reviews, and release coordination |
+| **Levy Delos Reyes** | Backend Developer (Track A) | Student registrations, bookmarks, conflict-checked personal schedule, and QR attendance logic |
+| **Charles Galano** | Backend Developer (Track B & Cloud/Database) | Organization and administrator workspaces, SQL Server schema evolution, and Azure SQL and App Service setup |
+| **Xander Rodriguez** | Business Analyst & Documentation | Requirements documentation, user stories, narrative alignment, and COMP 019 final report |
+| **Charlotte Almieda** | QA Tester & Usability | Finals verification matrix, student usability testing, and defect reports |
 
 <br>
 

@@ -1,4 +1,4 @@
-# COMP 019 Rubric Mapping
+# COMP 019 Concept Mapping
 
 > **At a Glance — COMP 019 Sections I–VII Quick Index**
 >
@@ -9,12 +9,12 @@
 > | **Section III** | OOP & SOLID Principles | `Helpers/`, `Data/AppDbContext.cs`, `Data/DatabaseInitializer.cs`, `Controllers/` |
 > | **Section IV** | Database Design & EF Core Code-First Migrations | [`database-schema.md`](database-schema.md), `Data/AppDbContext.cs`, `Data/Migrations/` (3 migrations) |
 > | **Section V** | Version Control (Git), PR Governance & CI/CD | [`git-and-pr-guide.md`](git-and-pr-guide.md), [`CONTRIBUTING.md`](../CONTRIBUTING.md), `.github/workflows/ci.yml`, `deploy-azure.yml` |
-> | **Section VI** | Quality Assurance, NUnit 4 AAA Testing & Visual Studio Test Explorer | [`qa-test-plan.md`](qa-test-plan.md), [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md) (**270** NUnit 4 tests: **50** Unit + **220** Integration), [ADR 0006](decisions/0006-nunit-test-framework.md) |
+> | **Section VI** | Quality Assurance & Automated Testing | [`qa-test-plan.md`](qa-test-plan.md), [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md) (**270** NUnit 4 tests: **50** Unit + **220** Integration), [ADR 0006](decisions/0006-nunit-test-framework.md) |
 > | **Section VII** | Security Hardening, Cloud Deployment & Operations | [`runbook.md`](runbook.md), [`azure-deployment.md`](azure-deployment.md), `Program.cs`, `Helpers/BlobUploadStore.cs`, `SecurityHeadersMiddleware.cs` |
 
 ---
 
-COMP 019 (*Applications Development and Emerging Technologies*) requires the final project documentation report (`DOC-X1`, `DOC-X2`) to map course concepts directly to the live codebase. Use Sections I–VII below when assembling and verifying the submission PDF.
+COMP 019 (*Applications Development and Emerging Technologies*) requires the final project documentation report (`DOC-X1`, `DOC-X2`) to map course concepts directly to the live codebase. Use Sections I–VII below as a reference when assembling the submission PDF.
 
 ## Section I: Software Development Life Cycle (SDLC)
 
@@ -75,9 +75,9 @@ CCIScovery follows standard ASP.NET Core MVC folder conventions ([ADR 0004](deci
 
 ---
 
-## Section VI: Quality Assurance, NUnit 4 AAA Testing & Visual Studio Test Explorer
+## Section VI: Quality Assurance & Automated Testing
 
-- **Framework & Visual Studio Integration ([ADR 0006](decisions/0006-nunit-test-framework.md)):** NUnit 4 (`NUnit`, `NUnit3TestAdapter`, `NUnit.Analyzers` in `tests/CCIScovery.Tests/CCIScovery.Tests.csproj`), using the **Arrange-Act-Assert (AAA)** pattern and directly discoverable/executable in **Visual Studio Test Explorer** as well as via `dotnet test`.
+- **Test Suite ([ADR 0006](decisions/0006-nunit-test-framework.md)):** NUnit 4 (`NUnit`, `NUnit3TestAdapter`, `NUnit.Analyzers`) following the Arrange-Act-Assert (AAA) pattern, runnable via Visual Studio Test Explorer or `dotnet test`.
 - **NUnit 4 Patterns Used Across the 270 Tests:**
   - `[assembly: Parallelizable(ParallelScope.Fixtures)]` in [`tests/CCIScovery.Tests/TestAssembly.cs`](../tests/CCIScovery.Tests/TestAssembly.cs) for parallel fixture execution.
   - `[TestFixture]`, `[Test]`, `[TestCase]`, `[TestCaseSource]` (e.g., `ModelAndHelperTests.cs`, `PosterUploadTests.cs`), and `[OneTimeSetUp]` / `[OneTimeTearDown]` + `IDisposable` for shared `WebApplicationFactory` hosts.

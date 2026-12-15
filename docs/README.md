@@ -11,7 +11,7 @@
 | **AI Coding Agents** | [`AGENTS.md`](../AGENTS.md) (rules, invariants, 5-command gate) | [`feature-contracts.md`](feature-contracts.md) → [`mvc-development-guide.md`](mvc-development-guide.md) → [`roadmap.md`](roadmap.md) |
 | **Developers (Polish / Fixes)** | [`CONTRIBUTING.md`](../CONTRIBUTING.md) (branch fresh from `dev`) | [`runbook.md`](runbook.md) → [`frontend-ui-guide.md`](frontend-ui-guide.md) → [`git-and-pr-guide.md`](git-and-pr-guide.md) |
 | **Cloud Deployers** | [`azure-deployment.md`](azure-deployment.md) (App Service, Azure SQL, Blob Storage LRS Hot, LocalDB fallback) | [`database-schema.md`](database-schema.md) → [`runbook.md`](runbook.md) |
-| **QA & COMP 019 Evaluators** | [`qa-test-plan.md`](qa-test-plan.md) (Criteria for Finals & usability script) | [`comp019-mapping.md`](comp019-mapping.md) → [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md) → [`roadmap.md`](roadmap.md) |
+| **QA & Course Documentation** | [`qa-test-plan.md`](qa-test-plan.md) (Criteria for Finals & usability script) | [`comp019-mapping.md`](comp019-mapping.md) → [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md) → [`roadmap.md`](roadmap.md) |
 
 ---
 
@@ -38,11 +38,11 @@
 - **[Team Workflow](team-workflow.md):** Canonical 5-member roster, repository ownership, PR review rules, and the Nov 22 – Dec 15, 2026 schedule.
 - **[Development Roadmap](roadmap.md):** Completed engineering slices (`DB-C0`, `BE-L1..L5`, `BE-C1..C5`, `FE-A1..A6`), active QA/Docs tasks (`QA-CH1..CH2`, `DOC-X1..X2`), and post-implementation agent prompt template.
 
-### 4. QA, Testing & COMP 019 Rubric
+### 4. QA, Testing & Course Mapping
 
 - **[QA Test Plan](qa-test-plan.md):** Criteria for Finals verification matrix, 5-participant student usability test protocol, and automated NUnit 4 test execution.
 - **[Test Suite Guide (`tests/CCIScovery.Tests/README.md`)](../tests/CCIScovery.Tests/README.md):** NUnit 4 conventions (`[TestFixture]`, `[Test]`, `[TestCase]`, `[OneTimeSetUp]`/`[OneTimeTearDown]`), Arrange-Act-Assert unit tests, and SQLite `WebApplicationFactory` integration tests (270 total tests).
-- **[COMP 019 Rubric Mapping](comp019-mapping.md):** Explicit mapping of COMP 019 rubric sections (SDLC, MVC, SOLID Principles, Git, QA & NUnit 4 Testing) to concrete repository files and types.
+- **[COMP 019 Concept Mapping](comp019-mapping.md):** Explicit mapping of COMP 019 course concepts (SDLC, MVC, SOLID Principles, Git, QA & NUnit 4 Testing) to concrete repository files and types.
 
 ### 5. Architecture Decision Records (`docs/decisions/`)
 

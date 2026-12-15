@@ -620,15 +620,13 @@ public sealed class AdminTests
         Assert.That(detailsHtml, Does.Contain("AE Past Approved"));
         Assert.That(detailsHtml, Does.Contain("Event used to verify the administrator approved events view."));
         Assert.That(
-            all.IndexOf(DemoDataSeeder.FullEventTitle, StringComparison.Ordinal)
-                < all.IndexOf("AE Past Approved", StringComparison.Ordinal),
-            Is.True,
+            all.IndexOf(DemoDataSeeder.FullEventTitle, StringComparison.Ordinal),
+            Is.LessThan(all.IndexOf("AE Past Approved", StringComparison.Ordinal)),
             "Upcoming approved events should be listed before past ones."
         );
         Assert.That(
-            all.IndexOf("AE Past Approved", StringComparison.Ordinal)
-                < all.IndexOf("AE Older Past Approved", StringComparison.Ordinal),
-            Is.True,
+            all.IndexOf("AE Past Approved", StringComparison.Ordinal),
+            Is.LessThan(all.IndexOf("AE Older Past Approved", StringComparison.Ordinal)),
             "Past events should be listed most recent first."
         );
         foreach (var html in new[] { allExplicit, unknownScope })

@@ -96,11 +96,11 @@ public sealed class LiveUpdatesTests
 
             // Student SSE stream receives the live push immediately without polling.
             var pushedFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
-            Assert.That(pushedFrame.Version > initialFrame.Version, Is.True);
+            Assert.That(pushedFrame.Version, Is.GreaterThan(initialFrame.Version));
 
             // Organization live version also bumped immediately, and public discovery already shows the event.
             var orgAfter = await GetVersionAsync(organizer);
-            Assert.That(orgAfter.Version > orgBefore.Version, Is.True);
+            Assert.That(orgAfter.Version, Is.GreaterThan(orgBefore.Version));
 
             var discoveryHtml = await student.GetStringAsync("/Events", sseCts.Token);
             Assert.That(discoveryHtml, Does.Contain("Realtime Approval Push Event"));
@@ -287,7 +287,7 @@ public sealed class LiveUpdatesTests
         var anonAfter = await GetVersionAsync(anon);
         var adminAfter = await GetVersionAsync(admin);
         Assert.That(anonAfter.Version, Is.EqualTo(anonSnapshot.Version));
-        Assert.That(adminAfter.Version > adminBefore.Version, Is.True);
+        Assert.That(adminAfter.Version, Is.GreaterThan(adminBefore.Version));
     }
 
     [Test]
@@ -414,7 +414,7 @@ public sealed class LiveUpdatesTests
         Assert.That(registerResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         var (after, afterRaw) = await GetNotificationsAsync(admin);
-        Assert.That(after.Version > before.Version, Is.True);
+        Assert.That(after.Version, Is.GreaterThan(before.Version));
         Assert.That(
             after.Items,
             Has.Some.Matches<NotificationItemPayload>(i =>

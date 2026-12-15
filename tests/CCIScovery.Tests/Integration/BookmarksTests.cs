@@ -228,7 +228,9 @@ public sealed class BookmarksTests : IDisposable
         var savedHeading = html.IndexOf(">Saved workshop</a>", StringComparison.Ordinal);
         var overlapHeading = html.IndexOf(">Overlap workshop</a>", StringComparison.Ordinal);
         var adjacentHeading = html.IndexOf(">Adjacent workshop</a>", StringComparison.Ordinal);
-        Assert.That(savedHeading >= 0 && savedHeading < overlapHeading && overlapHeading < adjacentHeading, Is.True);
+        Assert.That(savedHeading, Is.GreaterThanOrEqualTo(0));
+        Assert.That(savedHeading, Is.LessThan(overlapHeading));
+        Assert.That(overlapHeading, Is.LessThan(adjacentHeading));
         Assert.That(html.LastIndexOf(">Saved workshop</a>", StringComparison.Ordinal), Is.EqualTo(savedHeading));
     }
 
