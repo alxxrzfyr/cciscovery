@@ -270,10 +270,28 @@ public sealed class OrganizationsController(
                     ))
                     .ToListAsync(cancellationToken);
 
-        var orgName = user.Organization?.Name;
-        var orgStatus = user.Organization?.Status;
+        var org = user.Organization;
+        var orgName = org?.Name;
+        var orgStatus = org?.Status;
+        var orgId = user.OrganizationId.Value;
+        var hasLogo = images.Organization(orgId).Exists;
 
-        return View(new OrganizerWorkspaceViewModel(user.FullName, orgName, orgStatus, events, page, totalPages));
+        return View(
+            new OrganizerWorkspaceViewModel(
+                user.FullName,
+                orgName,
+                orgStatus,
+                events,
+                page,
+                totalPages,
+                OrganizationId: org?.OrganizationId ?? orgId,
+                OrganizationShortCode: org?.ShortCode,
+                OrganizationDescription: org?.Description,
+                ContactEmail: org?.ContactEmail,
+                HasLogo: hasLogo,
+                OrganizationCreatedAtUtc: org?.CreatedAtUtc
+            )
+        );
     }
 
     [HttpGet("/Organizations/Events/Create")]
