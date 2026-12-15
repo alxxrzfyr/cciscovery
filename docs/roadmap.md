@@ -8,7 +8,7 @@
 > 2. **QA & Usability (`QA-CH1`, `QA-CH2`)** — Charlotte Almieda (Criteria for Finals manual verification + 5+ student usability tests + bug triage).
 > 3. **Targeted Polish & Bug Fixes** — Any backend or frontend polishments requested during QA/pre-demo freeze MUST branch fresh from up-to-date `dev` (`polish/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, or `qa/<short-name>`). **Never checkout, reuse, or push to archived `feat/be-*` or `feat/fe-*` branches.**
 
-This roadmap records the completed implementation slices and tracks the remaining QA, documentation, and final release work aligned with [`../AGENTS.md`](../AGENTS.md), [`feature-contracts.md`](feature-contracts.md), [`mvc-development-guide.md`](mvc-development-guide.md), [`frontend-ui-guide.md`](frontend-ui-guide.md), and [ADR 0004](decisions/0004-standard-mvc-folder-structure.md).
+This roadmap records the completed implementation slices and tracks the remaining QA, documentation, and final release work aligned with [`../AGENTS.md`](../AGENTS.md), [`feature-contracts.md`](feature-contracts.md), [`mvc-development-guide.md`](mvc-development-guide.md), [`frontend-ui-guide.md`](frontend-ui-guide.md), [ADR 0004](decisions/0004-standard-mvc-folder-structure.md), and [ADR 0005](decisions/0005-azure-blob-storage-for-uploads.md).
 
 ---
 

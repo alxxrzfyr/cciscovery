@@ -503,6 +503,7 @@ builder.Services.AddHealthChecks().AddCheck<CachedDatabaseHealthCheck>("database
 builder.Services.AddHostedService<DatabaseInitializer>();
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<BlobUploadStore>();
 builder.Services.AddSingleton<PosterStorage>();
 builder.Services.AddSingleton<ProfileImages>();
 
@@ -606,25 +607,69 @@ app.Use(
     }
 );
 
-// Organizer posters are written at runtime, so they are served from disk rather than the build-time asset manifest.
-// Only PNG, JPEG and WebP are mapped; GUID file names never change, so responses are immutable.
+// Organizer posters are written at runtime, so they are served from Azure Blob Storage (when configured)
+// or local disk rather than the build-time asset manifest. GUID file names never change, so responses are immutable.
 var posterStorage = app.Services.GetRequiredService<PosterStorage>();
-Directory.CreateDirectory(posterStorage.DirectoryPath);
-var posterContentTypes = new FileExtensionContentTypeProvider();
-posterContentTypes.Mappings.Clear();
-posterContentTypes.Mappings[".png"] = "image/png";
-posterContentTypes.Mappings[".jpg"] = "image/jpeg";
-posterContentTypes.Mappings[".webp"] = "image/webp";
-app.UseStaticFiles(
-    new StaticFileOptions
-    {
-        FileProvider = new PhysicalFileProvider(posterStorage.DirectoryPath),
-        RequestPath = PosterStorage.RequestPath,
-        ContentTypeProvider = posterContentTypes,
-        OnPrepareResponse = context =>
-            context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable",
-    }
-);
+if (posterStorage.UseBlobStorage)
+{
+    app.MapMethods(
+            $"{PosterStorage.RequestPath}/{{fileName}}",
+            ["GET", "HEAD"],
+            async (string fileName, PosterStorage storage, HttpContext context, CancellationToken cancellationToken) =>
+            {
+                var blob = await storage.ReadBlobAsync(fileName, cancellationToken);
+                if (blob is null)
+                {
+                    return Results.NotFound();
+                }
+
+                var modified = new DateTimeOffset(
+                    blob.RawLastWriteUtcTicks - (blob.RawLastWriteUtcTicks % TimeSpan.TicksPerSecond),
+                    TimeSpan.Zero
+                );
+                var etag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue(
+                    $"\"poster-{fileName}-{blob.Bytes.Length:x}\""
+                );
+                context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+
+                var requestHeaders = context.Request.GetTypedHeaders();
+                if (
+                    requestHeaders.IfNoneMatch is { Count: > 0 } ifNoneMatch
+                    && ifNoneMatch.Any(tag =>
+                        tag.Equals(Microsoft.Net.Http.Headers.EntityTagHeaderValue.Any) || tag.Equals(etag)
+                    )
+                )
+                {
+                    var responseHeaders = context.Response.GetTypedHeaders();
+                    responseHeaders.ETag = etag;
+                    responseHeaders.LastModified = modified;
+                    return Results.StatusCode(StatusCodes.Status304NotModified);
+                }
+
+                return Results.File(blob.Bytes, contentType: blob.ContentType, lastModified: modified, entityTag: etag);
+            }
+        )
+        .AllowAnonymous();
+}
+else
+{
+    Directory.CreateDirectory(posterStorage.DirectoryPath);
+    var posterContentTypes = new FileExtensionContentTypeProvider();
+    posterContentTypes.Mappings.Clear();
+    posterContentTypes.Mappings[".png"] = "image/png";
+    posterContentTypes.Mappings[".jpg"] = "image/jpeg";
+    posterContentTypes.Mappings[".webp"] = "image/webp";
+    app.UseStaticFiles(
+        new StaticFileOptions
+        {
+            FileProvider = new PhysicalFileProvider(posterStorage.DirectoryPath),
+            RequestPath = PosterStorage.RequestPath,
+            ContentTypeProvider = posterContentTypes,
+            OnPrepareResponse = context =>
+                context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable",
+        }
+    );
+}
 
 app.MapStaticAssets();
 app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthResponseWriter.WriteAsync })

@@ -39,6 +39,10 @@ else
                     {
                         <p class="cci-admin-subtitle cci-admin-inline-icon"><partial name="_AdminIcon" model='"mail"' /><span>@item.ContactEmail</span></p>
                     }
+                    @if (!string.IsNullOrWhiteSpace(item.Description))
+                    {
+                        <p class="cci-admin-subtitle cci-admin-org-bio">@item.Description</p>
+                    }
                 </div>
                 <footer class="cci-admin-card-foot">
                     <p class="cci-admin-foot-meta">
@@ -47,10 +51,16 @@ else
                     </p>
                     @if (item.Status == OrganizationStatus.Pending)
                     {
-                        <form asp-action="Verify" asp-route-id="@item.OrganizationId" method="post">
-                            <input type="hidden" name="page" value="@Model.Page" />
-                            <button type="submit" class="btn btn-cci-gold">Verify organization</button>
-                        </form>
+                        <div class="cci-operations-actions">
+                            <form asp-action="Verify" asp-route-id="@item.OrganizationId" method="post">
+                                <input type="hidden" name="page" value="@Model.Page" />
+                                <button type="submit" class="btn btn-cci-gold">Verify organization</button>
+                            </form>
+                            <form asp-action="Reject" asp-route-id="@item.OrganizationId" method="post">
+                                <input type="hidden" name="page" value="@Model.Page" />
+                                <button type="submit" class="btn btn-outline-danger">Reject</button>
+                            </form>
+                        </div>
                     }
                 </footer>
             </li>

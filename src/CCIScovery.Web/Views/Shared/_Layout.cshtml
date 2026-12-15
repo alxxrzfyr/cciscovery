@@ -14,8 +14,8 @@
             : isStudent
                 ? Url.Content("~/Events")
                 : Url.Content("~/");
-    var isAccountForm = currentController == "Auth" && currentAction is "Login" or "Register";
-    var isRegister = isAccountForm && currentAction == "Register";
+    var isAccountForm = currentController == "Auth" && currentAction is "Login" or "Register" or "RegisterOrganization";
+    var isRegister = isAccountForm && currentAction is "Register" or "RegisterOrganization";
     var useAppShell = isSignedIn && !isAccountForm;
     var area = currentController switch
     {
@@ -45,7 +45,7 @@
     var inHelp = currentController == "Info";
     var needsEventsCss = currentController is "Events" or "Bookmarks" or "Registrations" || ViewData["NeedsEventsCss"] is true;
     var needsOperationsCss = currentController is "Admin" or "Organizations" or "Attendance";
-    var enableLiveSync = currentController is "Events" or "Registrations" or "Bookmarks" or "Attendance" or "Organizations" or "Admin";
+    var enableLiveSync = currentController is "Events" or "Registrations" or "Bookmarks" or "Attendance" or "Organizations" or "Admin" or "Profile";
     var isLiveEditorPage =
         (currentController == "Organizations" && currentAction is "CreateEvent" or "EditEvent" or "Profile")
         || (currentController == "Attendance" && currentAction is "Scan" or "Ticket")
@@ -123,6 +123,23 @@
                 <div class="cci-app-account">
                     @if (isStudent)
                     {
+                        <div class="cci-notif cci-notif-student-rail" data-notif-root data-notif-role="@liveRole">
+                            <button type="button" class="cci-notif-trigger" data-notif-trigger aria-haspopup="dialog" aria-expanded="false" aria-controls="cciNotifPanelRail" aria-label="Notifications">
+                                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                    <path d="M15 7.5a5 5 0 0 0-10 0c0 4.5-2 6-2 6h14s-2-1.5-2-6M8.5 16.5a1.8 1.8 0 0 0 3 0" />
+                                </svg>
+                                <span class="cci-notif-badge" data-notif-badge hidden>0</span>
+                            </button>
+                            <section id="cciNotifPanelRail" class="cci-notif-panel" data-notif-panel role="dialog" aria-label="Notifications" hidden>
+                                <header class="cci-notif-head">
+                                    <h2>Notifications</h2>
+                                    <button type="button" class="cci-notif-mark-all" data-notif-mark-all hidden>Mark all read</button>
+                                </header>
+                                <div class="cci-notif-list" data-notif-list>
+                                    <p class="cci-notif-empty">Loading notifications…</p>
+                                </div>
+                            </section>
+                        </div>
                         <a asp-controller="Profile" asp-action="Index" aria-label="My profile">
                             @if (hasPhoto)
                             {
@@ -177,6 +194,23 @@
                     <span>@todayLabel</span>
                     <span class="cci-app-topbar-zone">PHT</span>
                 </span>
+                <div class="cci-notif" data-notif-root data-notif-role="@liveRole">
+                    <button type="button" class="cci-notif-trigger" data-notif-trigger aria-haspopup="dialog" aria-expanded="false" aria-controls="cciNotifPanel" aria-label="Notifications">
+                        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <path d="M15 7.5a5 5 0 0 0-10 0c0 4.5-2 6-2 6h14s-2-1.5-2-6M8.5 16.5a1.8 1.8 0 0 0 3 0" />
+                        </svg>
+                        <span class="cci-notif-badge" data-notif-badge hidden>0</span>
+                    </button>
+                    <section id="cciNotifPanel" class="cci-notif-panel" data-notif-panel role="dialog" aria-label="Notifications" hidden>
+                        <header class="cci-notif-head">
+                            <h2>Notifications</h2>
+                            <button type="button" class="cci-notif-mark-all" data-notif-mark-all hidden>Mark all read</button>
+                        </header>
+                        <div class="cci-notif-list" data-notif-list>
+                            <p class="cci-notif-empty">Loading notifications…</p>
+                        </div>
+                    </section>
+                </div>
             </header>
 
             <main id="main-content" class="cci-app-content" tabindex="-1">
@@ -217,6 +251,12 @@ else if (isAccountForm)
             }
         </div>
         <div class="cci-auth-content">
+            <header class="cci-auth-topline">
+                <a class="cci-auth-back" href="@brandHref">
+                    <partial name="_BrandMark" />
+                </a>
+                <a class="cci-auth-topline-link" href="~/Events">Explore events</a>
+            </header>
             <main id="main-content" class="cci-auth-main" tabindex="-1">
                 <partial name="_FlashToasts" />
                 @RenderBody()

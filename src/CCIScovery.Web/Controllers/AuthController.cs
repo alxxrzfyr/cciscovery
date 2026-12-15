@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
@@ -7,10 +8,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 
 namespace CCIScovery.Web.Controllers;
 
 public sealed partial class AuthController(
+    AppDbContext db,
+    TimeProvider clock,
+    ProfileImages images,
     UserManager<ApplicationUser> users,
     SignInManager<ApplicationUser> signIn,
     UnknownAccountLockoutTracker unknownLockout,
@@ -154,6 +159,195 @@ public sealed partial class AuthController(
         return RedirectAfterLogin(model.ReturnUrl, [AppRoles.Student]);
     }
 
+    [AllowAnonymous, HttpGet]
+    public async Task<IActionResult> RegisterOrganization(string? returnUrl = null)
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            var redirect = await RedirectAuthenticatedUserAsync(returnUrl);
+            if (redirect is not null)
+            {
+                return redirect;
+            }
+        }
+
+        return View(new RegisterOrganizationViewModel { ReturnUrl = SanitizeReturnUrl(returnUrl) });
+    }
+
+    [
+        AllowAnonymous,
+        HttpPost,
+        ValidateAntiForgeryToken,
+        EnableRateLimiting("auth-register"),
+        RequestSizeLimit(PosterStorage.MaxRequestBytes),
+        RequestFormLimits(MultipartBodyLengthLimit = PosterStorage.MaxRequestBytes)
+    ]
+    public async Task<IActionResult> RegisterOrganization(
+        RegisterOrganizationViewModel model,
+        string? returnUrl = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        model.ReturnUrl ??= returnUrl;
+
+        if (model.LogoFile is not null)
+        {
+            var logoValidation = await PosterStorage.ValidateAsync(model.LogoFile, cancellationToken);
+            if (!logoValidation.IsValid)
+            {
+                ModelState.AddModelError(nameof(model.LogoFile), "Choose a PNG, JPG, or WebP image up to 5 MB.");
+            }
+        }
+
+        var orgName = (model.OrganizationName ?? string.Empty).Trim();
+        if (!HasModelError(nameof(model.OrganizationName)) && orgName.Length < 3)
+        {
+            ModelState.AddModelError(
+                nameof(model.OrganizationName),
+                "Organization name must be at least 3 characters."
+            );
+        }
+
+        var shortCode = (model.ShortCode ?? string.Empty).Trim().ToUpperInvariant();
+        if (!HasModelError(nameof(model.ShortCode)) && shortCode.Length < 2)
+        {
+            ModelState.AddModelError(nameof(model.ShortCode), "Short code must be at least 2 characters.");
+        }
+
+        var bio = (model.Bio ?? string.Empty).Trim();
+        if (!HasModelError(nameof(model.Bio)) && bio.Length < 10)
+        {
+            ModelState.AddModelError(nameof(model.Bio), "Bio must be at least 10 characters.");
+        }
+
+        if (
+            !HasModelError(nameof(model.ShortCode))
+            && shortCode.Length >= 2
+            && await db.Organizations.AsNoTracking().AnyAsync(o => o.ShortCode == shortCode, cancellationToken)
+        )
+        {
+            ModelState.AddModelError(nameof(model.ShortCode), "Short code is already in use.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var email = model.Email.Trim();
+        var registrationOutcome = await db
+            .Database.CreateExecutionStrategy()
+            .ExecuteAsync(async () =>
+            {
+                db.ChangeTracker.Clear();
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+                var organization = new Organization
+                {
+                    Name = orgName,
+                    ShortCode = shortCode,
+                    Description = bio,
+                    ContactEmail = email,
+                    Status = OrganizationStatus.Pending,
+                    CreatedAtUtc = clock.GetUtcNow().UtcDateTime,
+                };
+
+                db.Organizations.Add(organization);
+                try
+                {
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return OrganizationRegistrationOutcome.DuplicateShortCode();
+                }
+
+                var user = new ApplicationUser
+                {
+                    UserName = email,
+                    Email = email,
+                    FullName = orgName.Length > 120 ? orgName[..120] : orgName,
+                    OrganizationId = organization.OrganizationId,
+                };
+
+                var created = await users.CreateAsync(user, model.Password);
+                if (!created.Succeeded)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return OrganizationRegistrationOutcome.IdentityFailed(created.Errors, maskDuplicates: true);
+                }
+
+                var roleResult = await users.AddToRoleAsync(user, AppRoles.Organization);
+                if (!roleResult.Succeeded)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return OrganizationRegistrationOutcome.IdentityFailed(roleResult.Errors, maskDuplicates: false);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+                return OrganizationRegistrationOutcome.Succeeded(organization, user);
+            });
+
+        if (registrationOutcome.IsDuplicateShortCode)
+        {
+            ModelState.AddModelError(nameof(model.ShortCode), "Short code is already in use.");
+            return View(model);
+        }
+
+        if (registrationOutcome.Errors is not null)
+        {
+            var hasDuplicate =
+                registrationOutcome.MaskDuplicates
+                && registrationOutcome.Errors.Any(e =>
+                    string.Equals(e.Code, "DuplicateEmail", StringComparison.Ordinal)
+                    || string.Equals(e.Code, "DuplicateUserName", StringComparison.Ordinal)
+                );
+            if (hasDuplicate)
+            {
+                ModelState.AddModelError(string.Empty, GenericRegisterDuplicateError);
+            }
+
+            foreach (var error in registrationOutcome.Errors)
+            {
+                if (
+                    registrationOutcome.MaskDuplicates
+                    && (
+                        string.Equals(error.Code, "DuplicateEmail", StringComparison.Ordinal)
+                        || string.Equals(error.Code, "DuplicateUserName", StringComparison.Ordinal)
+                    )
+                )
+                {
+                    continue;
+                }
+
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+
+            return View(model);
+        }
+
+        var createdOrg = registrationOutcome.Organization!;
+        var createdUser = registrationOutcome.User!;
+
+        if (model.LogoFile is { Length: > 0 })
+        {
+            await images
+                .Organization(createdOrg.OrganizationId)
+                .UpdateAsync(model.LogoFile, remove: false, cancellationToken);
+        }
+
+        await signIn.SignInAsync(createdUser, isPersistent: false);
+        liveUpdates.NotifyAdminChanged();
+        liveUpdates.NotifyOrganizationsChanged();
+        LogOrganizationRegistered(logger, createdUser.Id, createdOrg.OrganizationId);
+
+        TempData["InfoMessage"] =
+            "Organization account created. An administrator will review and verify your organization before you can submit events.";
+        return RedirectAfterLogin(model.ReturnUrl, [AppRoles.Organization]);
+    }
+
     [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
@@ -218,6 +412,8 @@ public sealed partial class AuthController(
         return LocalRedirect("/");
     }
 
+    private bool HasModelError(string key) => ModelState.TryGetValue(key, out var entry) && entry.Errors.Count > 0;
+
     private string? SanitizeReturnUrl(string? returnUrl)
     {
         if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl))
@@ -278,6 +474,7 @@ public sealed partial class AuthController(
     private static bool IsSelfReferentialAuthPath(string path) =>
         MatchesPathPrefix(path, "/Auth/Login")
         || MatchesPathPrefix(path, "/Auth/Register")
+        || MatchesPathPrefix(path, "/Auth/RegisterOrganization")
         || MatchesPathPrefix(path, "/Auth/Logout")
         || MatchesPathPrefix(path, "/Auth/AccessDenied");
 
@@ -301,6 +498,31 @@ public sealed partial class AuthController(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "New student account {UserId} registered")]
     private static partial void LogStudentRegistered(ILogger logger, int userId);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Organization account {UserId} registered for pending organization {OrganizationId}"
+    )]
+    private static partial void LogOrganizationRegistered(ILogger logger, int userId, int organizationId);
+
+    private sealed class OrganizationRegistrationOutcome
+    {
+        public Organization? Organization { get; init; }
+        public ApplicationUser? User { get; init; }
+        public bool IsDuplicateShortCode { get; init; }
+        public IReadOnlyList<IdentityError>? Errors { get; init; }
+        public bool MaskDuplicates { get; init; }
+
+        public static OrganizationRegistrationOutcome Succeeded(Organization organization, ApplicationUser user) =>
+            new() { Organization = organization, User = user };
+
+        public static OrganizationRegistrationOutcome DuplicateShortCode() => new() { IsDuplicateShortCode = true };
+
+        public static OrganizationRegistrationOutcome IdentityFailed(
+            IEnumerable<IdentityError> errors,
+            bool maskDuplicates
+        ) => new() { Errors = [.. errors], MaskDuplicates = maskDuplicates };
+    }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Login failed for unknown account")]
     private static partial void LogLoginFailedUnknownAccount(ILogger logger);

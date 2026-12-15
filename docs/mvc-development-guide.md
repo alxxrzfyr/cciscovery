@@ -6,7 +6,7 @@ CCIScovery uses a standard **ASP.NET Core MVC** folder layout under `src/CCIScov
 - `Controllers/` — MVC controllers handling routing, authorization, queries, and commands
 - `Views/` — Razor `.cshtml` views organized by controller (`Views/<Controller>/<Action>.cshtml`) and `Views/Shared/`
 - `Data/` — `AppDbContext`, EF Core migrations, `DatabaseInitializer`, and `DemoDataSeeder`
-- `Helpers/` — Cross-cutting helpers (`EventCapacityCalculator`, `PhilippineTime`, `EnumExtensions`, options, middleware, health/logging helpers)
+- `Helpers/` — Cross-cutting helpers (`EventCapacityCalculator`, `ScheduleConflictDetector`, `PhilippineTime`, `EnumExtensions`, `BlobUploadStore`, `PosterStorage`, `ProfileImages`, `LiveUpdateTracker`, options, middleware, health/logging helpers)
 
 ## Reference feature: `EventsController`
 

@@ -3,7 +3,7 @@
 ## Run locally
 
 > [!NOTE]
-> Local `MSSQLLocalDB` is used for daily development and as the offline demo fallback. For cloud hosting on **Azure App Service + Azure SQL Database**, follow [`azure-deployment.md`](azure-deployment.md).
+> Local `MSSQLLocalDB` is used for daily development and as the offline demo fallback. Leave `Uploads:BlobConnectionString` empty (the default in `appsettings.json`) so runtime image uploads (posters, organization logos, student photos) automatically use local disk (`wwwroot/uploads/posters` and `App_Data/profiles`) with zero cloud dependency. For cloud hosting on **Azure App Service + Azure SQL Database + Azure Blob Storage (Free Tier LRS Hot)**, follow [`azure-deployment.md`](azure-deployment.md).
 
 ### Prerequisites
 
@@ -46,9 +46,9 @@ Available only when `ASPNETCORE_ENVIRONMENT=Development` and `Database:SeedDemoD
 
 | Role | Email | Password | Access |
 | --- | --- | --- | --- |
-| Administrator | `admin@cciscovery.local` | `Admin@123!` | `/`, `/Events`, `/Organizations/Manage`, `/Admin` |
-| Organization (AWSCC) | `org.awscc@cciscovery.local` | `OrgRep@123!` | `/`, `/Events`, `/Organizations/Manage` |
-| Student | `student@cciscovery.local` | `Student@123!` | `/`, `/Events`, Student views |
+| Administrator | `admin@cciscovery.local` | `Admin@123!` | `/Admin`, `/Admin/Events/*`, `/Admin/Organizations`, `/Admin/Users` |
+| Organization (AWSCC) | `org.awscc@cciscovery.local` | `OrgRep@123!` | `/Organizations/Manage`, `/Organizations/Profile`, `/Organizations/{id}`, `/Attendance/Scan/{eventId}` |
+| Student | `student@cciscovery.local` | `Student@123!` | `/`, `/Events`, `/Registrations/Mine`, `/Bookmarks/Mine`, `/Schedule`, `/Profile`, `/Attendance/Ticket/{id}` |
 
 ## Verify
 
@@ -71,7 +71,7 @@ node scripts/verify-docs.mjs
 A pass means:
 - `csharpier check` exits `0` with zero unformatted `.cs` files.
 - `dotnet build` reports `0 Warning(s)` and `0 Error(s)`.
-- `dotnet test` passes all unit tests (`EventCapacityCalculator`, `ModelAndHelperTests`) and integration tests (`/health`, security headers, SQL `UNIQUE` & FK constraints, Auth/RBAC boundaries, and Event Discovery filters/visibility).
+- `dotnet test` passes all unit suites (`BlobUploadStoreTests`, `EventCapacityCalculatorTests`, `LiveUpdateTrackerTests`, `ModelAndHelperTests`, `PhilippineTimeTests`, `ScheduleConflictDetectorTests`) and integration suites (`AdminTests`, `AttendanceTests`, `AuthAndRbacTests`, `BookmarksTests`, `CloudReadinessTests`, `DatabaseConstraintsTests`, `EventDiscoveryTests`, `EventLifecycleIntegrationTests`, `HealthEndpointTests`, `InfoPagesTests`, `LiveUpdatesTests`, `OrganizationRegistrationAndFeedTests`, `OrganizationsTests`, `PosterUploadTests`, `ProfileTests`, `RegistrationsTests`, `SecurityAndRemediationTests`).
 - `verify-docs.mjs` exits `0` with all required files present, zero stub markers, and zero broken relative links.
 
 ## Release
@@ -81,7 +81,7 @@ Before merging to `prod`, deploying to Azure App Service ([`azure-deployment.md`
 1. Run the four Verify commands above cleanly on the target branch.
 2. Confirm any new EF Core model changes have a corresponding migration in `src/CCIScovery.Web/Data/Migrations/` and that `dotnet ef database update --project src/CCIScovery.Web` succeeds on a clean database.
 3. Confirm `appsettings.json` keeps `Database:AutoMigrate: false`, `Database:SeedDemoData: false`, and `Database:SeedOrganizations: false` so production deployments never auto-seed demo credentials.
-4. Check GitHub Actions CI (`ci.yml`) is green on the pull request, PR description follows `.github/PULL_REQUEST_TEMPLATE.md`, and Azure App Service environment variables (`ConnectionStrings__DefaultConnection`, `Database__AutoMigrate`, `Database__SeedOrganizations`, `Logging__DisableFileSink`) are configured per [`azure-deployment.md`](azure-deployment.md).
+4. Check GitHub Actions CI (`ci.yml`) is green on the pull request, PR description follows `.github/PULL_REQUEST_TEMPLATE.md`, and Azure App Service environment variables (`ConnectionStrings__DefaultConnection`, `Database__AutoMigrate`, `Database__SeedOrganizations`, `Logging__DisableFileSink`, and optional `Uploads__BlobConnectionString` / `Uploads__BlobContainer`) are configured per [`azure-deployment.md`](azure-deployment.md).
 
 ## Troubleshoot
 

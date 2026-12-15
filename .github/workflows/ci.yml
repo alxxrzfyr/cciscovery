@@ -50,6 +50,9 @@ jobs:
           fi
 
       - name: Run unit and integration tests
+        env:
+          DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE: "false"
+          DOTNET_USE_POLLING_FILE_WATCHER: "true"
         run: dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
 
       - name: Check documentation and repository hygiene

@@ -2442,3 +2442,232 @@
     inline-size: calc(100% - 2 * var(--landing-gutter));
   }
 }
+
+/* ---------- Public organization profile & event feed ---------- */
+.cci-board-org-link {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 0.4rem;
+  transition: color 0.16s var(--cci-ease);
+}
+
+.cci-board-org-link:hover,
+.cci-board-org-link:focus-visible {
+  color: var(--cci-accent);
+}
+
+.cci-board-org-link:hover .cci-board-host {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.cci-board-org-link:focus-visible {
+  outline: 2px solid var(--cci-accent);
+  outline-offset: 2px;
+}
+
+.cci-evd-host-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cci-evd-host-link:hover strong,
+.cci-evd-host-link:focus-visible strong {
+  color: var(--cci-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.cci-evd-host-link:focus-visible {
+  border-radius: 0.25rem;
+  outline: 2px solid var(--cci-accent);
+  outline-offset: 3px;
+}
+
+.cci-org-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1.125rem, 2.5vw, 1.75rem);
+  padding: clamp(1.25rem, 3vw, 2rem);
+  margin-block-end: 1.5rem;
+  border: 1px solid #343437;
+  border-radius: 1.25rem;
+  background: #1b1b1d;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 16%);
+}
+
+.cci-org-hero-media {
+  flex: none;
+}
+
+.cci-org-hero-logo,
+.cci-org-hero-monogram {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(4.5rem, 8vw, 5.5rem);
+  block-size: clamp(4.5rem, 8vw, 5.5rem);
+  border-radius: 1.125rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+}
+
+.cci-org-hero-logo {
+  object-fit: contain;
+  background: var(--cci-text);
+  padding: 0.25rem;
+}
+
+.cci-org-hero-monogram {
+  padding-inline: 0.4rem;
+  color: #c2d8ff;
+  background: #232d40;
+  font: 800 clamp(0.95rem, 1.6vw, 1.25rem)/1.1 var(--cci-display-font);
+  letter-spacing: -0.02em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.cci-org-hero-body {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.cci-org-hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cci-org-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.45rem;
+  background: #39301d;
+  color: #ffdc76;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.cci-org-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgb(130 220 176 / 28%);
+  background: rgb(130 220 176 / 10%);
+  color: #82dcb0;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.cci-org-hero-title {
+  margin: 0;
+  color: var(--cci-text-strong);
+  font: 820 clamp(1.75rem, 3.2vw, 2.5rem)/1.12 var(--cci-display-font);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+.cci-org-hero-bio {
+  margin: 0;
+  max-inline-size: 62ch;
+  color: #c8c9d1;
+  font-size: 1rem;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.cci-org-hero-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+}
+
+.cci-org-hero-contact-label {
+  color: var(--cci-text-muted);
+  font-weight: 600;
+}
+
+.cci-org-hero-contact a {
+  color: var(--cci-text);
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+.cci-org-hero-contact a:hover,
+.cci-org-hero-contact a:focus-visible {
+  color: var(--cci-accent);
+}
+
+.cci-org-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-block-end: 1.5rem;
+}
+
+.cci-org-page .cci-evd-back {
+  min-block-size: max(2.75rem, 44px);
+}
+
+.cci-org-tab {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: max(2.75rem, 44px);
+  padding: 0.4rem 1rem;
+  border: 1px solid #343437;
+  border-radius: 999px;
+  background: #1b1b1d;
+  color: #b5b6bf;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.16s var(--cci-ease), color 0.16s var(--cci-ease), border-color 0.16s var(--cci-ease);
+}
+
+.cci-org-tab:hover {
+  color: var(--cci-text-strong);
+  background: #28282b;
+  border-color: #525258;
+}
+
+.cci-org-tab[aria-current="page"] {
+  color: var(--cci-accent);
+  background: #342e1c;
+  border-color: rgb(255 204 0 / 35%);
+}
+
+.cci-org-tab:focus-visible {
+  outline: 2px solid var(--cci-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 575.98px) {
+  .cci-org-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cci-board-org-link,
+  .cci-org-tab {
+    transition: none;
+  }
+}

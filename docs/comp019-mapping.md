@@ -7,7 +7,7 @@ COMP 019 (*Applications Development and Emerging Technologies*) requires the fin
 | SDLC phase | Timeline | Repository evidence |
 | --- | --- | --- |
 | **Planning & Requirements** | Nov 22 – 25 | `docs/team-workflow.md`, `docs/architecture.md`, `docs/feature-contracts.md`, `docs/roadmap.md`, `.github/ISSUE_TEMPLATE/feature_request.yml` |
-| **Design** | Nov 22 – 25 | `docs/database-schema.md` (ERD), `docs/decisions/0001..0004` (ADRs), `docs/mvc-development-guide.md` |
+| **Design** | Nov 22 – 25 | `docs/database-schema.md` (ERD), `docs/decisions/0001..0005` (ADRs), `docs/mvc-development-guide.md` |
 | **Implementation** | Nov 26 – Dec 8 | `docs/roadmap.md`, `src/CCIScovery.Web/Models/`, `Data/`, `Helpers/`, `Controllers/`, and `Views/` (2-stage feature-sliced parallel workflow: Backend Track A by Levy, Backend Track B by Charles, Frontend UI by Alex) |
 | **Testing & QA** | Continuous (Nov 22 – Dec 12) | `tests/CCIScovery.Tests/`, `docs/qa-test-plan.md`, `.github/workflows/ci.yml` |
 | **Deployment & Handover** | Dec 13 – 15 | `docs/runbook.md`, `README.md`, `CHANGELOG.md`, `logs/` |
@@ -19,15 +19,15 @@ COMP 019 (*Applications Development and Emerging Technologies*) requires the fin
 
 | MVC responsibility | Concrete files in CCIScovery |
 | --- | --- |
-| **Models** | `src/CCIScovery.Web/Models/` (`ApplicationUser`, `Organization`, `Event`, `Registration`, `Bookmark`), `Models/Enums/`, and `Models/ViewModels/` (`EventViewModels.cs`, `AuthViewModels.cs`, `RegistrationViewModels.cs`, `BookmarkViewModels.cs`, `AttendanceViewModels.cs`, `OrganizationViewModels.cs`, `OrganizerWorkspaceViewModel.cs`, `AdminViewModels.cs`, `AdminDashboardViewModel.cs`, `PaginationViewModel.cs`, `ErrorViewModel.cs`) |
-| **Views** | Razor `.cshtml` files under `src/CCIScovery.Web/Views/` (`Views/Events/`, `Views/Auth/`, `Views/Registrations/`, `Views/Bookmarks/`, `Views/Attendance/`, `Views/Organizations/`, `Views/Admin/`, `Views/Info/`, `Views/Shared/_Layout.cshtml`) |
-| **Controllers** | `src/CCIScovery.Web/Controllers/` (`EventsController`, `AuthController`, `RegistrationsController`, `BookmarksController`, `AttendanceController`, `OrganizationsController`, `AdminController`, `InfoController`, `ErrorController`) |
+| **Models** | `src/CCIScovery.Web/Models/` (`ApplicationUser`, `Organization`, `Event`, `Registration`, `Bookmark`), `Models/Enums/`, and `Models/ViewModels/` (`EventViewModels.cs`, `AuthViewModels.cs`, `RegistrationViewModels.cs`, `BookmarkViewModels.cs`, `AttendanceViewModels.cs`, `OrganizationViewModels.cs`, `OrganizerWorkspaceViewModel.cs`, `AdminViewModels.cs`, `AdminDashboardViewModel.cs`, `StudentProfileInputModel.cs`, `PaginationViewModel.cs`, `ErrorViewModel.cs`) |
+| **Views** | Razor `.cshtml` files under `src/CCIScovery.Web/Views/` (`Views/Events/`, `Views/Auth/`, `Views/Registrations/`, `Views/Bookmarks/`, `Views/Attendance/`, `Views/Organizations/`, `Views/Admin/`, `Views/Profile/`, `Views/Info/`, `Views/Shared/_Layout.cshtml`) |
+| **Controllers** | `src/CCIScovery.Web/Controllers/` (`EventsController`, `AuthController`, `RegistrationsController`, `BookmarksController`, `AttendanceController`, `OrganizationsController`, `AdminController`, `ProfileController`, `LiveController`, `InfoController`, `ErrorController`) |
 
 ## 3. SOLID Principles
 
 | Principle | How CCIScovery applies it | Codebase example |
 | --- | --- | --- |
-| **Single Responsibility (SRP)** | Focused domain rules, persistence context, caching policies, and security middleware each own one concern | `EventCapacityCalculator.cs`, `ScheduleConflictDetector.cs`, `AppDbContext.cs`, `SecurityHeadersMiddleware.cs`, `NoStoreAuthenticatedFilter.cs`, `AnonymousPublicOutputCachePolicy.cs`, `PhilippineTime.cs` |
+| **Single Responsibility (SRP)** | Focused domain rules, persistence context, upload storage, realtime tracking, caching policies, and security middleware each own one concern | `EventCapacityCalculator.cs`, `ScheduleConflictDetector.cs`, `BlobUploadStore.cs`, `LiveUpdateTracker.cs`, `AppDbContext.cs`, `SecurityHeadersMiddleware.cs`, `NoStoreAuthenticatedFilter.cs`, `AnonymousPublicOutputCachePolicy.cs`, `PhilippineTime.cs` |
 | **Open/Closed (OCP)** | New features are added via new controllers, view models, and views without modifying shared auth or layout plumbing | `Views/Shared/_Layout.cshtml`, `AppPolicies.cs` |
 | **Liskov Substitution (LSP)** | `AppDbContext` cleanly works with both SQL Server (production/local dev) and SQLite (in-process integration tests) through EF Core's relational abstractions; `ApplicationUser` extends `IdentityUser<int>` without breaking Identity contracts | `DatabaseInitializer.cs`, `CCIScoveryWebApplicationFactory.cs`, `ApplicationUser.cs` |
 | **Interface Segregation (ISP)** | Small, purpose-built ASP.NET Core interfaces (`IHostedService`, `IHealthCheck`, `IOutputCachePolicy`) rather than bloated multi-method repositories | `DatabaseInitializer.cs`, `CachedDatabaseHealthCheck.cs`, `AnonymousPublicOutputCachePolicy.cs` |
@@ -40,6 +40,6 @@ COMP 019 (*Applications Development and Emerging Technologies*) requires the fin
 
 ## 5. Quality Assurance & Testing
 
-- **Unit tests**: `tests/CCIScovery.Tests/Unit/` (`EventCapacityCalculatorTests`, `ModelAndHelperTests`, `ScheduleConflictDetectorTests`).
-- **Integration & security tests**: `tests/CCIScovery.Tests/Integration/` (`AdminTests`, `AttendanceTests`, `AuthAndRbacTests`, `BookmarksTests`, `CloudReadinessTests`, `DatabaseConstraintsTests`, `EventDiscoveryTests`, `EventLifecycleIntegrationTests`, `HealthEndpointTests`, `InfoPagesTests`, `OrganizationsTests`, `RegistrationsTests`, `SecurityAndRemediationTests`) running against the real ASP.NET Core MVC pipeline and relational SQLite with foreign keys enabled (145 total automated tests).
+- **Unit tests**: `tests/CCIScovery.Tests/Unit/` (`BlobUploadStoreTests`, `EventCapacityCalculatorTests`, `LiveUpdateTrackerTests`, `ModelAndHelperTests`, `PhilippineTimeTests`, `ScheduleConflictDetectorTests`).
+- **Integration & security tests**: `tests/CCIScovery.Tests/Integration/` (`AdminTests`, `AttendanceTests`, `AuthAndRbacTests`, `BookmarksTests`, `CloudReadinessTests`, `DatabaseConstraintsTests`, `EventDiscoveryTests`, `EventLifecycleIntegrationTests`, `HealthEndpointTests`, `InfoPagesTests`, `LiveUpdatesTests`, `OrganizationRegistrationAndFeedTests`, `OrganizationsTests`, `PosterUploadTests`, `ProfileTests`, `RegistrationsTests`, `SecurityAndRemediationTests`) running against the real ASP.NET Core MVC pipeline and relational SQLite with foreign keys enabled.
 - **Static & formatting gates**: `dotnet csharpier check .`, `dotnet build --configuration Release /warnaserror` (`AnalysisLevel=latest-recommended`), and `node scripts/verify-docs.mjs`.
