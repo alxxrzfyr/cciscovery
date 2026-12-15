@@ -22,6 +22,13 @@ public sealed class CCIScoveryWebApplicationFactory : WebApplicationFactory<Prog
     public string PosterDirectory { get; } =
         Path.Combine(Path.GetTempPath(), "cciscovery-tests", "posters", Guid.NewGuid().ToString("N"));
 
+    static CCIScoveryWebApplicationFactory()
+    {
+        // Prevent parallel WebApplicationFactory hosts from exhausting Linux inotify limits (default 128 on Ubuntu CI).
+        Environment.SetEnvironmentVariable("DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE", "false");
+        Environment.SetEnvironmentVariable("DOTNET_USE_POLLING_FILE_WATCHER", "true");
+    }
+
     public CCIScoveryWebApplicationFactory()
         : this(seedDemoData: true, configOverrides: null) { }
 
@@ -50,6 +57,11 @@ public sealed class CCIScoveryWebApplicationFactory : WebApplicationFactory<Prog
         builder.ConfigureAppConfiguration(
             (_, configuration) =>
             {
+                foreach (var fileSource in configuration.Sources.OfType<FileConfigurationSource>())
+                {
+                    fileSource.ReloadOnChange = false;
+                }
+
                 var settings = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["Logging:DisableFileSink"] = "true",
