@@ -309,6 +309,68 @@ public sealed class LiveUpdatesTests
     }
 
     [Fact]
+    public async Task Revoked_security_stamp_is_rejected_by_live_notifications()
+    {
+        await using var factory = new CCIScoveryWebApplicationFactory();
+        using var admin = factory.CreateNoRedirectClient();
+        using var student = factory.CreateNoRedirectClient();
+
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        // Confirm notifications work before role revocation.
+        var (before, _) = await GetNotificationsAsync(student);
+        Assert.Equal(AppRoles.Student, before.Role);
+
+        int studentId;
+        int orgId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            studentId = await db
+                .Users.Where(u => u.Email == DemoDataSeeder.StudentEmail)
+                .Select(u => u.Id)
+                .SingleAsync();
+            orgId = await db
+                .Organizations.Where(o => o.ShortCode == "AWSCC")
+                .Select(o => o.OrganizationId)
+                .SingleAsync();
+        }
+
+        using var setRoleResponse = await admin.PostFormAsync(
+            "/Admin/Users/SetRole",
+            new Dictionary<string, string>
+            {
+                ["userId"] = studentId.ToString(CultureInfo.InvariantCulture),
+                ["role"] = AppRoles.Organization,
+                ["organizationId"] = orgId.ToString(CultureInfo.InvariantCulture),
+            },
+            tokenFromPage: "/Admin/Users"
+        );
+        Assert.Equal(HttpStatusCode.Redirect, setRoleResponse.StatusCode);
+
+        // Existing cookie with revoked security stamp must be rejected immediately by /live/notifications
+        // (either 401 from LiveController or 302 redirect to /Auth/Login from SecurityStampValidator).
+        using var revokedResponse = await student.GetAsync("/live/notifications");
+        var revokedRedirectPath = revokedResponse.Headers.Location is { } revokedLocation
+            ? (revokedLocation.IsAbsoluteUri ? revokedLocation.AbsolutePath : revokedLocation.OriginalString)
+            : string.Empty;
+        Assert.True(
+            revokedResponse.StatusCode == HttpStatusCode.Unauthorized
+                || (
+                    revokedResponse.StatusCode == HttpStatusCode.Redirect
+                    && revokedRedirectPath.StartsWith("/Auth/Login", StringComparison.Ordinal)
+                )
+        );
+
+        // Re-logging in issues a fresh security stamp and restores access with the updated role.
+        using var freshClient = factory.CreateNoRedirectClient();
+        await freshClient.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        var (after, _) = await GetNotificationsAsync(freshClient);
+        Assert.Equal(AppRoles.Organization, after.Role);
+    }
+
+    [Fact]
     public async Task Admin_live_notifications_include_pending_orgs_and_events_and_update_on_new_org_registration()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();

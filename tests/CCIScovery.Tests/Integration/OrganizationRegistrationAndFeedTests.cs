@@ -180,8 +180,60 @@ public sealed class OrganizationRegistrationAndFeedTests
             Assert.False(bogusLogo.IssuedAuthCookie());
         }
 
+        using (var client = factory.CreateNoRedirectClient())
+        {
+            using var emptyFields = await PostOrganizationRegistrationAsync(
+                client,
+                new Dictionary<string, string>
+                {
+                    ["OrganizationName"] = string.Empty,
+                    ["ShortCode"] = string.Empty,
+                    ["Bio"] = string.Empty,
+                    ["Email"] = string.Empty,
+                    ["Password"] = string.Empty,
+                    ["ConfirmPassword"] = string.Empty,
+                },
+                ("empty.png", "image/png", [])
+            );
+            Assert.Equal(HttpStatusCode.OK, emptyFields.StatusCode);
+            var html = await emptyFields.Content.ReadAsStringAsync();
+            Assert.Contains("field-validation-error", html);
+            Assert.False(emptyFields.IssuedAuthCookie());
+        }
+
         Assert.Equal(initialOrgCount, await OrganizationCountAsync(factory));
         Assert.Equal(initialUserCount, await UserCountAsync(factory));
+    }
+
+    [Fact]
+    public async Task Organization_registration_clamps_user_full_name_to_120_chars_for_long_org_names()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+
+        var longOrgName = new string('A', 135);
+        const string email = "long-org-name@cciscovery.local";
+
+        using var response = await PostOrganizationRegistrationAsync(
+            client,
+            RegistrationFields(
+                longOrgName,
+                "LONGORG",
+                "Organization with a 135-character name to verify ApplicationUser.FullName clamping.",
+                email,
+                "LongOrg@2026!"
+            )
+        );
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var org = await db.Organizations.AsNoTracking().SingleAsync(o => o.ShortCode == "LONGORG");
+        var user = await db.Users.AsNoTracking().SingleAsync(u => u.Email == email);
+
+        Assert.Equal(longOrgName, org.Name);
+        Assert.Equal(120, user.FullName.Length);
+        Assert.Equal(longOrgName[..120], user.FullName);
     }
 
     [Fact]
@@ -226,6 +278,12 @@ public sealed class OrganizationRegistrationAndFeedTests
         Assert.Equal(HttpStatusCode.OK, logoResponse.StatusCode);
         Assert.Equal("image/png", logoResponse.Content.Headers.ContentType?.MediaType);
         Assert.Equal(ValidPngBytes, await logoResponse.Content.ReadAsByteArrayAsync());
+        Assert.NotNull(logoResponse.Headers.ETag);
+
+        using var conditionalLogoRequest = new HttpRequestMessage(HttpMethod.Get, $"/Organizations/{orgId}/Logo");
+        conditionalLogoRequest.Headers.IfNoneMatch.Add(logoResponse.Headers.ETag!);
+        using var conditionalLogoResponse = await visitor.SendAsync(conditionalLogoRequest);
+        Assert.Equal(HttpStatusCode.NotModified, conditionalLogoResponse.StatusCode);
     }
 
     [Fact]
