@@ -18,7 +18,9 @@ Student / Org / Admin Browser
         │
         ▼ (HTTPS)
 Azure App Service (.NET 10)  ──► ForwardedHeaders + ASP.NET Core MVC
-        │
+        │                 │
+        │                 └──► (Uploads__BlobConnectionString + 48 MB cache)
+        │                      Azure Blob Storage (Free Tier: 5 GB LRS Hot, private container `uploads`)
         ▼ (ConnectionStrings__DefaultConnection env var + EnableRetryOnFailure)
 Azure SQL Database (CCIScoveryDb)
         ▲
@@ -49,6 +51,32 @@ In the [Azure Portal](https://portal.azure.com/) under your **Azure for Students
 
 ---
 
+## Part 1B: Create Azure Blob Storage Account (Free Tier LRS Hot)
+
+Runtime image uploads (event posters, organization logos, and student profile photos) are stored in a **private** Azure Blob Storage container so uploads survive Azure App Service Run-From-Package deployments and stay off the Azure SQL Database quota.
+
+Under **Azure for Students**, Blob Storage includes a **12-month Free Tier**: **5 GB** capacity, **20,000 Read ops/month**, and **10,000 Write ops/month** at **`$0`/month** when configured strictly as **Standard + LRS + Hot**.
+
+1. In your existing Resource Group (`rg-cciscovery`, same region as your Web App), create a **Storage account**:
+   - **Storage account name:** globally unique lowercase alphanumeric name (for example `stcciscovery2026`).
+   - **Performance:** **`Standard`** *(do NOT pick Premium)*.
+   - **Redundancy:** **`Locally-redundant storage (LRS)`** *(Azure defaults to GRS — switch it to LRS so it stays on the free tier)*.
+2. On the **Advanced** tab:
+   - **Access tier:** **`Hot`**.
+   - **Allow enabling anonymous access on individual containers:** **Unchecked** *(keep all blobs private; CCIScovery streams images through MVC with RBAC, ETag/304, and magic-byte validation)*.
+   - **Enable hierarchical namespace (Data Lake Gen2):** **Unchecked**.
+3. On the **Data protection** tab:
+   - **Uncheck** soft delete for blobs/containers/file shares and blob versioning so replaced photos do not consume extra free-tier quota or write operations.
+4. Create the storage account, open **Data storage → Containers**, and click **+ Container**:
+   - **Name:** `uploads`
+   - **Anonymous access level:** `Private (no anonymous access)`
+5. Open **Security + networking → Access keys**, copy **Connection string** (Key 1), and paste it into Azure App Service environment variables in Part 2 (`Uploads__BlobConnectionString`). Never commit the connection string to Git.
+
+> [!TIP]
+> CCIScovery keeps a bounded 48 MB in-memory cache (`BlobUploadStore`), serves immutable GUID event posters with `Cache-Control: public, max-age=31536000, immutable`, and uses `ETag`/`304 Not Modified` for profile images—keeping monthly Blob read operations tiny and well inside the 20,000 free reads/month limit. When `Uploads__BlobConnectionString` is left empty locally, the app automatically falls back to local disk (`wwwroot/uploads/posters` and `App_Data/profiles`).
+
+---
+
 ## Part 2: Create Azure App Service & Configure Environment Variables
 
 1. In the same Resource Group, create a **Web App** (Azure App Service):
@@ -73,6 +101,8 @@ In the [Azure Portal](https://portal.azure.com/) under your **Azure for Students
 | `Database__BootstrapAdminPassword` | `<strong-password>` | Initial password (min 8 chars, upper, lower, digit, symbol) |
 | `Database__BootstrapAdminFullName` | `CCIScovery Administrator` | Display name for the initial Administrator account |
 | `Logging__DisableFileSink` | `true` | Avoids writing to a read-only `logs/` directory when deployed via Run-From-Package; `WEBSITE_INSTANCE_ID` also auto-disables the file sink so logs stream to Azure Log Stream |
+| `Uploads__BlobConnectionString` | `<storage-connection-string>` | Connects `PosterStorage` and `ProfileImages` to your private Azure Blob Storage container (`Standard` / `LRS` / `Hot` free tier) so uploads persist across redeploys |
+| `Uploads__BlobContainer` | `uploads` | Private Azure Blob container holding `posters/` and `profiles/` blobs (defaults to `uploads`) |
 | `AllowedHosts` | `<your-app-name>.azurewebsites.net` | Required in production because `appsettings.json` defaults to localhost-only hosts |
 
 > [!IMPORTANT]
@@ -107,7 +137,9 @@ Right-click `CCIScovery.Web` in Solution Explorer → **Publish…** → **Azure
 
 1. Open `https://<your-app-name>.azurewebsites.net/health` and confirm HTTP `200` with `"status": "Healthy"` and `"database": "Healthy"`.
 2. Open `/Auth/Login` and sign in with your `BootstrapAdminEmail` and `BootstrapAdminPassword`.
-3. Open `/Admin` to confirm the Administrator dashboard loads and `/Events` shows the verified organization filter list.
+3. Open `/Admin` and `/Admin/Organizations` to confirm the Administrator dashboard and seeded CCIS organizations load.
+4. Open `/Events` in a separate guest/incognito browser window to confirm public discovery and the verified organization filter list load (signed-in Admins and Organizations are separated into their own workspaces).
+5. *(When `Uploads__BlobConnectionString` is configured)* Upload an event poster or organization logo, confirm the image renders via `/uploads/posters/...` or `/Organizations/{id}/Logo`, and verify the corresponding blob appears under `posters/` or `profiles/` in your private `uploads` Azure Blob Storage container.
 
 ---
 

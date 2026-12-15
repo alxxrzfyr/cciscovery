@@ -291,6 +291,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
             .Select(e => new
             {
                 e.EventId,
+                OrganizationId = e.Organization.Status == OrganizationStatus.Verified ? e.OrganizationId : 0,
                 e.Title,
                 e.Description,
                 OrganizationName = e.Organization.Name,
@@ -335,6 +336,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
             new EventDetailViewModel
             {
                 EventId = row.EventId,
+                OrganizationId = row.OrganizationId,
                 Title = row.Title,
                 Description = row.Description,
                 OrganizationName = row.OrganizationName,

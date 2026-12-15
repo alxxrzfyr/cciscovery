@@ -30,12 +30,13 @@ public sealed class ProfileTests
 
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         var studentHtml = await student.GetStringAsync("/Events");
-        Assert.Contains("/Profile/Logos/", studentHtml);
+        Assert.Contains("/Logo", studentHtml);
 
         var html = await visitor.GetStringAsync(url);
         Assert.Contains("cci-board-card", html);
         Assert.Contains("cci-board-details", html);
         Assert.Contains("/Events/Details/", html);
+        Assert.Contains("/Logo", html);
         Assert.DoesNotContain("cci-sheet-row", html);
         Assert.DoesNotContain("/Bookmarks/Toggle", html);
         Assert.DoesNotContain("/Registrations/Create", html);
@@ -117,16 +118,19 @@ public sealed class ProfileTests
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var id = await db.Organizations.Where(o => o.ShortCode == "AWSCC").Select(o => o.OrganizationId).SingleAsync();
         var url = "/Profile/Logos/" + id.ToString(CultureInfo.InvariantCulture);
+        var publicLogoUrl = "/Organizations/" + id.ToString(CultureInfo.InvariantCulture) + "/Logo";
         await UploadAsync(organizer, "/Organizations/Profile", "/Organizations/Logo", Picture);
         Assert.Equal(Picture, await organizer.GetByteArrayAsync("/Organizations/Logo"));
         Assert.Equal(Picture, await student.GetByteArrayAsync(url));
-        Assert.Contains(url, await student.GetStringAsync("/Events"));
+        Assert.Equal(Picture, await student.GetByteArrayAsync(publicLogoUrl));
+        Assert.Contains(publicLogoUrl, await student.GetStringAsync("/Events"));
         await organizer.PostFormAsync(
             "/Organizations/Logo",
             new Dictionary<string, string> { ["remove"] = "true" },
             "/Organizations/Profile"
         );
         Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync(publicLogoUrl)).StatusCode);
     }
 
     [Fact]

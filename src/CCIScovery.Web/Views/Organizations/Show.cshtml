@@ -1,0 +1,122 @@
+@model CCIScovery.Web.Models.ViewModels.OrganizationPublicProfileViewModel
+@{
+    ViewData["Title"] = Model.Name;
+    ViewData["Description"] = Model.Description.Length > 160 ? $"{Model.Description[..157]}..." : Model.Description;
+    ViewData["CardHeadingLevel"] = 2;
+    var emptyTitle = Model.Scope switch
+    {
+        ApprovedEventScopes.Upcoming => "No upcoming events",
+        ApprovedEventScopes.Past => "No past events",
+        _ => "No events yet",
+    };
+    var emptyMessage = Model.Scope == ApprovedEventScopes.Past
+        ? $"No past events have been recorded for {Model.Name} yet."
+        : $"Check back later for upcoming activities from {Model.Name}.";
+}
+
+<section class="cci-discover cci-sheet-page cci-board-page cci-org-page" aria-labelledby="org-title">
+    <a class="cci-evd-back" href="~/Events#discovery">
+        <partial name="_EventIcon" model="@("back")" /> All events
+    </a>
+
+    <header class="cci-org-hero">
+        <div class="cci-org-hero-media">
+            @if (Model.HasLogo)
+            {
+                <img class="cci-org-hero-logo"
+                     src="@Url.Action("PublicLogo", "Organizations", new { id = Model.OrganizationId })"
+                     alt="@Model.Name logo"
+                     width="88"
+                     height="88" />
+            }
+            else
+            {
+                <span class="cci-org-hero-monogram" aria-hidden="true">@Model.ShortCode</span>
+            }
+        </div>
+        <div class="cci-org-hero-body">
+            <div class="cci-org-hero-badges">
+                <span class="cci-org-code">@Model.ShortCode</span>
+                <span class="cci-org-verified">Verified CCIS organization</span>
+            </div>
+            <h1 id="org-title" class="cci-display cci-org-hero-title">@Model.Name</h1>
+            <p class="cci-org-hero-bio">@Model.Description</p>
+            @if (!string.IsNullOrWhiteSpace(Model.ContactEmail))
+            {
+                <p class="cci-org-hero-contact">
+                    <span class="cci-org-hero-contact-label">Contact</span>
+                    <a href="mailto:@Model.ContactEmail">@Model.ContactEmail</a>
+                </p>
+            }
+        </div>
+    </header>
+
+    <nav class="cci-org-tabs" aria-label="Filter organization events">
+        <a class="cci-org-tab"
+           asp-action="Show"
+           asp-route-id="@Model.OrganizationId"
+           asp-route-scope="@ApprovedEventScopes.All"
+           aria-current="@(Model.Scope == ApprovedEventScopes.All ? "page" : null)">
+            All (@Model.AllCount)
+        </a>
+        <a class="cci-org-tab"
+           asp-action="Show"
+           asp-route-id="@Model.OrganizationId"
+           asp-route-scope="@ApprovedEventScopes.Upcoming"
+           aria-current="@(Model.Scope == ApprovedEventScopes.Upcoming ? "page" : null)">
+            Upcoming (@Model.UpcomingCount)
+        </a>
+        <a class="cci-org-tab"
+           asp-action="Show"
+           asp-route-id="@Model.OrganizationId"
+           asp-route-scope="@ApprovedEventScopes.Past"
+           aria-current="@(Model.Scope == ApprovedEventScopes.Past ? "page" : null)">
+            Past (@Model.PastCount)
+        </a>
+    </nav>
+
+    @if (Model.Events.Count == 0)
+    {
+        <div class="cci-discover-empty">
+            <p class="cci-discover-empty-title">@emptyTitle</p>
+            <p>@emptyMessage</p>
+            @if (Model.Scope != ApprovedEventScopes.All && Model.AllCount > 0)
+            {
+                <a class="btn btn-outline-secondary"
+                   asp-action="Show"
+                   asp-route-id="@Model.OrganizationId"
+                   asp-route-scope="@ApprovedEventScopes.All">View all events</a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="cci-board cci-board-grid">
+            @foreach (var evt in Model.Events)
+            {
+                <partial name="~/Views/Events/_EventCard.cshtml" model="evt" />
+            }
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="cci-discover-pagination cci-sheet-pages" aria-label="Organization event pages">
+                <ul class="pagination flex-wrap mb-0">
+                    @for (var p = 1; p <= Model.TotalPages; p++)
+                    {
+                        var isCurrent = p == Model.Page;
+                        <li class="page-item @(isCurrent ? "active" : null)">
+                            <a class="page-link"
+                               aria-current="@(isCurrent ? "page" : null)"
+                               aria-label="Page @p"
+                               asp-action="Show"
+                               asp-route-id="@Model.OrganizationId"
+                               asp-route-scope="@Model.Scope"
+                               asp-route-page="@p">@p</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    }
+</section>

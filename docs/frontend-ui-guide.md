@@ -12,7 +12,7 @@ The Frontend Lead may keep local UI concept reference files inside the gitignore
 Agents working on `FE-A1`–`FE-A6` may inspect the relevant `prototype/0X-*.jsx` slice if present locally for visual inspiration only, and must:
 
 1. Never commit `prototype/` or introduce React or Node.js build tooling into the application.
-2. Never wire unbacked mock features from the prototype (artificial loading skeletons, Announcements, Notifications bell, Help Desk inbox, Forgot Password modal, or demo quick-login pills) that are outside [`feature-contracts.md`](feature-contracts.md).
+2. Never wire unbacked mock features from the prototype (artificial loading skeletons, Announcements, Help Desk inbox, Forgot Password modal, or demo quick-login pills) that are outside [`feature-contracts.md`](feature-contracts.md). (The app-shell notification bell is now backed by `GET /live/notifications` and SSE `/live/stream`.)
 3. Translate visual styling strictly into standard ASP.NET Core MVC Razor views, local Bootstrap 5 (`wwwroot/lib/`), `wwwroot/css/site.css`, and `wwwroot/js/site.js` while preserving every backend `@model`, `asp-action`, `asp-for`/`name`, `TempData` key, and integration test assertion.
 
 ## Backend-to-Frontend handoff contract
@@ -29,6 +29,7 @@ CCIScovery separates backend functionality from UI polish using a 2-stage handof
 ## Layout and asset wiring
 
 - **Bootstrap 5 & jQuery Validation** are bundled locally under `src/CCIScovery.Web/wwwroot/lib/`, so pages render offline and Visual Studio **F5** works with zero external build step.
+- **Realtime shell & auth scripts**: `wwwroot/js/site.js` drives SSE live version sync and the app-shell notification bell (`GET /live/notifications` across Admin, Organization, and Student); `wwwroot/js/auth-register.js` enhances the 2-step Organization registration form and logo preview while preserving full non-JS form submission.
 - **Global Razor defaults**: `src/CCIScovery.Web/Views/_ViewImports.cshtml` registers TagHelpers and shared namespaces (`Helpers`, `Models.Enums`, `Models.ViewModels`), while `Views/_ViewStart.cshtml` applies `Views/Shared/_Layout.cshtml` to every view under `Views/`.
 - **View placement**: Place Razor views in `src/CCIScovery.Web/Views/<Controller>/<Action>.cshtml` (for example `Views/Registrations/Mine.cshtml`).
 

@@ -107,3 +107,20 @@ public sealed class OrganizationProfileInputModel
     [BindNever]
     public OrganizationStatus Status { get; set; }
 }
+
+public sealed class OrganizationPublicProfileViewModel
+{
+    public required int OrganizationId { get; init; }
+    public required string Name { get; init; }
+    public required string ShortCode { get; init; }
+    public required string Description { get; init; }
+    public string? ContactEmail { get; init; }
+    public bool HasLogo { get; init; }
+    public required IReadOnlyList<EventCardViewModel> Events { get; init; }
+    public string Scope { get; init; } = ApprovedEventScopes.All;
+    public int AllCount { get; init; }
+    public int UpcomingCount { get; init; }
+    public int PastCount { get; init; }
+    public int Page { get; init; } = 1;
+    public int TotalPages { get; init; } = 1;
+}

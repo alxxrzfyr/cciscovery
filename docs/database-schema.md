@@ -50,6 +50,7 @@ erDiagram
         datetime RegistrationDeadlineUtc
         string Venue
         string VenueMapUrl
+        string PosterPath
         int Capacity
         string Status
         datetime CreatedAtUtc
@@ -77,15 +78,19 @@ erDiagram
 
 ASP.NET Core Identity also creates its standard supporting tables (`AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims`) with integer primary keys (`int`).
 
+> **Runtime uploads (`PosterStorage` & `ProfileImages`):** Event posters (`/uploads/posters/<guid>.<ext>`), organization logos (`org-{id}.image`), and student profile photos (`student-{id}.image`) are never stored as SQL `varbinary` blobs. In cloud production (`Uploads:BlobConnectionString` set), they persist in a private Azure Blob Storage container (`uploads`, Free Tier LRS Hot) via `BlobUploadStore` with a bounded 48 MB in-memory cache; locally and in tests, they fall back automatically to disk (`wwwroot/uploads/posters/` and `App_Data/profiles/`), keeping the 5-table baseline schema unchanged.
+
 ## Core constraints and delete rules
 
 | Table | Constraint / Index | Purpose |
 | --- | --- | --- |
 | `Registrations` | `UNIQUE (UserId, EventId)` | Enforces the brief's rule preventing duplicate event registrations at the SQL layer |
 | `Registrations` | `UNIQUE (CheckInToken)` | Guarantees every event attendance QR token maps to exactly one registration |
+| `Registrations` | `INDEX (EventId, Status)` | Speeds up SQL projections counting confirmed registrations per event |
 | `Bookmarks` | `UNIQUE (UserId, EventId)` | Prevents duplicate bookmarks for the same student and event |
 | `Organizations` | `UNIQUE (ShortCode)` | Keeps organization badges (`AWSCC`, `GDG`, `ASCII`, etc.) unambiguous |
 | `Events` | `INDEX (Status, StartDateUtc)` | Speeds up public discovery queries filtering `Status = 'Approved'` ordered by start time |
+| `Events` | `INDEX (Status, EndDateUtc, StartDateUtc)` | Speeds up upcoming/past approved event discovery, organization feeds, and admin moderation counts |
 
 Foreign-key delete behaviors are explicitly chosen to avoid SQL Server multiple cascade path errors:
 

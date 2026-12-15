@@ -1,0 +1,182 @@
+@model CCIScovery.Web.Models.ViewModels.RegisterOrganizationViewModel
+@{
+    ViewData["Title"] = "Register an organization";
+    var requestedUrl = Model.ReturnUrl ?? Context.Request.Query["returnUrl"].ToString();
+    var returnUrl = Url.IsLocalUrl(requestedUrl) ? requestedUrl : null;
+
+    bool HasError(string key) =>
+        ViewData.ModelState.TryGetValue(key, out var entry) && entry.Errors.Count > 0;
+
+    var hasStep1Errors =
+        HasError(nameof(Model.OrganizationName))
+        || HasError(nameof(Model.ShortCode))
+        || HasError(nameof(Model.Bio))
+        || HasError(nameof(Model.LogoFile));
+
+    var hasStep2Errors =
+        HasError(nameof(Model.Email))
+        || HasError(nameof(Model.Password))
+        || HasError(nameof(Model.ConfirmPassword))
+        || HasError(nameof(Model.AcceptTerms));
+
+    var initialStep = hasStep2Errors && !hasStep1Errors ? 2 : 1;
+}
+
+<section class="cci-auth-card cci-auth-card-register" aria-labelledby="register-org-title">
+    <nav class="cci-auth-switch" aria-label="Account type">
+        <a class="cci-auth-switch-tab" asp-action="Register" asp-route-returnUrl="@returnUrl">Student</a>
+        <a class="cci-auth-switch-tab" asp-action="RegisterOrganization" asp-route-returnUrl="@returnUrl" aria-current="page">Organization</a>
+    </nav>
+
+    <header class="cci-auth-header">
+        <h1 id="register-org-title" class="cci-auth-heading mb-1">Register an organization</h1>
+        <p class="text-muted mb-0">Set up your org profile. An administrator will verify it before you publish events.</p>
+    </header>
+
+    <form asp-action="RegisterOrganization" asp-route-returnUrl="@returnUrl" method="post" enctype="multipart/form-data"
+          data-auth-wizard data-initial-step="@initialStep" novalidate>
+        <input type="hidden" asp-for="ReturnUrl" value="@returnUrl" />
+        @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+        {
+            <div asp-validation-summary="ModelOnly" class="cci-auth-notice small text-break" role="alert"></div>
+        }
+
+        <ol class="cci-auth-steps list-unstyled" aria-label="Registration steps" data-wizard-steps>
+            <li class="cci-auth-step">
+                <button type="button" class="cci-auth-step-btn @(initialStep == 1 ? "is-active" : "is-complete")"
+                        data-wizard-goto="1" aria-current="@(initialStep == 1 ? "step" : null)">
+                    <span class="cci-auth-step-num" aria-hidden="true">1</span>
+                    <span class="cci-auth-step-dot" aria-hidden="true">&middot;</span>
+                    <span>Organization</span>
+                </button>
+            </li>
+            <li class="cci-auth-step-sep" aria-hidden="true"></li>
+            <li class="cci-auth-step">
+                <button type="button" class="cci-auth-step-btn @(initialStep == 2 ? "is-active" : null)"
+                        data-wizard-goto="2" aria-current="@(initialStep == 2 ? "step" : null)">
+                    <span class="cci-auth-step-num" aria-hidden="true">2</span>
+                    <span class="cci-auth-step-dot" aria-hidden="true">&middot;</span>
+                    <span>Sign-in</span>
+                </button>
+            </li>
+        </ol>
+
+        <div class="cci-auth-step-panel" data-wizard-step="1">
+            <div class="mb-3">
+                <div class="cci-logo-picker" data-logo-picker>
+                    <div class="cci-logo-preview" data-logo-preview>
+                        <img class="cci-logo-preview-img" data-logo-img alt="" hidden />
+                        <span class="cci-logo-preview-monogram" data-logo-monogram hidden aria-hidden="true"></span>
+                        <svg class="cci-logo-preview-icon" data-logo-icon width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <path d="M4 20h16" />
+                            <path d="M6 20V7a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v13" />
+                            <path d="M14 11h3a1 1 0 0 1 1 1v8" />
+                            <path d="M9 10h2M9 14h2" />
+                        </svg>
+                    </div>
+                    <div class="cci-logo-picker-body">
+                        <div class="cci-logo-picker-actions">
+                            <label for="LogoFile" class="btn btn-outline-secondary btn-sm cci-logo-pick-btn" data-logo-pick-label>Upload logo</label>
+                            <button type="button" class="btn btn-link btn-sm cci-logo-clear-btn" data-logo-clear hidden>Remove</button>
+                        </div>
+                        <div id="register-org-logo-help" class="cci-logo-picker-hint" data-logo-hint>Optional &middot; PNG, JPG or WebP (max 5 MB)</div>
+                    </div>
+                    <input asp-for="LogoFile" class="visually-hidden" type="file"
+                           accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                           data-logo-input aria-describedby="register-org-logo-help register-org-logo-error" />
+                </div>
+                <span asp-validation-for="LogoFile" id="register-org-logo-error" class="text-danger small d-block mt-1" aria-live="polite"></span>
+                <div class="text-danger small mt-1" data-logo-client-error aria-live="polite" hidden></div>
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-sm-8">
+                    <label asp-for="OrganizationName" class="form-label small fw-medium"></label>
+                    <input asp-for="OrganizationName" class="form-control cci-auth-input" autocomplete="organization" aria-describedby="register-org-name-error" />
+                    <span asp-validation-for="OrganizationName" id="register-org-name-error" class="text-danger small" aria-live="polite"></span>
+                </div>
+                <div class="col-12 col-sm-4">
+                    <label asp-for="ShortCode" class="form-label small fw-medium"></label>
+                    <input asp-for="ShortCode" class="form-control cci-auth-input" placeholder="AWSCC" autocapitalize="characters" spellcheck="false" data-logo-shortcode aria-describedby="register-org-code-error" />
+                    <span asp-validation-for="ShortCode" id="register-org-code-error" class="text-danger small" aria-live="polite"></span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Bio" class="form-label small fw-medium"></label>
+                <textarea asp-for="Bio" class="form-control cci-auth-input cci-auth-textarea" rows="3"
+                          placeholder="What your organization does and the events you host..." aria-describedby="register-org-bio-error"></textarea>
+                <span asp-validation-for="Bio" id="register-org-bio-error" class="text-danger small" aria-live="polite"></span>
+            </div>
+
+            <button type="button" class="btn btn-cci-gold w-100 cci-auth-submit" data-wizard-next>Continue to sign-in</button>
+        </div>
+
+        <div class="cci-auth-step-panel" data-wizard-step="2">
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label small fw-medium"></label>
+                <input asp-for="Email" class="form-control cci-auth-input" inputmode="email" spellcheck="false" autocomplete="email" placeholder="org@pup.edu.ph" aria-describedby="register-org-email-error" />
+                <span asp-validation-for="Email" id="register-org-email-error" class="text-danger small" aria-live="polite"></span>
+            </div>
+
+            <div class="cci-password-group mb-3">
+                <div class="row g-2 mb-2">
+                    <div class="col-12 col-sm-6">
+                        <label asp-for="Password" class="form-label small fw-medium"></label>
+                        <div class="cci-password-field">
+                            <input asp-for="Password" class="form-control cci-auth-input" autocomplete="new-password" aria-describedby="password-policy register-org-password-error" />
+                            <button type="button" class="cci-password-toggle" data-toggle-password aria-controls="Password" aria-label="Show password">Show</button>
+                        </div>
+                        <span asp-validation-for="Password" id="register-org-password-error" class="text-danger small" aria-live="polite"></span>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label asp-for="ConfirmPassword" class="form-label small fw-medium"></label>
+                        <div class="cci-password-field">
+                            <input asp-for="ConfirmPassword" class="form-control cci-auth-input" autocomplete="new-password" aria-describedby="register-org-confirm-match register-org-confirm-password-error" />
+                            <button type="button" class="cci-password-toggle" data-toggle-password aria-controls="ConfirmPassword" aria-label="Show confirmation password">Show</button>
+                        </div>
+                        <span asp-validation-for="ConfirmPassword" id="register-org-confirm-password-error" class="text-danger small" aria-live="polite"></span>
+                    </div>
+                </div>
+                <ul id="password-policy" class="cci-password-rules list-unstyled mb-0" data-password-rules="Password" aria-label="Password requirements">
+                    <li class="cci-password-rule" data-rule="length">8+ characters</li>
+                    <li class="cci-password-rule" data-rule="upper">Uppercase</li>
+                    <li class="cci-password-rule" data-rule="lower">Lowercase</li>
+                    <li class="cci-password-rule" data-rule="digit">Number</li>
+                    <li class="cci-password-rule" data-rule="symbol">Symbol</li>
+                </ul>
+                <div id="register-org-confirm-match" class="cci-password-match small" data-password-match="Password" data-password-confirm="ConfirmPassword" aria-live="polite"></div>
+            </div>
+
+            <div class="cci-auth-terms mb-3">
+                <div class="form-check mb-0">
+                    <input asp-for="AcceptTerms" class="form-check-input" aria-describedby="register-org-terms-error" />
+                    <label asp-for="AcceptTerms" class="form-check-label small text-muted">
+                        I agree to the <a asp-controller="Info" asp-action="Terms">Terms of Service</a> and <a asp-controller="Info" asp-action="Privacy">Privacy Notice</a>.
+                    </label>
+                </div>
+                <span asp-validation-for="AcceptTerms" id="register-org-terms-error" class="text-danger small d-block mt-1" aria-live="polite"></span>
+            </div>
+
+            <div class="cci-auth-step-actions">
+                <button type="button" class="btn btn-outline-secondary cci-auth-back-btn" data-wizard-prev>Back</button>
+                <button type="submit" class="btn btn-cci-gold flex-grow-1 cci-auth-submit">Submit for approval</button>
+            </div>
+        </div>
+    </form>
+
+    <p class="cci-auth-foot small text-muted text-center mb-0">
+        Already have an account? <a asp-action="Login" asp-route-returnUrl="@returnUrl">Log in</a>
+    </p>
+    @if (returnUrl is not null)
+    {
+        <p class="text-center mt-2 mb-0">
+            <a class="small" href="@returnUrl">Back to the previous page</a>
+        </p>
+    }
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/auth-register.js" asp-append-version="true" defer></script>
+}
