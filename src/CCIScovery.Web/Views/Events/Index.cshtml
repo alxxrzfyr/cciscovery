@@ -6,6 +6,7 @@
     var dateTo = c.DateTo?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var hasFilters = !string.IsNullOrWhiteSpace(c.Search) || c.Category.HasValue || c.OrganizationId.HasValue || c.EventType.HasValue || c.DateFrom.HasValue || c.DateTo.HasValue;
     var refineCount = (c.OrganizationId.HasValue ? 1 : 0) + (c.EventType.HasValue ? 1 : 0) + (c.DateFrom.HasValue ? 1 : 0) + (c.DateTo.HasValue ? 1 : 0);
+    var hasDateRangeError = !string.IsNullOrEmpty(Model.DateRangeError);
     var isLanding = Context.Request.Path == "/" && !Context.Request.QueryString.HasValue;
     ViewData["Title"] = isLanding ? "PUP CCIS campus events" : "Discover events";
     ViewData["CardHeadingLevel"] = isLanding ? 3 : 2;
@@ -40,14 +41,14 @@
             <label class="visually-hidden" for="Search">Search events</label>
             <partial name="_EventIcon" model="@("search")" />
             <input class="cci-sheet-search-input" type="search" id="Search" name="Search" value="@c.Search" maxlength="100" placeholder="Search events, venues or hosts" autocomplete="off" />
-            <button type="submit" class="visually-hidden-focusable cci-sheet-search-go">Search</button>
+            <button type="submit" class="cci-sheet-search-go">Search</button>
         </div>
         @if (c.Category is { } selectedCategory)
         {
             <input type="hidden" name="Category" value="@selectedCategory" />
         }
         @* Collapsed by default; opens on its own whenever an organization, type or date filter is applied. *@
-        <details class="cci-sheet-filters" open="@(refineCount > 0)">
+        <details class="cci-sheet-filters" open="@(refineCount > 0 || hasDateRangeError)">
             <summary class="cci-sheet-filters-toggle">
                 <partial name="_EventIcon" model="@("filters")" />
                 <span>Filters</span>
@@ -79,13 +80,14 @@
                 </div>
                 <div class="cci-sheet-field">
                     <label class="form-label" for="DateFrom">From date</label>
-                    <input class="form-control" type="date" id="DateFrom" name="DateFrom" value="@dateFrom" />
+                    <input class="form-control" type="date" id="DateFrom" name="DateFrom" value="@dateFrom" aria-invalid="@(hasDateRangeError ? "true" : null)" aria-describedby="discovery-date-error" />
                 </div>
                 <div class="cci-sheet-field">
                     <label class="form-label" for="DateTo">To date</label>
-                    <input class="form-control" type="date" id="DateTo" name="DateTo" value="@dateTo" />
+                    <input class="form-control" type="date" id="DateTo" name="DateTo" value="@dateTo" aria-invalid="@(hasDateRangeError ? "true" : null)" aria-describedby="discovery-date-error" />
                 </div>
                 <button type="submit" class="btn cci-sheet-apply">Apply filters</button>
+                <p id="discovery-date-error" class="cci-sheet-date-error mb-0" role="alert" hidden="@(!hasDateRangeError)">@Model.DateRangeError</p>
             </div>
         </details>
     </form>
@@ -108,8 +110,8 @@
     @if (Model.Events.Count == 0)
     {
         <div class="cci-discover-empty">
-            <p class="cci-discover-empty-title">@(hasFilters ? "No events match these filters" : "No upcoming events")</p>
-            <p>@(hasFilters ? "Try another search or clear your filters." : "Check back when CCIS organizations publish new events.")</p>
+            <p class="cci-discover-empty-title">@(hasDateRangeError ? "Check your date range" : hasFilters ? "No events match these filters" : "No upcoming events")</p>
+            <p>@(hasDateRangeError ? Model.DateRangeError : hasFilters ? "Try another search or clear your filters." : "Check back when CCIS organizations publish new events.")</p>
             @if (hasFilters)
             {
                 <a class="btn btn-outline-secondary" href="~/Events#discovery">Clear filters</a>

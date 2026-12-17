@@ -104,6 +104,7 @@ public sealed class AttendanceTests : IDisposable
     public async Task Organizer_can_check_in_once_without_overwriting_the_original_timestamp()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
+        await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent);
         var registration = await RegistrationAsync(AwsEvent, isolated);
         using var client = isolated.CreateNoRedirectClient();
         await client.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
@@ -179,35 +180,30 @@ public sealed class AttendanceTests : IDisposable
     [Test]
     public async Task Check_in_rejects_unknown_wrong_event_and_cancelled_tokens()
     {
-        var ownEvent = await RegistrationAsync(AwsEvent);
-        var otherEvent = await RegistrationAsync(DemoDataSeeder.FullEventTitle);
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent);
+        var ownEvent = await RegistrationAsync(AwsEvent, isolated);
+        var otherEvent = await RegistrationAsync(DemoDataSeeder.FullEventTitle, isolated);
         var scanUrl = $"/Attendance/Scan/{ownEvent.EventId}";
-        using var organizer = _factory.CreateNoRedirectClient();
+        using var organizer = isolated.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
-        await SetTicketAsync(ownEvent.CheckInToken, RegistrationStatus.Cancelled);
-        try
+        await SetTicketAsync(ownEvent.CheckInToken, RegistrationStatus.Cancelled, isolated);
+        foreach (var token in new[] { "UNKNOWN", otherEvent.CheckInToken, ownEvent.CheckInToken })
         {
-            foreach (var token in new[] { "UNKNOWN", otherEvent.CheckInToken, ownEvent.CheckInToken })
-            {
-                var fields = CheckInFields(ownEvent);
-                fields["token"] = token;
-                using var response = await organizer.PostFormAsync("/Attendance/CheckIn", fields, scanUrl);
-                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
-                Assert.That(response.Headers.Location!.OriginalString, Is.EqualTo(scanUrl));
-                Assert.That(
-                    await organizer.GetStringAsync(scanUrl),
-                    Does.Contain("does not match a confirmed registration")
-                );
-            }
+            var fields = CheckInFields(ownEvent);
+            fields["token"] = token;
+            using var response = await organizer.PostFormAsync("/Attendance/CheckIn", fields, scanUrl);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(response.Headers.Location!.OriginalString, Is.EqualTo(scanUrl));
+            Assert.That(
+                await organizer.GetStringAsync(scanUrl),
+                Does.Contain("does not match a confirmed registration")
+            );
+        }
 
-            var unchanged = await RegistrationAsync(AwsEvent);
-            Assert.That(unchanged.AttendanceStatus, Is.EqualTo(AttendanceStatus.Pending));
-            Assert.That(unchanged.CheckedInAtUtc, Is.Null);
-        }
-        finally
-        {
-            await SetTicketAsync(ownEvent.CheckInToken, RegistrationStatus.Confirmed);
-        }
+        var unchanged = await RegistrationAsync(AwsEvent, isolated);
+        Assert.That(unchanged.AttendanceStatus, Is.EqualTo(AttendanceStatus.Pending));
+        Assert.That(unchanged.CheckedInAtUtc, Is.Null);
     }
 
     [Test]
@@ -269,6 +265,7 @@ public sealed class AttendanceTests : IDisposable
     public async Task Check_in_accepts_lowercase_token_and_marks_attendance_present()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
+        await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent);
         using (var scope = isolated.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -323,6 +320,67 @@ public sealed class AttendanceTests : IDisposable
         Assert.That(html, Does.Not.Contain("name=\"token\""));
     }
 
+    [Test]
+    public async Task Check_in_is_blocked_more_than_two_hours_before_start_and_allowed_within_two_hours()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        var registration = await RegistrationAsync(AwsEvent, isolated);
+        var scanUrl = $"/Attendance/Scan/{registration.EventId}";
+
+        using var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        // Seeded AwsEvent starts 5 days from now -> check-in must be closed/not yet open.
+        using var earlyScan = await organizer.GetAsync(scanUrl);
+        Assert.That(earlyScan.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var earlyHtml = await earlyScan.Content.ReadAsStringAsync();
+        Assert.That(earlyHtml, Does.Contain("Attendance check-in opens 2 hours before the event starts"));
+        Assert.That(earlyHtml, Does.Not.Contain("action=\"/Attendance/CheckIn\""));
+
+        using var earlyPost = await organizer.PostFormAsync(
+            "/Attendance/CheckIn",
+            CheckInFields(registration),
+            tokenFromPage: "/Organizations/Manage"
+        );
+        Assert.That(earlyPost.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(earlyPost.Headers.Location!.OriginalString, Is.EqualTo(scanUrl));
+        Assert.That(
+            (await RegistrationAsync(AwsEvent, isolated)).AttendanceStatus,
+            Is.EqualTo(AttendanceStatus.Pending)
+        );
+
+        var earlyRedirectHtml = await organizer.GetStringAsync(scanUrl);
+        Assert.That(earlyRedirectHtml, Does.Contain("Attendance check-in is not open yet."));
+
+        // Move event within the 2-hour pre-start window -> check-in succeeds.
+        await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent, startOffset: TimeSpan.FromHours(1));
+        using var validPost = await organizer.PostFormAsync(
+            "/Attendance/CheckIn",
+            CheckInFields(registration),
+            scanUrl
+        );
+        Assert.That(validPost.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(
+            (await RegistrationAsync(AwsEvent, isolated)).AttendanceStatus,
+            Is.EqualTo(AttendanceStatus.Present)
+        );
+    }
+
+    private static async Task ShiftEventIntoCheckInWindowAsync(
+        CCIScoveryWebApplicationFactory factory,
+        string eventTitle,
+        TimeSpan? startOffset = null
+    )
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var evt = await db.Events.SingleAsync(e => e.Title == eventTitle);
+        var now = DateTime.UtcNow;
+        evt.StartDateUtc = now + (startOffset ?? TimeSpan.FromMinutes(30));
+        evt.EndDateUtc = evt.StartDateUtc.AddHours(3);
+        await db.SaveChangesAsync();
+    }
+
     private async Task<Registration> RegistrationAsync(
         string eventTitle,
         CCIScoveryWebApplicationFactory? application = null
@@ -333,9 +391,13 @@ public sealed class AttendanceTests : IDisposable
         return await db.Registrations.AsNoTracking().SingleAsync(r => r.Event.Title == eventTitle);
     }
 
-    private async Task<int> SetTicketAsync(string token, RegistrationStatus status)
+    private async Task<int> SetTicketAsync(
+        string token,
+        RegistrationStatus status,
+        CCIScoveryWebApplicationFactory? application = null
+    )
     {
-        using var scope = _factory.Services.CreateScope();
+        using var scope = (application ?? _factory).Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var registration = await db.Registrations.SingleAsync(r => r.Event.Title == AwsEvent);
         registration.CheckInToken = token;

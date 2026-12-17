@@ -79,6 +79,10 @@ public sealed class AdminTests
         Assert.That(html, Does.Contain("Event returned to the organization."));
         Assert.That(html, Does.Not.Contain(DemoDataSeeder.PendingEventTitle));
         Assert.That(html, Does.Not.Contain(reason));
+
+        var detailsHtml = await client.GetStringAsync($"/Admin/Events/Details/{eventId}");
+        Assert.That(detailsHtml, Does.Contain("Returned with reason"));
+        Assert.That(detailsHtml, Does.Contain(reason));
     }
 
     [Test]
@@ -1024,6 +1028,77 @@ public sealed class AdminTests
         Assert.That(missingTokenPost.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 
         Assert.That(await OrganizationStatusByIdAsync(factory, pendingId), Is.EqualTo(OrganizationStatus.Pending));
+    }
+
+    [Test]
+    public async Task Administrator_can_restore_suspended_organization_and_guards_non_suspended_and_rbac()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var pendingId = await OrganizationIdByShortCodeAsync(factory, "CNCP");
+        var verifiedId = await OrganizationIdByShortCodeAsync(factory, "AWSCC");
+
+        using var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+
+        // Reject CNCP so it becomes Suspended.
+        using var rejectResp = await admin.PostFormAsync(
+            $"/Admin/Organizations/Reject/{pendingId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+        Assert.That(rejectResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(await OrganizationStatusByIdAsync(factory, pendingId), Is.EqualTo(OrganizationStatus.Suspended));
+
+        var orgPageHtml = await GetHtmlAsync(admin, "/Admin/Organizations");
+        Assert.That(orgPageHtml, Does.Contain($"/Admin/Organizations/Restore/{pendingId}"));
+        Assert.That(orgPageHtml, Does.Not.Contain($"/Admin/Organizations/Restore/{verifiedId}"));
+
+        // Non-admin / missing antiforgery cannot restore.
+        using var student = factory.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        using var studentRestore = await student.PostAsync(
+            $"/Admin/Organizations/Restore/{pendingId}",
+            new FormUrlEncodedContent(new Dictionary<string, string>())
+        );
+        Assert.That(studentRestore.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
+
+        using var missingToken = await admin.PostFormAsync(
+            $"/Admin/Organizations/Restore/{pendingId}",
+            new Dictionary<string, string>()
+        );
+        Assert.That(missingToken.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        // Restore suspended organization -> Verified.
+        using var restoreResp = await admin.PostFormAsync(
+            $"/Admin/Organizations/Restore/{pendingId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+        Assert.That(restoreResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(await OrganizationStatusByIdAsync(factory, pendingId), Is.EqualTo(OrganizationStatus.Verified));
+        Assert.That(
+            await GetHtmlAsync(admin, "/Admin/Organizations"),
+            Does.Contain("Organization restored and verified.")
+        );
+
+        // Restoring an already Verified or missing organization is rejected cleanly.
+        using var restoreVerified = await admin.PostFormAsync(
+            $"/Admin/Organizations/Restore/{verifiedId}",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+        Assert.That(restoreVerified.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(
+            await GetHtmlAsync(admin, "/Admin/Organizations"),
+            Does.Contain("Only suspended organizations can be restored.")
+        );
+
+        using var restoreMissing = await admin.PostFormAsync(
+            "/Admin/Organizations/Restore/2147483647",
+            new Dictionary<string, string>(),
+            tokenFromPage: "/Admin/Organizations"
+        );
+        Assert.That(restoreMissing.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     private static async Task<string> GetHtmlAsync(HttpClient client, string url)

@@ -29,6 +29,13 @@
                     Attendance check-in is closed because this event has ended.
                 </div>
             }
+            else if (Model.IsCheckInNotYetOpen)
+            {
+                var opensLocal = PhilippineTime.ToLocal(Model.CheckInOpensUtc);
+                <div class="alert alert-secondary mb-0" role="status">
+                    Attendance check-in opens 2 hours before the event starts (<time datetime="@(new DateTimeOffset(opensLocal.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture))">@opensLocal.ToString("MMM d, yyyy 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture)</time> PHT).
+                </div>
+            }
             else
             {
                 <p id="scan-help" class="small text-muted mb-4">Scan the student's QR ticket with a handheld reader or enter the code printed below it.</p>

@@ -358,6 +358,41 @@
       node.textContent = `${remaining}${unit}`;
     }, 1000);
   });
+
+  document.querySelectorAll("form.cci-sheet-finder").forEach((form) => {
+    const dateFrom = form.querySelector("#DateFrom");
+    const dateTo = form.querySelector("#DateTo");
+    const dateError = form.querySelector("#discovery-date-error");
+    if (
+      !(dateFrom instanceof HTMLInputElement) ||
+      !(dateTo instanceof HTMLInputElement) ||
+      !(dateError instanceof HTMLElement)
+    ) {
+      return;
+    }
+
+    const syncDateRange = () => {
+      const invalid = Boolean(dateFrom.value && dateTo.value && dateFrom.value > dateTo.value);
+      dateFrom.toggleAttribute("aria-invalid", invalid);
+      dateTo.toggleAttribute("aria-invalid", invalid);
+      dateError.textContent = invalid ? "To date must be on or after the From date." : "";
+      dateError.hidden = !invalid;
+      return !invalid;
+    };
+
+    dateFrom.addEventListener("input", syncDateRange);
+    dateTo.addEventListener("input", syncDateRange);
+    form.addEventListener("submit", (event) => {
+      if (!syncDateRange()) {
+        event.preventDefault();
+        const details = form.querySelector(".cci-sheet-filters");
+        if (details instanceof HTMLDetailsElement) {
+          details.open = true;
+        }
+        dateTo.focus({ preventScroll: true });
+      }
+    });
+  });
 });
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -525,6 +560,11 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     if (!form.noValidate && !form.checkValidity()) {
+      return;
+    }
+    const confirmMessage = form.getAttribute("data-confirm");
+    if (confirmMessage && !window.confirm(confirmMessage)) {
+      event.preventDefault();
       return;
     }
     form.setAttribute("data-submitting", "");
@@ -1386,11 +1426,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!role) {
       return;
     }
+    const userScope = (roots[0].dataset.notifUser || "").trim();
+    const storageScope = userScope ? `${role}.${userScope}` : role;
 
     const svgNs = "http://www.w3.org/2000/svg";
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const readKey = `cci.notif.read.${role}`;
-    const toastedKey = `cci.notif.toasted.${role}`;
+    const readKey = `cci.notif.read.${storageScope}`;
+    const toastedKey = `cci.notif.toasted.${storageScope}`;
     const pendingToastKey = "cci.notif.pendingToast";
     const maxStoredIds = 200;
 
@@ -1620,7 +1662,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         window.sessionStorage.removeItem(pendingToastKey);
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.role === role && parsed.item) {
+        if (parsed && parsed.scope === storageScope && parsed.item) {
           showNotificationToast(parsed.item);
         }
       } catch {
@@ -1857,7 +1899,7 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
               window.sessionStorage.setItem(
                 pendingToastKey,
-                JSON.stringify({ role, item: unseen[0] })
+                JSON.stringify({ scope: storageScope, item: unseen[0] })
               );
             } catch {
               // Ignore storage errors.

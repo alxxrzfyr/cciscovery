@@ -4,14 +4,33 @@
     var isPending = Model.OrganizationStatus == OrganizationStatus.Pending;
     var isSuspended = Model.OrganizationStatus == OrganizationStatus.Suspended;
     var isVerified = Model.OrganizationStatus == OrganizationStatus.Verified;
+    var isUnlinked = Model.OrganizationStatus is null;
     ViewData["Title"] = isPending
         ? "Pending administrator approval"
         : isSuspended
             ? "Organization not active"
-            : "Organizer workspace";
+            : isUnlinked
+                ? "Organization not linked"
+                : "Organizer workspace";
 }
 
-@if (isPending)
+@if (isUnlinked)
+{
+    <section class="cci-org-review-state is-suspended" aria-labelledby="org-unlinked-heading">
+        <header class="cci-org-review-head">
+            <span class="cci-approval-badge is-suspended">
+                <span class="cci-approval-dot" aria-hidden="true"></span>
+                <span>Account setup incomplete</span>
+            </span>
+            <h1 id="org-unlinked-heading">No organization is linked to your account</h1>
+            <p class="cci-org-review-lead">Your account has the Organization role, but it is not linked to a CCIS organization yet. Contact a CCIS administrator to link your account before creating or managing events.</p>
+        </header>
+        <div class="cci-approval-actions">
+            <a class="btn btn-outline-secondary" asp-controller="Info" asp-action="Faq">Help &amp; FAQ</a>
+        </div>
+    </section>
+}
+else if (isPending)
 {
     <section class="cci-org-review-state" aria-labelledby="org-review-heading">
         <header class="cci-org-review-head">
@@ -134,11 +153,19 @@
                                 </div>
                                 <h3>@item.Title</h3>
                                 <p><time datetime="@startStamp">@starts.ToString("ddd, d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time> · @item.ConfirmedRegistrations of @item.Capacity confirmed</p>
+                                @if (item.Status == EventStatus.Rejected && !string.IsNullOrWhiteSpace(item.ReturnReason))
+                                {
+                                    <p class="cci-return-feedback" role="note"><strong>Administrator feedback:</strong> @item.ReturnReason</p>
+                                }
                             </div>
                             <div class="cci-operations-actions">
                                 @if (item.Status is EventStatus.Draft or EventStatus.Rejected)
                                 {
                                     <a class="btn btn-outline-secondary" asp-action="EditEvent" asp-route-id="@item.EventId">Edit event</a>
+                                    <form asp-action="DeleteEvent" asp-route-id="@item.EventId" method="post" data-confirm="Delete this event? This cannot be undone.">
+                                        <input type="hidden" name="page" value="@Model.Page" />
+                                        <button type="submit" class="btn btn-outline-danger">Delete</button>
+                                    </form>
                                 }
                                 <a class="btn btn-outline-secondary" asp-action="Participants" asp-route-id="@item.EventId">Participants</a>
                             </div>
@@ -167,18 +194,7 @@ else if (isSuspended)
             <div class="cci-approval-summary">
                 <p class="cci-approval-summary-label">Organization account</p>
                 <div class="cci-approval-summary-row">
-                    @if (Model.HasLogo)
-                    {
-                        <img class="cci-approval-logo"
-                             src="@Url.Action("Logo", "Organizations")"
-                             alt="@Model.OrganizationName logo"
-                             width="56"
-                             height="56" />
-                    }
-                    else
-                    {
-                        <span class="cci-approval-monogram" aria-hidden="true">@(Model.OrganizationShortCode ?? "ORG")</span>
-                    }
+                    <span class="cci-approval-monogram" aria-hidden="true">@(Model.OrganizationShortCode ?? "ORG")</span>
                     <div class="cci-approval-summary-body">
                         <p class="cci-approval-summary-title">
                             <span>@Model.OrganizationName</span>
@@ -299,11 +315,19 @@ else
                                 </div>
                                 <h3>@item.Title</h3>
                                 <p><time datetime="@startStamp">@starts.ToString("ddd, d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)</time> · @item.ConfirmedRegistrations of @item.Capacity confirmed</p>
+                                @if (item.Status == EventStatus.Rejected && !string.IsNullOrWhiteSpace(item.ReturnReason))
+                                {
+                                    <p class="cci-return-feedback" role="note"><strong>Administrator feedback:</strong> @item.ReturnReason</p>
+                                }
                             </div>
                             <div class="cci-operations-actions">
                                 @if (item.Status is EventStatus.Draft or EventStatus.Rejected)
                                 {
                                     <a class="btn btn-outline-secondary" asp-action="EditEvent" asp-route-id="@item.EventId">Edit event</a>
+                                    <form asp-action="DeleteEvent" asp-route-id="@item.EventId" method="post" data-confirm="Delete this event? This cannot be undone.">
+                                        <input type="hidden" name="page" value="@Model.Page" />
+                                        <button type="submit" class="btn btn-outline-danger">Delete</button>
+                                    </form>
                                 }
                                 <a class="btn btn-outline-secondary" asp-action="Participants" asp-route-id="@item.EventId">Participants</a>
                                 @if (item.Status is EventStatus.Draft or EventStatus.Rejected && isVerified)

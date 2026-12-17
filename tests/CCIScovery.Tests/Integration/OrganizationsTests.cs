@@ -518,6 +518,182 @@ public sealed class OrganizationsTests
         Assert.That(html, Does.Not.Contain("not linked").IgnoreCase);
     }
 
+    [Test]
+    public async Task Organizer_sees_return_reason_across_revisions_and_fresh_login_and_clears_on_approval()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var organizer = factory.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        var eventId = await AddDraftEventAsync(factory, "Returned Feedback Event");
+        using (
+            var submit1 = await organizer.PostFormAsync(
+                $"/Organizations/Events/Submit/{eventId}",
+                new Dictionary<string, string>(),
+                "/Organizations/Manage"
+            )
+        )
+        {
+            Assert.That(submit1.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        }
+
+        var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+
+        const string reason1 = "First revision feedback: clarify the room number.";
+        using (
+            var ret1 = await admin.PostFormAsync(
+                $"/Admin/Events/Return/{eventId}",
+                new Dictionary<string, string> { ["reason"] = reason1 },
+                "/Admin/Events/Pending"
+            )
+        )
+        {
+            Assert.That(ret1.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        }
+
+        // Fresh sign-in as organizer -> reason1 is visible on Manage, EditEvent, and /live/notifications.
+        var freshOrg = factory.CreateNoRedirectClient();
+        await freshOrg.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        Assert.That(await freshOrg.GetStringAsync("/Organizations/Manage"), Does.Contain(reason1));
+        Assert.That(await freshOrg.GetStringAsync($"/Organizations/Events/Edit/{eventId}"), Does.Contain(reason1));
+        Assert.That(await freshOrg.GetStringAsync("/live/notifications"), Does.Contain(reason1));
+
+        // Edit & resubmit -> ReturnReason clears while PendingApproval, then Admin returns with reason2.
+        using (
+            var edit = await freshOrg.PostFormAsync(
+                $"/Organizations/Events/Edit/{eventId}",
+                ValidCreateFields(),
+                $"/Organizations/Events/Edit/{eventId}"
+            )
+        )
+        {
+            Assert.That(edit.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        }
+
+        using (
+            var submit2 = await freshOrg.PostFormAsync(
+                $"/Organizations/Events/Submit/{eventId}",
+                new Dictionary<string, string>(),
+                "/Organizations/Manage"
+            )
+        )
+        {
+            Assert.That(submit2.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        }
+
+        const string reason2 = "Second revision feedback: update the registration deadline.";
+        using (
+            var ret2 = await admin.PostFormAsync(
+                $"/Admin/Events/Return/{eventId}",
+                new Dictionary<string, string> { ["reason"] = reason2 },
+                "/Admin/Events/Pending"
+            )
+        )
+        {
+            Assert.That(ret2.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        }
+
+        var editHtml2 = await freshOrg.GetStringAsync($"/Organizations/Events/Edit/{eventId}");
+        Assert.That(editHtml2, Does.Contain(reason2));
+        Assert.That(editHtml2, Does.Not.Contain(reason1));
+
+        // Resubmit & approve -> ReturnReason is cleared in DB.
+        await freshOrg.PostFormAsync(
+            $"/Organizations/Events/Submit/{eventId}",
+            new Dictionary<string, string>(),
+            "/Organizations/Manage"
+        );
+        await admin.PostFormAsync(
+            $"/Admin/Events/Approve/{eventId}",
+            new Dictionary<string, string>(),
+            "/Admin/Events/Pending"
+        );
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var finalEvt = await db.Events.AsNoTracking().SingleAsync(e => e.EventId == eventId);
+        Assert.That(finalEvt.Status, Is.EqualTo(EventStatus.Approved));
+        Assert.That(finalEvt.ReturnReason, Is.Null);
+    }
+
+    [Test]
+    public async Task Organizer_can_delete_own_draft_and_rejected_events_only()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        var organizer = factory.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        var draftId = await AddDraftEventAsync(factory, "Deletable Draft Event");
+        var rejectedId = await AddDraftEventAsync(factory, "Deletable Rejected Event");
+        var pendingId = await AddDraftEventAsync(factory, "Non-Deletable Pending Event");
+        int otherOrgEventId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await db.Events.SingleAsync(e => e.EventId == rejectedId)).Status = EventStatus.Rejected;
+            (await db.Events.SingleAsync(e => e.EventId == pendingId)).Status = EventStatus.PendingApproval;
+            await db.SaveChangesAsync();
+
+            otherOrgEventId = await db
+                .Events.Where(e => e.Title == DemoDataSeeder.PendingEventTitle)
+                .Select(e => e.EventId)
+                .SingleAsync();
+        }
+
+        // Antiforgery required.
+        Assert.That(
+            (
+                await organizer.PostFormAsync(
+                    $"/Organizations/Events/Delete/{draftId}",
+                    new Dictionary<string, string>()
+                )
+            ).StatusCode,
+            Is.EqualTo(HttpStatusCode.BadRequest)
+        );
+
+        // Delete draft & rejected succeeds.
+        using var delDraft = await organizer.PostFormAsync(
+            $"/Organizations/Events/Delete/{draftId}",
+            new Dictionary<string, string>(),
+            "/Organizations/Manage"
+        );
+        Assert.That(delDraft.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+
+        using var delRejected = await organizer.PostFormAsync(
+            $"/Organizations/Events/Delete/{rejectedId}",
+            new Dictionary<string, string>(),
+            "/Organizations/Manage"
+        );
+        Assert.That(delRejected.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+
+        // Cannot delete PendingApproval or another org's event.
+        using var delPending = await organizer.PostFormAsync(
+            $"/Organizations/Events/Delete/{pendingId}",
+            new Dictionary<string, string>(),
+            "/Organizations/Manage"
+        );
+        Assert.That(delPending.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(
+            await organizer.GetStringAsync("/Organizations/Manage"),
+            Does.Contain("Only draft or returned events can be deleted.")
+        );
+
+        using var delOther = await organizer.PostFormAsync(
+            $"/Organizations/Events/Delete/{otherOrgEventId}",
+            new Dictionary<string, string>(),
+            "/Organizations/Manage"
+        );
+        Assert.That(delOther.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        using var scopeCheck = factory.Services.CreateScope();
+        var dbCheck = scopeCheck.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.That(await dbCheck.Events.AnyAsync(e => e.EventId == draftId), Is.False);
+        Assert.That(await dbCheck.Events.AnyAsync(e => e.EventId == rejectedId), Is.False);
+        Assert.That(await dbCheck.Events.AnyAsync(e => e.EventId == pendingId), Is.True);
+        Assert.That(await dbCheck.Events.AnyAsync(e => e.EventId == otherOrgEventId), Is.True);
+    }
+
     private static async Task<int> AddDraftEventAsync(
         CCIScoveryWebApplicationFactory factory,
         string title,

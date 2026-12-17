@@ -1,13 +1,13 @@
 # Team Workflow
 
-> **At a Glance:** Developed by the 5-member AppDev Group for **COMP 019 – Applications Development and Emerging Technologies** (PUP CCIS – Main Campus). Core implementation is **complete on `dev`** (`270` NUnit 4 tests). Active work is **Documentation (`DOC-X1..X2`)**, **QA (`QA-CH1..CH2`)**, and targeted **`polish/*` / `fix/*`** PRs branched fresh from `dev`.
+> **At a Glance:** Developed by the 5-member AppDev Group for **COMP 019 – Applications Development and Emerging Technologies** (PUP CCIS – Main Campus). Core implementation is **complete on `dev`** (`288` NUnit 4 tests). Documentation is led by **Xander Rodriguez**, QA results live inside [`docs/qa-test-plan.md`](qa-test-plan.md) (**Charlotte Almieda**), and engineering polish/fixes use targeted **`polish/*` / `fix/*`** PRs branched fresh from `dev`.
 
 | Key | Value |
 | --- | --- |
-| **Current Phase** | Polish, QA & Documentation (post-implementation) |
+| **Current Phase** | Polish, QA (inside docs) & Documentation |
 | **Default / Integration Branch** | `dev` (`prod` receives merges from `dev` at milestones) |
 | **Active Branches** | `polish/*`, `fix/*`, `docs/*`, `qa/*` (archived `feat/*` branches are frozen) |
-| **Test & Format Gate** | CSharpier + Release `/warnaserror` + NUnit 4 (`270` tests) + `node scripts/verify-docs.mjs` |
+| **Test & Format Gate** | CSharpier + Release `/warnaserror` + NUnit 4 (`288` tests) + `node scripts/verify-docs.mjs` |
 
 ---
 
@@ -18,14 +18,14 @@
 | **Alex Berin** (`@alxxrzfyr`) | Project Coordinator & Frontend Lead | All Frontend UI & CI/CD | All Razor UI & assets (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`) implementing finalized UI concepts, plus GitHub repo, CI/CD, `.github/`, PR reviews, and `AppDbContext` coordination |
 | **Levy Delos Reyes** | Backend Developer | Track A: Student Journey & Attendance (**Done**) | `Registrations`, `Bookmarks` & Personal Schedule, and `Attendance` backend (`Controllers/`, `Models/ViewModels/`, pure `Helpers/`, and NUnit tests) |
 | **Charles Galano** | Backend Developer | Track B: Organization, Admin & Cloud/DB (**Done**) | `Organizations` and `Admin` backend (`Controllers/`, `Models/ViewModels/`, and NUnit tests), database schema evolution (`Models/` entities & `Data/Migrations/`, coordinated with Alex Berin), and **Azure account (Azure SQL, SSMS & App Service portal/env vars)** |
-| **Xander Rodriguez** | Business Analyst & Documentation (**Active**) | COMP 019 Alignment | `docs/` narrative alignment, user stories, requirements, and COMP 019 final report (`DOC-X1`, `DOC-X2`) |
-| **Charlotte Almieda** | QA Tester & Usability (**Active**) | Verification & Usability | `docs/qa-test-plan.md`, Criteria for Finals manual verification, 5+ student usability tests, and bug reports (`QA-CH1`, `QA-CH2`) |
+| **Xander Rodriguez** | Business Analyst & Documentation Lead (**Active**) | COMP 019 Alignment | `docs/` narrative alignment, user stories, requirements, and COMP 019 final report |
+| **Charlotte Almieda** | QA Tester & Usability (**Active**) | Verification & Usability | Functional QA execution, 5+ student usability tests, and defect reports recorded inside `docs/qa-test-plan.md` |
 
 ---
 
 ## Current phase: Polish, QA & Documentation
 
-All core backend (`BE-L1..L5`, `BE-C1..C5`, `DB-C0`) and frontend (`FE-A1..A6`) roadmap slices are **complete and merged into `dev`**. Only **Documentation (`DOC-X1`, `DOC-X2`)** and **QA / Usability (`QA-CH1`, `QA-CH2`)** remain on the roadmap, plus targeted `polish/*` and `fix/*` PRs branched fresh from `dev`.
+All core backend (`BE-L1..L5`, `BE-C1..C5`, `DB-C0`) and frontend (`FE-A1..A6`) roadmap slices are **complete and merged into `dev`**. **Xander Rodriguez** leads project documentation, and **Charlotte Almieda**'s QA verification and defect records live directly inside [`docs/qa-test-plan.md`](qa-test-plan.md), alongside targeted `polish/*` and `fix/*` PRs branched fresh from `dev`.
 
 - **Legacy Branches Archived:** Never checkout, reuse, or push to completed `feat/be-*` or `feat/fe-*` branches.
 - **Preserving Live Contracts:** Any backend or frontend polishment must preserve existing `@model`, `asp-action`, `asp-for`/`name`, `TempData`, and antiforgery bindings so integration tests remain green.

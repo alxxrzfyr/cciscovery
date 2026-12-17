@@ -242,9 +242,19 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (user.OrganizationId is null)
+        if (user.OrganizationId is null || user.Organization is null)
         {
-            return Forbid();
+            ViewData["OrganizationStatus"] = null;
+            return View(
+                new OrganizerWorkspaceViewModel(
+                    user.FullName,
+                    OrganizationName: null,
+                    OrganizationStatus: null,
+                    Events: [],
+                    Page: 1,
+                    TotalPages: 1
+                )
+            );
         }
 
         var query = db.Events.AsNoTracking().Where(e => e.OrganizationId == user.OrganizationId.Value);
@@ -267,15 +277,17 @@ public sealed class OrganizationsController(
                         e.Status,
                         e.StartDateUtc,
                         e.Capacity,
-                        e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed)
+                        e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
+                        e.ReturnReason
                     ))
                     .ToListAsync(cancellationToken);
 
         var org = user.Organization;
-        var orgName = org?.Name;
-        var orgStatus = org?.Status;
+        var orgName = org.Name;
+        var orgStatus = org.Status;
         var orgId = user.OrganizationId.Value;
         var hasLogo = images.Organization(orgId).Exists;
+        ViewData["OrganizationStatus"] = orgStatus;
 
         return View(
             new OrganizerWorkspaceViewModel(
@@ -309,6 +321,7 @@ public sealed class OrganizationsController(
             return blocked;
         }
 
+        ViewData["OrganizationStatus"] = user.Organization!.Status;
         return View(new OrganizationEventInputModel());
     }
 
@@ -326,7 +339,7 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (EnsureManageableOrganization(user, out var organizationId) is { } blocked)
+        if (EnsureManageableOrganization(user, out var organizationId, isProfileAction: true) is { } blocked)
         {
             return blocked;
         }
@@ -335,6 +348,7 @@ public sealed class OrganizationsController(
         var posterExtension = await ValidatePosterAsync(input, cancellationToken);
         if (!ModelState.IsValid)
         {
+            ViewData["OrganizationStatus"] = user.Organization!.Status;
             return View(input);
         }
 
@@ -388,7 +402,7 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (EnsureManageableOrganization(user, out var organizationId) is { } blocked)
+        if (EnsureManageableOrganization(user, out var organizationId, isProfileAction: true) is { } blocked)
         {
             return blocked;
         }
@@ -399,6 +413,7 @@ public sealed class OrganizationsController(
             return NotFound();
         }
 
+        ViewData["OrganizationStatus"] = user.Organization!.Status;
         return View(ToInputModel(evt));
     }
 
@@ -420,7 +435,7 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (EnsureManageableOrganization(user, out var organizationId) is { } blocked)
+        if (EnsureManageableOrganization(user, out var organizationId, isProfileAction: true) is { } blocked)
         {
             return blocked;
         }
@@ -438,6 +453,8 @@ public sealed class OrganizationsController(
             input.EventId = id;
             input.ExistingPosterPath = evt.PosterPath;
             input.EventStatus = evt.Status;
+            input.ReturnReason = evt.ReturnReason;
+            ViewData["OrganizationStatus"] = user.Organization!.Status;
             return View(input);
         }
 
@@ -582,6 +599,7 @@ public sealed class OrganizationsController(
                 setters =>
                     setters
                         .SetProperty(e => e.Status, EventStatus.PendingApproval)
+                        .SetProperty(e => e.ReturnReason, (string?)null)
                         .SetProperty(e => e.UpdatedAtUtc, nowUtc),
                 cancellationToken
             );
@@ -599,6 +617,77 @@ public sealed class OrganizationsController(
         return RedirectToManage(page);
     }
 
+    [HttpPost("/Organizations/Events/Delete/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteEvent(
+        int id,
+        int? page = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var user = await GetCurrentUserAsync(cancellationToken);
+        if (user is null)
+        {
+            return Challenge();
+        }
+
+        if (EnsureManageableOrganization(user, out var organizationId, page) is { } blocked)
+        {
+            return blocked;
+        }
+
+        var evt = await db
+            .Events.AsNoTracking()
+            .Where(e => e.EventId == id)
+            .Select(e => new
+            {
+                e.EventId,
+                e.OrganizationId,
+                e.Status,
+                e.PosterPath,
+                HasRegistrations = e.Registrations.Any(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (evt is null || evt.OrganizationId != organizationId)
+        {
+            return NotFound();
+        }
+
+        if (evt.Status is not EventStatus.Draft and not EventStatus.Rejected)
+        {
+            TempData["ErrorMessage"] = "Only draft or returned events can be deleted.";
+            return RedirectToManage(page);
+        }
+
+        if (evt.HasRegistrations)
+        {
+            TempData["ErrorMessage"] = "Events with existing registrations cannot be deleted.";
+            return RedirectToManage(page);
+        }
+
+        var deleted = await db
+            .Events.Where(e =>
+                e.EventId == id
+                && e.OrganizationId == organizationId
+                && (e.Status == EventStatus.Draft || e.Status == EventStatus.Rejected)
+                && !e.Registrations.Any()
+            )
+            .ExecuteDeleteAsync(cancellationToken);
+
+        if (deleted == 0)
+        {
+            TempData["ErrorMessage"] = "This event could not be deleted because its status changed.";
+            return RedirectToManage(page);
+        }
+
+        await posters.TryDeleteAsync(evt.PosterPath, CancellationToken.None);
+        liveUpdates.NotifyOrganizationsChanged();
+        liveUpdates.NotifyAdminChanged();
+        TempData["SuccessMessage"] = "Event deleted.";
+        return RedirectToManage(page);
+    }
+
     [HttpGet("/Organizations/Events/Participants/{id:int}")]
     public async Task<IActionResult> Participants(int id, int page = 1, CancellationToken cancellationToken = default)
     {
@@ -608,7 +697,7 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (EnsureManageableOrganization(user, out var organizationId) is { } blocked)
+        if (EnsureManageableOrganization(user, out var organizationId, isProfileAction: true) is { } blocked)
         {
             return blocked;
         }
@@ -656,6 +745,7 @@ public sealed class OrganizationsController(
                     ))
                     .ToListAsync(cancellationToken);
 
+        ViewData["OrganizationStatus"] = row.OrganizationStatus;
         return View(
             new EventParticipantsViewModel(
                 row.EventId,
@@ -722,11 +812,12 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (EnsureManageableOrganization(user, out _) is { } blocked)
+        if (EnsureManageableOrganization(user, out _, isProfileAction: true) is { } blocked)
         {
             return blocked;
         }
 
+        ViewData["OrganizationStatus"] = user.Organization!.Status;
         return View(ToProfileInputModel(user.Organization!));
     }
 
@@ -742,7 +833,7 @@ public sealed class OrganizationsController(
             return Challenge();
         }
 
-        if (EnsureManageableOrganization(user, out var organizationId) is { } blocked)
+        if (EnsureManageableOrganization(user, out var organizationId, isProfileAction: true) is { } blocked)
         {
             return blocked;
         }
@@ -761,7 +852,7 @@ public sealed class OrganizationsController(
 
         if (organization.Status == OrganizationStatus.Suspended)
         {
-            TempData["ErrorMessage"] = "Your organization is suspended and cannot manage events.";
+            TempData["ErrorMessage"] = "Your organization is suspended and cannot update its profile.";
             return RedirectToAction(nameof(Manage));
         }
 
@@ -769,6 +860,7 @@ public sealed class OrganizationsController(
         await ValidateProfileInputAsync(input, cancellationToken);
         if (!ModelState.IsValid)
         {
+            ViewData["OrganizationStatus"] = organization.Status;
             return View(input);
         }
 
@@ -826,7 +918,8 @@ public sealed class OrganizationsController(
     private RedirectToActionResult? EnsureManageableOrganization(
         ApplicationUser user,
         out int organizationId,
-        int? page = null
+        int? page = null,
+        bool isProfileAction = false
     )
     {
         if (user.OrganizationId is not { } orgId)
@@ -846,7 +939,9 @@ public sealed class OrganizationsController(
         if (user.Organization.Status == OrganizationStatus.Suspended)
         {
             organizationId = 0;
-            TempData["ErrorMessage"] = "Your organization is suspended and cannot manage events.";
+            TempData["ErrorMessage"] = isProfileAction
+                ? "Your organization is suspended and cannot update its profile."
+                : "Your organization is suspended and cannot manage events.";
             return RedirectToManage(page);
         }
 
@@ -1095,5 +1190,6 @@ public sealed class OrganizationsController(
             Capacity = evt.Capacity,
             ExistingPosterPath = evt.PosterPath,
             EventStatus = evt.Status,
+            ReturnReason = evt.ReturnReason,
         };
 }

@@ -34,6 +34,7 @@ public sealed class Event
     public string? PosterPath { get; set; }
     public int Capacity { get; set; }
     public EventStatus Status { get; set; } = EventStatus.Draft;
+    public string? ReturnReason { get; set; }
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAtUtc { get; set; }

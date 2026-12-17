@@ -193,6 +193,7 @@ public sealed class LiveController(
                             e.EventId,
                             e.Title,
                             e.Status,
+                            e.ReturnReason,
                             TimestampUtc = e.UpdatedAtUtc ?? e.CreatedAtUtc,
                         })
                         .ToListAsync(cancellationToken);
@@ -217,12 +218,15 @@ public sealed class LiveController(
                         }
                         else
                         {
+                            var reasonPreview = string.IsNullOrWhiteSpace(evt.ReturnReason)
+                                ? $"{evt.Title} was returned by an administrator."
+                                : $"{evt.Title} was returned: {(evt.ReturnReason.Length > 120 ? $"{evt.ReturnReason[..117].TrimEnd()}..." : evt.ReturnReason)}";
                             items.Add(
                                 new NotificationItem(
                                     $"org-evt-{eventIdText}-returned-{ticksText}",
                                     "warning",
                                     "Event returned for revision",
-                                    $"{evt.Title} was returned by an administrator.",
+                                    reasonPreview,
                                     $"/Organizations/Events/Edit/{eventIdText}",
                                     timestampUtc
                                 )

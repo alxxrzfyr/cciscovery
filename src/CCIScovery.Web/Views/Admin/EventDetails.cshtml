@@ -67,6 +67,13 @@
                     <span aria-hidden="true">&middot;</span>
                     <span class="cci-admin-status @orgStatusClass">@Model.OrganizationStatus.Label()</span>
                 </p>
+                @if (Model.Status == EventStatus.Rejected && !string.IsNullOrWhiteSpace(Model.ReturnReason))
+                {
+                    <div class="cci-return-feedback mt-3" role="note" aria-label="Return reason">
+                        <p class="mb-1 fw-semibold">Returned with reason</p>
+                        <p class="mb-0">@Model.ReturnReason</p>
+                    </div>
+                }
                 <section class="cci-evd-about" aria-labelledby="admin-event-about-title">
                     <h2 id="admin-event-about-title" class="visually-hidden">About this event</h2>
                     <p>@Model.Description</p>
