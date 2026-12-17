@@ -10,11 +10,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CCIScovery.Tests.Integration;
 
+[TestFixture]
 public sealed class LiveUpdatesTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    [Fact]
+    [Test]
     public async Task Admin_approval_immediately_bumps_student_and_organization_live_versions_and_pushes_over_sse()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();
@@ -29,10 +30,10 @@ public sealed class LiveUpdatesTests
         var studentBefore = await GetVersionAsync(student);
         var orgBefore = await GetVersionAsync(organizer);
 
-        Assert.True(studentBefore.Authenticated);
-        Assert.Equal(AppRoles.Student, studentBefore.Role);
-        Assert.True(orgBefore.Authenticated);
-        Assert.Equal(AppRoles.Organization, orgBefore.Role);
+        Assert.That(studentBefore.Authenticated, Is.True);
+        Assert.That(studentBefore.Role, Is.EqualTo(AppRoles.Student));
+        Assert.That(orgBefore.Authenticated, Is.True);
+        Assert.That(orgBefore.Role, Is.EqualTo(AppRoles.Organization));
 
         int pendingEventId;
         using (var scope = factory.Services.CreateScope())
@@ -73,17 +74,17 @@ public sealed class LiveUpdatesTests
         );
         try
         {
-            Assert.Equal(HttpStatusCode.OK, streamResponse.StatusCode);
-            Assert.Equal("text/event-stream", streamResponse.Content.Headers.ContentType?.MediaType);
-            Assert.True(streamResponse.Headers.CacheControl?.NoCache);
-            Assert.True(streamResponse.Headers.CacheControl?.NoStore);
-            Assert.Equal("no", string.Join(",", streamResponse.Headers.GetValues("X-Accel-Buffering")));
+            Assert.That(streamResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(streamResponse.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/event-stream"));
+            Assert.That(streamResponse.Headers.CacheControl?.NoCache, Is.True);
+            Assert.That(streamResponse.Headers.CacheControl?.NoStore, Is.True);
+            Assert.That(string.Join(",", streamResponse.Headers.GetValues("X-Accel-Buffering")), Is.EqualTo("no"));
 
             await using var stream = await streamResponse.Content.ReadAsStreamAsync(sseCts.Token);
             using var reader = new StreamReader(stream);
 
             var initialFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
-            Assert.Equal(studentBefore.Version, initialFrame.Version);
+            Assert.That(initialFrame.Version, Is.EqualTo(studentBefore.Version));
 
             // Admin approves the event while the Student SSE stream is open.
             using var approveResponse = await admin.PostFormAsync(
@@ -91,18 +92,18 @@ public sealed class LiveUpdatesTests
                 new Dictionary<string, string>(),
                 tokenFromPage: "/Admin/Events/Pending"
             );
-            Assert.Equal(HttpStatusCode.Redirect, approveResponse.StatusCode);
+            Assert.That(approveResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
             // Student SSE stream receives the live push immediately without polling.
             var pushedFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
-            Assert.True(pushedFrame.Version > initialFrame.Version);
+            Assert.That(pushedFrame.Version, Is.GreaterThan(initialFrame.Version));
 
             // Organization live version also bumped immediately, and public discovery already shows the event.
             var orgAfter = await GetVersionAsync(organizer);
-            Assert.True(orgAfter.Version > orgBefore.Version);
+            Assert.That(orgAfter.Version, Is.GreaterThan(orgBefore.Version));
 
             var discoveryHtml = await student.GetStringAsync("/Events", sseCts.Token);
-            Assert.Contains("Realtime Approval Push Event", discoveryHtml, StringComparison.Ordinal);
+            Assert.That(discoveryHtml, Does.Contain("Realtime Approval Push Event"));
         }
         finally
         {
@@ -110,7 +111,7 @@ public sealed class LiveUpdatesTests
         }
     }
 
-    [Fact]
+    [Test]
     public async Task Admin_role_change_immediately_marks_target_user_unauthenticated_in_live_snapshot()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();
@@ -136,7 +137,7 @@ public sealed class LiveUpdatesTests
         }
 
         var before = await GetVersionAsync(student);
-        Assert.True(before.Authenticated);
+        Assert.That(before.Authenticated, Is.True);
 
         using var setRoleResponse = await admin.PostFormAsync(
             "/Admin/Users/SetRole",
@@ -148,22 +149,22 @@ public sealed class LiveUpdatesTests
             },
             tokenFromPage: "/Admin/Users"
         );
-        Assert.Equal(HttpStatusCode.Redirect, setRoleResponse.StatusCode);
+        Assert.That(setRoleResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         // Student's live snapshot immediately reports authenticated=false so client reloads to login.
         var after = await GetVersionAsync(student);
-        Assert.False(after.Authenticated);
-        Assert.Equal(string.Empty, after.Role);
+        Assert.That(after.Authenticated, Is.False);
+        Assert.That(after.Role, Is.EqualTo(string.Empty));
 
         // Re-logging in within the 2-minute revocation window must immediately report authenticated=true (no reload loop).
         using var freshClient = factory.CreateNoRedirectClient();
         await freshClient.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         var relogged = await GetVersionAsync(freshClient);
-        Assert.True(relogged.Authenticated);
-        Assert.Equal(AppRoles.Organization, relogged.Role);
+        Assert.That(relogged.Authenticated, Is.True);
+        Assert.That(relogged.Role, Is.EqualTo(AppRoles.Organization));
     }
 
-    [Fact]
+    [Test]
     public async Task Logout_then_immediate_relogin_does_not_mark_new_session_unauthenticated()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();
@@ -175,15 +176,15 @@ public sealed class LiveUpdatesTests
             new Dictionary<string, string>(),
             "/Events"
         );
-        Assert.Equal(HttpStatusCode.Redirect, logoutResponse.StatusCode);
+        Assert.That(logoutResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         var snapshot = await GetVersionAsync(student);
-        Assert.True(snapshot.Authenticated);
-        Assert.Equal(AppRoles.Student, snapshot.Role);
+        Assert.That(snapshot.Authenticated, Is.True);
+        Assert.That(snapshot.Role, Is.EqualTo(AppRoles.Student));
     }
 
-    [Fact]
+    [Test]
     public async Task Open_sse_stream_pushes_revocation_and_closes_when_role_changes()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();
@@ -221,8 +222,8 @@ public sealed class LiveUpdatesTests
             using var reader = new StreamReader(stream);
 
             var initialFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
-            Assert.True(initialFrame.Authenticated);
-            Assert.Equal(AppRoles.Student, initialFrame.Role);
+            Assert.That(initialFrame.Authenticated, Is.True);
+            Assert.That(initialFrame.Role, Is.EqualTo(AppRoles.Student));
 
             using var setRoleResponse = await admin.PostFormAsync(
                 "/Admin/Users/SetRole",
@@ -234,15 +235,15 @@ public sealed class LiveUpdatesTests
                 },
                 tokenFromPage: "/Admin/Users"
             );
-            Assert.Equal(HttpStatusCode.Redirect, setRoleResponse.StatusCode);
+            Assert.That(setRoleResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
             var revokedFrame = await ReadNextDataFrameAsync(reader, sseCts.Token);
-            Assert.False(revokedFrame.Authenticated);
-            Assert.Equal(string.Empty, revokedFrame.Role);
+            Assert.That(revokedFrame.Authenticated, Is.False);
+            Assert.That(revokedFrame.Role, Is.EqualTo(string.Empty));
 
             // Stream must terminate cleanly after pushing revocation (trailing SSE blank line, then EOF).
-            Assert.Equal(string.Empty, await reader.ReadLineAsync(sseCts.Token));
-            Assert.Null(await reader.ReadLineAsync(sseCts.Token));
+            Assert.That(await reader.ReadLineAsync(sseCts.Token), Is.EqualTo(string.Empty));
+            Assert.That(await reader.ReadLineAsync(sseCts.Token), Is.Null);
         }
         finally
         {
@@ -250,7 +251,7 @@ public sealed class LiveUpdatesTests
         }
     }
 
-    [Fact]
+    [Test]
     public async Task Anonymous_and_admin_live_versions_respect_scope_isolation_and_rate_limits()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();
@@ -260,12 +261,12 @@ public sealed class LiveUpdatesTests
         await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
 
         var anonSnapshot = await GetVersionAsync(anon);
-        Assert.False(anonSnapshot.Authenticated);
-        Assert.Equal(string.Empty, anonSnapshot.Role);
+        Assert.That(anonSnapshot.Authenticated, Is.False);
+        Assert.That(anonSnapshot.Role, Is.EqualTo(string.Empty));
 
         var adminBefore = await GetVersionAsync(admin);
-        Assert.True(adminBefore.Authenticated);
-        Assert.Equal(AppRoles.Administrator, adminBefore.Role);
+        Assert.That(adminBefore.Authenticated, Is.True);
+        Assert.That(adminBefore.Role, Is.EqualTo(AppRoles.Administrator));
 
         // Registering a new student bumps Admin version without bumping anonymous events version.
         using var guest = factory.CreateNoRedirectClient();
@@ -281,15 +282,15 @@ public sealed class LiveUpdatesTests
             },
             tokenFromPage: "/Auth/Register"
         );
-        Assert.Equal(HttpStatusCode.Redirect, registerResponse.StatusCode);
+        Assert.That(registerResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         var anonAfter = await GetVersionAsync(anon);
         var adminAfter = await GetVersionAsync(admin);
-        Assert.Equal(anonSnapshot.Version, anonAfter.Version);
-        Assert.True(adminAfter.Version > adminBefore.Version);
+        Assert.That(anonAfter.Version, Is.EqualTo(anonSnapshot.Version));
+        Assert.That(adminAfter.Version, Is.GreaterThan(adminBefore.Version));
     }
 
-    [Fact]
+    [Test]
     public async Task Anonymous_request_to_live_notifications_is_rejected()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();
@@ -299,16 +300,17 @@ public sealed class LiveUpdatesTests
         var redirectPath = response.Headers.Location is { } location
             ? (location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString)
             : string.Empty;
-        Assert.True(
+        Assert.That(
             response.StatusCode == HttpStatusCode.Unauthorized
                 || (
                     response.StatusCode == HttpStatusCode.Redirect
                     && redirectPath.StartsWith("/Auth/Login", StringComparison.Ordinal)
-                )
+                ),
+            Is.True
         );
     }
 
-    [Fact]
+    [Test]
     public async Task Revoked_security_stamp_is_rejected_by_live_notifications()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();
@@ -320,7 +322,7 @@ public sealed class LiveUpdatesTests
 
         // Confirm notifications work before role revocation.
         var (before, _) = await GetNotificationsAsync(student);
-        Assert.Equal(AppRoles.Student, before.Role);
+        Assert.That(before.Role, Is.EqualTo(AppRoles.Student));
 
         int studentId;
         int orgId;
@@ -347,7 +349,7 @@ public sealed class LiveUpdatesTests
             },
             tokenFromPage: "/Admin/Users"
         );
-        Assert.Equal(HttpStatusCode.Redirect, setRoleResponse.StatusCode);
+        Assert.That(setRoleResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         // Existing cookie with revoked security stamp must be rejected immediately by /live/notifications
         // (either 401 from LiveController or 302 redirect to /Auth/Login from SecurityStampValidator).
@@ -355,22 +357,23 @@ public sealed class LiveUpdatesTests
         var revokedRedirectPath = revokedResponse.Headers.Location is { } revokedLocation
             ? (revokedLocation.IsAbsoluteUri ? revokedLocation.AbsolutePath : revokedLocation.OriginalString)
             : string.Empty;
-        Assert.True(
+        Assert.That(
             revokedResponse.StatusCode == HttpStatusCode.Unauthorized
                 || (
                     revokedResponse.StatusCode == HttpStatusCode.Redirect
                     && revokedRedirectPath.StartsWith("/Auth/Login", StringComparison.Ordinal)
-                )
+                ),
+            Is.True
         );
 
         // Re-logging in issues a fresh security stamp and restores access with the updated role.
         using var freshClient = factory.CreateNoRedirectClient();
         await freshClient.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         var (after, _) = await GetNotificationsAsync(freshClient);
-        Assert.Equal(AppRoles.Organization, after.Role);
+        Assert.That(after.Role, Is.EqualTo(AppRoles.Organization));
     }
 
-    [Fact]
+    [Test]
     public async Task Admin_live_notifications_include_pending_orgs_and_events_and_update_on_new_org_registration()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();
@@ -380,18 +383,24 @@ public sealed class LiveUpdatesTests
         await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
 
         var (before, beforeRaw) = await GetNotificationsAsync(admin);
-        Assert.Equal(AppRoles.Administrator, before.Role);
-        Assert.Contains(before.Items, i =>
-            i.Id.StartsWith("admin-org-pending-", StringComparison.Ordinal)
-            && i.Href == "/Admin/Organizations"
-            && i.Message.Contains("CNCP", StringComparison.Ordinal)
+        Assert.That(before.Role, Is.EqualTo(AppRoles.Administrator));
+        Assert.That(
+            before.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id.StartsWith("admin-org-pending-", StringComparison.Ordinal)
+                && i.Href == "/Admin/Organizations"
+                && i.Message.Contains("CNCP", StringComparison.Ordinal)
+            )
         );
-        Assert.Contains(before.Items, i =>
-            i.Id.StartsWith("admin-evt-pending-", StringComparison.Ordinal)
-            && i.Href.StartsWith("/Admin/Events/Details/", StringComparison.Ordinal)
-            && i.Message.Contains("MCC Game Dev Night", StringComparison.Ordinal)
+        Assert.That(
+            before.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id.StartsWith("admin-evt-pending-", StringComparison.Ordinal)
+                && i.Href.StartsWith("/Admin/Events/Details/", StringComparison.Ordinal)
+                && i.Message.Contains("MCC Game Dev Night", StringComparison.Ordinal)
+            )
         );
-        Assert.DoesNotContain(DemoDataSeeder.AdminEmail, beforeRaw, StringComparison.OrdinalIgnoreCase);
+        Assert.That(beforeRaw, Does.Not.Contain(DemoDataSeeder.AdminEmail).IgnoreCase);
 
         const string newOrgEmail = "quantum@cciscovery.local";
         using var registerResponse = await PostOrganizationRegistrationAsync(
@@ -402,20 +411,23 @@ public sealed class LiveUpdatesTests
             newOrgEmail,
             "Quantum@2026!"
         );
-        Assert.Equal(HttpStatusCode.Redirect, registerResponse.StatusCode);
+        Assert.That(registerResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         var (after, afterRaw) = await GetNotificationsAsync(admin);
-        Assert.True(after.Version > before.Version);
-        Assert.Contains(after.Items, i =>
-            i.Id.StartsWith("admin-org-pending-", StringComparison.Ordinal)
-            && i.Href == "/Admin/Organizations"
-            && i.Message.Contains("PUP Quantum Lab", StringComparison.Ordinal)
-            && i.Message.Contains("QLAB", StringComparison.Ordinal)
+        Assert.That(after.Version, Is.GreaterThan(before.Version));
+        Assert.That(
+            after.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id.StartsWith("admin-org-pending-", StringComparison.Ordinal)
+                && i.Href == "/Admin/Organizations"
+                && i.Message.Contains("PUP Quantum Lab", StringComparison.Ordinal)
+                && i.Message.Contains("QLAB", StringComparison.Ordinal)
+            )
         );
-        Assert.DoesNotContain(newOrgEmail, afterRaw, StringComparison.OrdinalIgnoreCase);
+        Assert.That(afterRaw, Does.Not.Contain(newOrgEmail).IgnoreCase);
     }
 
-    [Fact]
+    [Test]
     public async Task Organization_live_notifications_track_verification_rejection_moderation_and_registrations()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();
@@ -441,7 +453,7 @@ public sealed class LiveUpdatesTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, reg1.StatusCode);
+            Assert.That(reg1.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         int cldbOrgId;
@@ -455,11 +467,14 @@ public sealed class LiveUpdatesTests
         }
 
         var (pendingFeed, _) = await GetNotificationsAsync(pendingOrg);
-        Assert.Equal(AppRoles.Organization, pendingFeed.Role);
-        Assert.Contains(pendingFeed.Items, i =>
-            i.Id == $"org-status-{cldbOrgId.ToString(CultureInfo.InvariantCulture)}-pending"
-            && i.Kind == "warning"
-            && i.Href == "/Organizations/Manage"
+        Assert.That(pendingFeed.Role, Is.EqualTo(AppRoles.Organization));
+        Assert.That(
+            pendingFeed.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id == $"org-status-{cldbOrgId.ToString(CultureInfo.InvariantCulture)}-pending"
+                && i.Kind == "warning"
+                && i.Href == "/Organizations/Manage"
+            )
         );
 
         using (
@@ -470,17 +485,23 @@ public sealed class LiveUpdatesTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, verifyResponse.StatusCode);
+            Assert.That(verifyResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         var (verifiedFeed, _) = await GetNotificationsAsync(pendingOrg);
-        Assert.Contains(verifiedFeed.Items, i =>
-            i.Id == $"org-status-{cldbOrgId.ToString(CultureInfo.InvariantCulture)}-verified"
-            && i.Kind == "success"
-            && i.Href == $"/Organizations/{cldbOrgId.ToString(CultureInfo.InvariantCulture)}"
+        Assert.That(
+            verifiedFeed.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id == $"org-status-{cldbOrgId.ToString(CultureInfo.InvariantCulture)}-verified"
+                && i.Kind == "success"
+                && i.Href == $"/Organizations/{cldbOrgId.ToString(CultureInfo.InvariantCulture)}"
+            )
         );
-        Assert.DoesNotContain(verifiedFeed.Items, i =>
-            i.Id == $"org-status-{cldbOrgId.ToString(CultureInfo.InvariantCulture)}-pending"
+        Assert.That(
+            verifiedFeed.Items,
+            Has.None.Matches<NotificationItemPayload>(i =>
+                i.Id == $"org-status-{cldbOrgId.ToString(CultureInfo.InvariantCulture)}-pending"
+            )
         );
 
         // 2. Rejected pending org immediately switches to Suspended notification.
@@ -495,7 +516,7 @@ public sealed class LiveUpdatesTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, reg2.StatusCode);
+            Assert.That(reg2.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         int unvsOrgId;
@@ -516,14 +537,17 @@ public sealed class LiveUpdatesTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, rejectResponse.StatusCode);
+            Assert.That(rejectResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         var (suspendedFeed, _) = await GetNotificationsAsync(rejectedOrg);
-        Assert.Contains(suspendedFeed.Items, i =>
-            i.Id == $"org-status-{unvsOrgId.ToString(CultureInfo.InvariantCulture)}-suspended"
-            && i.Kind == "error"
-            && i.Href == "/Organizations/Manage"
+        Assert.That(
+            suspendedFeed.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id == $"org-status-{unvsOrgId.ToString(CultureInfo.InvariantCulture)}-suspended"
+                && i.Kind == "error"
+                && i.Href == "/Organizations/Manage"
+            )
         );
 
         // 3. Verified org receives event moderation (Approved / Returned) and student registration notifications.
@@ -584,7 +608,7 @@ public sealed class LiveUpdatesTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, approveResp.StatusCode);
+            Assert.That(approveResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         using (
@@ -595,7 +619,7 @@ public sealed class LiveUpdatesTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, returnResp.StatusCode);
+            Assert.That(returnResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         using (
@@ -606,35 +630,46 @@ public sealed class LiveUpdatesTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, rsvpResp.StatusCode);
+            Assert.That(rsvpResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         var (orgFeed, orgFeedRaw) = await GetNotificationsAsync(organizer);
-        Assert.Contains(orgFeed.Items, i =>
-            i.Id.StartsWith(
-                $"org-evt-{approveEventId.ToString(CultureInfo.InvariantCulture)}-approved-",
-                StringComparison.Ordinal
+        Assert.That(
+            orgFeed.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id.StartsWith(
+                    $"org-evt-{approveEventId.ToString(CultureInfo.InvariantCulture)}-approved-",
+                    StringComparison.Ordinal
+                )
+                && i.Kind == "success"
+                && i.Href
+                    == $"/Organizations/Events/Participants/{approveEventId.ToString(CultureInfo.InvariantCulture)}"
             )
-            && i.Kind == "success"
-            && i.Href == $"/Organizations/Events/Participants/{approveEventId.ToString(CultureInfo.InvariantCulture)}"
         );
-        Assert.Contains(orgFeed.Items, i =>
-            i.Id.StartsWith(
-                $"org-evt-{returnEventId.ToString(CultureInfo.InvariantCulture)}-returned-",
-                StringComparison.Ordinal
+        Assert.That(
+            orgFeed.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id.StartsWith(
+                    $"org-evt-{returnEventId.ToString(CultureInfo.InvariantCulture)}-returned-",
+                    StringComparison.Ordinal
+                )
+                && i.Kind == "warning"
+                && i.Href == $"/Organizations/Events/Edit/{returnEventId.ToString(CultureInfo.InvariantCulture)}"
             )
-            && i.Kind == "warning"
-            && i.Href == $"/Organizations/Events/Edit/{returnEventId.ToString(CultureInfo.InvariantCulture)}"
         );
-        Assert.Contains(orgFeed.Items, i =>
-            i.Id == $"org-reg-{approveEventId.ToString(CultureInfo.InvariantCulture)}-1"
-            && i.Kind == "info"
-            && i.Href == $"/Organizations/Events/Participants/{approveEventId.ToString(CultureInfo.InvariantCulture)}"
+        Assert.That(
+            orgFeed.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id == $"org-reg-{approveEventId.ToString(CultureInfo.InvariantCulture)}-1"
+                && i.Kind == "info"
+                && i.Href
+                    == $"/Organizations/Events/Participants/{approveEventId.ToString(CultureInfo.InvariantCulture)}"
+            )
         );
-        Assert.DoesNotContain(DemoDataSeeder.StudentEmail, orgFeedRaw, StringComparison.OrdinalIgnoreCase);
+        Assert.That(orgFeedRaw, Does.Not.Contain(DemoDataSeeder.StudentEmail).IgnoreCase);
     }
 
-    [Fact]
+    [Test]
     public async Task Student_live_notifications_include_published_events_rsvps_and_checkins_without_leakage_or_pii()
     {
         await using var factory = new CCIScoveryWebApplicationFactory();
@@ -688,7 +723,7 @@ public sealed class LiveUpdatesTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, approveResp.StatusCode);
+            Assert.That(approveResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         using (
@@ -699,7 +734,7 @@ public sealed class LiveUpdatesTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, rsvpResp.StatusCode);
+            Assert.That(rsvpResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         int registrationId;
@@ -728,51 +763,63 @@ public sealed class LiveUpdatesTests
             )
         )
         {
-            Assert.Equal(HttpStatusCode.Redirect, checkInResp.StatusCode);
+            Assert.That(checkInResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         }
 
         var (feed, rawJson) = await GetNotificationsAsync(student);
-        Assert.Equal(AppRoles.Student, feed.Role);
-        Assert.Contains(feed.Items, i =>
-            i.Id == $"stu-evt-{eventId.ToString(CultureInfo.InvariantCulture)}"
-            && i.Kind == "info"
-            && i.Href == $"/Events/Details/{eventId.ToString(CultureInfo.InvariantCulture)}"
-            && i.Message.Contains("Student Notif Live Workshop", StringComparison.Ordinal)
+        Assert.That(feed.Role, Is.EqualTo(AppRoles.Student));
+        Assert.That(
+            feed.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id == $"stu-evt-{eventId.ToString(CultureInfo.InvariantCulture)}"
+                && i.Kind == "info"
+                && i.Href == $"/Events/Details/{eventId.ToString(CultureInfo.InvariantCulture)}"
+                && i.Message.Contains("Student Notif Live Workshop", StringComparison.Ordinal)
+            )
         );
-        Assert.Contains(feed.Items, i =>
-            i.Id == $"stu-rsvp-{registrationId.ToString(CultureInfo.InvariantCulture)}"
-            && i.Kind == "success"
-            && i.Href == $"/Attendance/Ticket/{registrationId.ToString(CultureInfo.InvariantCulture)}"
+        Assert.That(
+            feed.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id == $"stu-rsvp-{registrationId.ToString(CultureInfo.InvariantCulture)}"
+                && i.Kind == "success"
+                && i.Href == $"/Attendance/Ticket/{registrationId.ToString(CultureInfo.InvariantCulture)}"
+            )
         );
-        Assert.Contains(feed.Items, i =>
-            i.Id == $"stu-checkin-{registrationId.ToString(CultureInfo.InvariantCulture)}"
-            && i.Kind == "success"
-            && i.Href == "/Registrations/Mine"
+        Assert.That(
+            feed.Items,
+            Has.Some.Matches<NotificationItemPayload>(i =>
+                i.Id == $"stu-checkin-{registrationId.ToString(CultureInfo.InvariantCulture)}"
+                && i.Kind == "success"
+                && i.Href == "/Registrations/Mine"
+            )
         );
 
         // Zero admin or organizer leakage.
-        Assert.DoesNotContain(feed.Items, i =>
-            i.Id.StartsWith("admin-", StringComparison.Ordinal)
-            || i.Id.StartsWith("org-", StringComparison.Ordinal)
-            || i.Href.StartsWith("/Admin", StringComparison.Ordinal)
-            || i.Href.StartsWith("/Organizations/Manage", StringComparison.Ordinal)
+        Assert.That(
+            feed.Items,
+            Has.None.Matches<NotificationItemPayload>(i =>
+                i.Id.StartsWith("admin-", StringComparison.Ordinal)
+                || i.Id.StartsWith("org-", StringComparison.Ordinal)
+                || i.Href.StartsWith("/Admin", StringComparison.Ordinal)
+                || i.Href.StartsWith("/Organizations/Manage", StringComparison.Ordinal)
+            )
         );
 
         // Zero PII in notification payload.
-        Assert.DoesNotContain(DemoDataSeeder.StudentEmail, rawJson, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(DemoDataSeeder.AdminEmail, rawJson, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(DemoDataSeeder.OrganizerEmail, rawJson, StringComparison.OrdinalIgnoreCase);
+        Assert.That(rawJson, Does.Not.Contain(DemoDataSeeder.StudentEmail).IgnoreCase);
+        Assert.That(rawJson, Does.Not.Contain(DemoDataSeeder.AdminEmail).IgnoreCase);
+        Assert.That(rawJson, Does.Not.Contain(DemoDataSeeder.OrganizerEmail).IgnoreCase);
         if (!string.IsNullOrWhiteSpace(studentNumber))
         {
-            Assert.DoesNotContain(studentNumber, rawJson, StringComparison.OrdinalIgnoreCase);
+            Assert.That(rawJson, Does.Not.Contain(studentNumber).IgnoreCase);
         }
     }
 
     private static async Task<LiveSnapshotPayload> GetVersionAsync(HttpClient client)
     {
         using var response = await client.GetAsync("/live/version");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
         var json = await response.Content.ReadAsStringAsync();
         return JsonSerializer.Deserialize<LiveSnapshotPayload>(json, JsonOptions)!;
     }
@@ -803,8 +850,8 @@ public sealed class LiveUpdatesTests
     )
     {
         using var response = await client.GetAsync("/live/notifications");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
         var json = await response.Content.ReadAsStringAsync();
         return (JsonSerializer.Deserialize<NotificationFeedPayload>(json, JsonOptions)!, json);
     }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CCIScovery.Web.Helpers;
 
 namespace CCIScovery.Web.Models.ViewModels;
 
@@ -39,12 +40,7 @@ public sealed class RegisterViewModel
     public string ConfirmPassword { get; set; } = string.Empty;
 
     [
-        Range(
-            typeof(bool),
-            "true",
-            "true",
-            ErrorMessage = "You must agree to the Terms of Service and Privacy Notice."
-        ),
+        MustBeTrue(ErrorMessage = "You must agree to the Terms of Service and Privacy Notice."),
         Display(Name = "I agree to the Terms of Service and Privacy Notice")
     ]
     public bool AcceptTerms { get; set; }
@@ -81,12 +77,7 @@ public sealed class RegisterOrganizationViewModel
     public string ConfirmPassword { get; set; } = string.Empty;
 
     [
-        Range(
-            typeof(bool),
-            "true",
-            "true",
-            ErrorMessage = "You must agree to the Terms of Service and Privacy Notice."
-        ),
+        MustBeTrue(ErrorMessage = "You must agree to the Terms of Service and Privacy Notice."),
         Display(Name = "I agree to the Terms of Service and Privacy Notice")
     ]
     public bool AcceptTerms { get; set; }

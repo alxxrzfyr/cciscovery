@@ -109,26 +109,11 @@ body {
   box-shadow: none;
 }
 
-/* Programmatic focus targets (skip-link <main>, #discovery header reached by anchor links)
+/* Programmatic focus targets (<main>, #discovery header reached by anchor links)
    are not interactive, so they never draw the yellow focus ring. */
 [tabindex="-1"]:focus,
 [tabindex="-1"]:focus-visible {
   outline: none;
-}
-
-.cci-skip-link {
-  position: fixed;
-  z-index: 1040;
-  inset-block-start: 0.75rem;
-  inset-inline-start: 0.75rem;
-  padding: 0.65rem 1rem;
-  border-radius: var(--bs-border-radius);
-  color: var(--cci-ink);
-  background: var(--cci-accent);
-}
-
-.cci-skip-link:hover {
-  color: var(--cci-ink);
 }
 
 .cci-navbar {

@@ -14,10 +14,27 @@ public sealed class ProfileImages(
 )
 {
     private const int MaxCachedEntries = 10_000;
-    private readonly string directory = Path.GetFullPath(
-        configuration["Uploads:ProfileDirectory"] ?? Path.Combine(environment.ContentRootPath, "App_Data", "profiles")
-    );
+    private readonly string directory = ResolveDirectory(environment, configuration);
     private readonly ConcurrentDictionary<string, ImageMeta> metadataCache = new(StringComparer.Ordinal);
+
+    private static string ResolveDirectory(IWebHostEnvironment environment, IConfiguration configuration)
+    {
+        var configured = configuration["Uploads:ProfileDirectory"];
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            return Path.GetFullPath(configured);
+        }
+
+        if (
+            !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID"))
+            && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home
+        )
+        {
+            return Path.GetFullPath(Path.Combine(home, "data", "profiles"));
+        }
+
+        return Path.GetFullPath(Path.Combine(environment.ContentRootPath, "App_Data", "profiles"));
+    }
 
     public bool UseBlobStorage => blobStore?.IsEnabled == true;
 

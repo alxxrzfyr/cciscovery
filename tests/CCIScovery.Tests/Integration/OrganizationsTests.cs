@@ -10,28 +10,29 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CCIScovery.Tests.Integration;
 
+[TestFixture]
 public sealed class OrganizationsTests
 {
-    [Fact]
+    [Test]
     public async Task Manage_requires_organization_role()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
         var anonymous = factory.CreateNoRedirectClient();
         var redirect = await anonymous.GetAsync("/Organizations/Manage");
-        Assert.Contains("/Auth/Login", redirect.Headers.Location!.OriginalString);
+        Assert.That(redirect.Headers.Location!.OriginalString, Does.Contain("/Auth/Login"));
 
         var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         redirect = await student.GetAsync("/Organizations/Manage");
-        Assert.Contains("/Auth/AccessDenied", redirect.Headers.Location!.OriginalString);
+        Assert.That(redirect.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
 
         var admin = factory.CreateNoRedirectClient();
         await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
         redirect = await admin.GetAsync("/Organizations/Manage");
-        Assert.Contains("/Auth/AccessDenied", redirect.Headers.Location!.OriginalString);
+        Assert.That(redirect.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
     }
 
-    [Fact]
+    [Test]
     public async Task Organizer_can_create_draft_event()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -44,21 +45,21 @@ public sealed class OrganizationsTests
             ValidCreateFields(expectedStartUtc),
             "/Organizations/Events/Create"
         );
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Contains("/Organizations/Manage", response.Headers.Location!.OriginalString);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location!.OriginalString, Does.Contain("/Organizations/Manage"));
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var evt = await db.Events.SingleAsync(e => e.Title == "BE-C1 Draft Event");
         var awscc = await db.Organizations.SingleAsync(o => o.ShortCode == "AWSCC");
-        Assert.Equal(EventStatus.Draft, evt.Status);
-        Assert.Equal(awscc.OrganizationId, evt.OrganizationId);
-        Assert.Equal(45, evt.Capacity);
-        Assert.Equal("https://maps.example.com/venue", evt.VenueMapUrl);
-        Assert.Equal(expectedStartUtc, DateTime.SpecifyKind(evt.StartDateUtc, DateTimeKind.Utc));
+        Assert.That(evt.Status, Is.EqualTo(EventStatus.Draft));
+        Assert.That(evt.OrganizationId, Is.EqualTo(awscc.OrganizationId));
+        Assert.That(evt.Capacity, Is.EqualTo(45));
+        Assert.That(evt.VenueMapUrl, Is.EqualTo("https://maps.example.com/venue"));
+        Assert.That(DateTime.SpecifyKind(evt.StartDateUtc, DateTimeKind.Utc), Is.EqualTo(expectedStartUtc));
     }
 
-    [Fact]
+    [Test]
     public async Task Create_rejects_invalid_input_and_unlinked_organizer()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -72,11 +73,11 @@ public sealed class OrganizationsTests
         bad["VenueMapUrl"] = "http://insecure.example.com/map";
 
         var response = await client.PostFormAsync("/Organizations/Events/Create", bad, "/Organizations/Events/Create");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("End date must be after start date.", html);
-        Assert.Contains("Registration deadline must be on or before the start date.", html);
-        Assert.Contains("Venue map URL must be a valid https:// URL.", html);
+        Assert.That(html, Does.Contain("End date must be after start date."));
+        Assert.That(html, Does.Contain("Registration deadline must be on or before the start date."));
+        Assert.That(html, Does.Contain("Venue map URL must be a valid https:// URL."));
 
         using (var isolated = new CCIScoveryWebApplicationFactory())
         {
@@ -97,12 +98,12 @@ public sealed class OrganizationsTests
                 "/Organizations/Events/Create",
                 new FormUrlEncodedContent(fields)
             );
-            Assert.Equal(HttpStatusCode.Redirect, blocked.StatusCode);
-            Assert.Contains("/Organizations/Manage", blocked.Headers.Location!.OriginalString);
+            Assert.That(blocked.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(blocked.Headers.Location!.OriginalString, Does.Contain("/Organizations/Manage"));
         }
     }
 
-    [Fact]
+    [Test]
     public async Task Organizer_can_edit_own_draft_or_rejected_event_only()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -144,25 +145,25 @@ public sealed class OrganizationsTests
             editFields,
             $"/Organizations/Events/Edit/{eventId}"
         );
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var evt = await db.Events.SingleAsync(e => e.EventId == eventId);
-            Assert.Equal("Edited Draft Title", evt.Title);
-            Assert.Equal(55, evt.Capacity);
-            Assert.Equal(EventStatus.Draft, evt.Status);
+            Assert.That(evt.Title, Is.EqualTo("Edited Draft Title"));
+            Assert.That(evt.Capacity, Is.EqualTo(55));
+            Assert.That(evt.Status, Is.EqualTo(EventStatus.Draft));
 
             evt.Status = EventStatus.PendingApproval;
             await db.SaveChangesAsync();
         }
 
         var blockedEdit = await client.GetAsync($"/Organizations/Events/Edit/{eventId}");
-        Assert.Equal(HttpStatusCode.NotFound, blockedEdit.StatusCode);
+        Assert.That(blockedEdit.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Fact]
+    [Test]
     public async Task Organizer_cannot_edit_another_org_event_and_post_requires_antiforgery()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -178,21 +179,21 @@ public sealed class OrganizationsTests
                 .SingleAsync();
         }
 
-        Assert.Equal(
-            HttpStatusCode.NotFound,
-            (await client.GetAsync($"/Organizations/Events/Edit/{otherEventId}")).StatusCode
+        Assert.That(
+            (await client.GetAsync($"/Organizations/Events/Edit/{otherEventId}")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
         );
-        Assert.Equal(
-            HttpStatusCode.BadRequest,
-            (await client.PostFormAsync("/Organizations/Events/Create", ValidCreateFields())).StatusCode
+        Assert.That(
+            (await client.PostFormAsync("/Organizations/Events/Create", ValidCreateFields())).StatusCode,
+            Is.EqualTo(HttpStatusCode.BadRequest)
         );
-        Assert.Equal(
-            HttpStatusCode.BadRequest,
-            (await client.PostFormAsync($"/Organizations/Events/Edit/{otherEventId}", ValidCreateFields())).StatusCode
+        Assert.That(
+            (await client.PostFormAsync($"/Organizations/Events/Edit/{otherEventId}", ValidCreateFields())).StatusCode,
+            Is.EqualTo(HttpStatusCode.BadRequest)
         );
     }
 
-    [Fact]
+    [Test]
     public async Task Verified_organizer_can_submit_draft_event()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -206,17 +207,17 @@ public sealed class OrganizationsTests
             "/Organizations/Profile"
         );
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Contains("/Organizations/Manage", response.Headers.Location!.OriginalString);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location!.OriginalString, Does.Contain("/Organizations/Manage"));
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var evt = await db.Events.SingleAsync(e => e.EventId == eventId);
-        Assert.Equal(EventStatus.PendingApproval, evt.Status);
-        Assert.NotNull(evt.UpdatedAtUtc);
+        Assert.That(evt.Status, Is.EqualTo(EventStatus.PendingApproval));
+        Assert.That(evt.UpdatedAtUtc, Is.Not.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task Unverified_organization_cannot_submit_draft_event()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -238,21 +239,21 @@ public sealed class OrganizationsTests
             "/Organizations/Profile"
         );
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Contains("/Organizations/Manage", response.Headers.Location!.OriginalString);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location!.OriginalString, Does.Contain("/Organizations/Manage"));
 
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var evt = await db.Events.SingleAsync(e => e.EventId == eventId);
-            Assert.Equal(EventStatus.Draft, evt.Status);
+            Assert.That(evt.Status, Is.EqualTo(EventStatus.Draft));
         }
 
         var html = await client.GetStringAsync("/Organizations/Manage");
-        Assert.Contains("Only events from verified organizations can be submitted.", html);
+        Assert.That(html, Does.Contain("Only events from verified organizations can be submitted."));
     }
 
-    [Fact]
+    [Test]
     public async Task Organizer_cannot_submit_or_view_participants_for_another_organization()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -274,21 +275,21 @@ public sealed class OrganizationsTests
             new Dictionary<string, string>(),
             "/Organizations/Profile"
         );
-        Assert.Equal(HttpStatusCode.NotFound, submit.StatusCode);
-        Assert.Equal(
-            HttpStatusCode.NotFound,
-            (await client.GetAsync($"/Organizations/Events/Participants/{otherEventId}")).StatusCode
+        Assert.That(submit.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(
+            (await client.GetAsync($"/Organizations/Events/Participants/{otherEventId}")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
         );
 
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var evt = await db.Events.SingleAsync(e => e.EventId == otherEventId);
-            Assert.Equal(EventStatus.PendingApproval, evt.Status);
+            Assert.That(evt.Status, Is.EqualTo(EventStatus.PendingApproval));
         }
     }
 
-    [Fact]
+    [Test]
     public async Task Participants_view_lists_confirmed_registrants_and_remaining_seats()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -315,15 +316,15 @@ public sealed class OrganizationsTests
         }
 
         var response = await client.GetAsync($"/Organizations/Events/Participants/{eventId}");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("AWS Cloud Practitioner Study Jam", html);
-        Assert.Contains("Demo Student", html);
-        Assert.Contains("Demo Administrator", html);
-        Assert.Contains("Remaining seats: 38", html);
+        Assert.That(html, Does.Contain("AWS Cloud Practitioner Study Jam"));
+        Assert.That(html, Does.Contain("Demo Student"));
+        Assert.That(html, Does.Contain("Demo Administrator"));
+        Assert.That(html, Does.Contain("Remaining seats: 38"));
     }
 
-    [Fact]
+    [Test]
     public async Task Organizer_can_update_profile_without_changing_status_or_targeting_another_organization()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -351,27 +352,27 @@ public sealed class OrganizationsTests
         };
 
         var response = await client.PostFormAsync("/Organizations/Profile", fields, "/Organizations/Profile");
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Contains("/Organizations/Profile", response.Headers.Location!.OriginalString);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location!.OriginalString, Does.Contain("/Organizations/Profile"));
 
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var organization = await db.Organizations.SingleAsync(o => o.ShortCode == "AWSCC");
-            Assert.Equal("AWS Cloud Club Updated", organization.Name);
-            Assert.Equal(OrganizationStatus.Verified, organization.Status);
-            Assert.Equal("org.awscc@example.com", organization.ContactEmail);
+            Assert.That(organization.Name, Is.EqualTo("AWS Cloud Club Updated"));
+            Assert.That(organization.Status, Is.EqualTo(OrganizationStatus.Verified));
+            Assert.That(organization.ContactEmail, Is.EqualTo("org.awscc@example.com"));
 
             var otherOrganization = await db.Organizations.SingleAsync(o => o.OrganizationId == otherOrganizationId);
-            Assert.Equal("Google Developer Group", otherOrganization.Name);
+            Assert.That(otherOrganization.Name, Is.EqualTo("Google Developer Group"));
         }
 
         var html = await client.GetStringAsync("/Organizations/Profile");
-        Assert.Contains("AWS Cloud Club Updated", html);
-        Assert.Contains("Status: Verified", html);
+        Assert.That(html, Does.Contain("AWS Cloud Club Updated"));
+        Assert.That(html, Does.Contain("Status: Verified"));
     }
 
-    [Fact]
+    [Test]
     public async Task Administrator_is_denied_organization_workspace_profile_and_participants()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -399,12 +400,12 @@ public sealed class OrganizationsTests
         )
         {
             var response = await client.GetAsync(path);
-            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-            Assert.Contains("/Auth/AccessDenied", response.Headers.Location!.OriginalString);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            Assert.That(response.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
         }
     }
 
-    [Fact]
+    [Test]
     public async Task Create_rejects_extreme_early_and_already_ended_dates_with_validation_view()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -422,9 +423,9 @@ public sealed class OrganizationsTests
             early,
             "/Organizations/Events/Create"
         );
-        Assert.Equal(HttpStatusCode.OK, earlyResponse.StatusCode);
+        Assert.That(earlyResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var earlyHtml = await earlyResponse.Content.ReadAsStringAsync();
-        Assert.Contains("Enter a valid start date and time.", earlyHtml);
+        Assert.That(earlyHtml, Does.Contain("Enter a valid start date and time."));
 
         var pastStartUtc = FutureUtcHour(-2, 1);
         var past = ValidCreateFields();
@@ -438,20 +439,21 @@ public sealed class OrganizationsTests
             past,
             "/Organizations/Events/Create"
         );
-        Assert.Equal(HttpStatusCode.OK, pastResponse.StatusCode);
+        Assert.That(pastResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var pastHtml = await pastResponse.Content.ReadAsStringAsync();
-        Assert.Contains("Event end date must be in the future.", pastHtml);
+        Assert.That(pastHtml, Does.Contain("Event end date must be in the future."));
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.False(
+        Assert.That(
             await db.Events.AnyAsync(e =>
                 e.Title == "Extreme Early Date Event" || e.Title == "Already Ended Past Event"
-            )
+            ),
+            Is.False
         );
     }
 
-    [Fact]
+    [Test]
     public async Task Create_surfaces_venue_map_url_error_even_when_registration_deadline_is_missing()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -468,16 +470,16 @@ public sealed class OrganizationsTests
             fields,
             "/Organizations/Events/Create"
         );
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Venue map URL must be a valid https:// URL.", html);
+        Assert.That(html, Does.Contain("Venue map URL must be a valid https:// URL."));
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.False(await db.Events.AnyAsync(e => e.Title == "Missing Deadline Invalid Map Event"));
+        Assert.That(await db.Events.AnyAsync(e => e.Title == "Missing Deadline Invalid Map Event"), Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task Participants_view_omits_attendance_scan_link_for_draft_event()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -486,13 +488,13 @@ public sealed class OrganizationsTests
 
         var draftEventId = await AddDraftEventAsync(factory, "Draft Event Without Scan Link");
         using var response = await client.GetAsync($"/Organizations/Events/Participants/{draftEventId}");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Draft Event Without Scan Link", html);
-        Assert.DoesNotContain("/Attendance/Scan/", html);
+        Assert.That(html, Does.Contain("Draft Event Without Scan Link"));
+        Assert.That(html, Does.Not.Contain("/Attendance/Scan/"));
     }
 
-    [Fact]
+    [Test]
     public async Task Suspended_organization_cannot_open_create_event_and_sees_suspended_message()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -508,12 +510,12 @@ public sealed class OrganizationsTests
         }
 
         using var response = await client.GetAsync("/Organizations/Events/Create");
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Contains("/Organizations/Manage", response.Headers.Location!.OriginalString);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location!.OriginalString, Does.Contain("/Organizations/Manage"));
 
         var html = await client.GetStringAsync("/Organizations/Manage");
-        Assert.Contains("Your organization is suspended and cannot manage events.", html);
-        Assert.DoesNotContain("not linked", html, StringComparison.OrdinalIgnoreCase);
+        Assert.That(html, Does.Contain("Your organization is suspended and cannot manage events."));
+        Assert.That(html, Does.Not.Contain("not linked").IgnoreCase);
     }
 
     private static async Task<int> AddDraftEventAsync(
