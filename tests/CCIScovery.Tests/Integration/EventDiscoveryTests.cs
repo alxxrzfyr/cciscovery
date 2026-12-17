@@ -7,9 +7,26 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CCIScovery.Tests.Integration;
 
-public sealed class EventDiscoveryTests(CCIScoveryWebApplicationFactory factory)
-    : IClassFixture<CCIScoveryWebApplicationFactory>
+[TestFixture]
+public sealed class EventDiscoveryTests : IDisposable
 {
+    private CCIScoveryWebApplicationFactory _factory = null!;
+
+    [OneTimeSetUp]
+    public void OneTimeSetUp() => _factory = new CCIScoveryWebApplicationFactory();
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown() => Dispose();
+
+    public void Dispose()
+    {
+        if (_factory is not null)
+        {
+            _factory.Dispose();
+            _factory = null!;
+        }
+    }
+
     private const string AwsEvent = "AWS Cloud Practitioner Study Jam";
     private const string GoogleEvent = "Build with AI Workshop";
     private const string SeminarEvent = "Intro to Competitive Programming";
@@ -17,53 +34,53 @@ public sealed class EventDiscoveryTests(CCIScoveryWebApplicationFactory factory)
 
     private async Task<string> GetBodyAsync(string url)
     {
-        var response = await factory.CreateNoRedirectClient().GetAsync(url);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var response = await _factory.CreateNoRedirectClient().GetAsync(url);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         return await response.Content.ReadAsStringAsync();
     }
 
     private async Task<int> EventIdAsync(string title)
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         return await db.Events.Where(e => e.Title == title).Select(e => e.EventId).SingleAsync();
     }
 
-    [Fact]
+    [Test]
     public async Task Home_page_lists_approved_events_and_hides_pending_ones()
     {
         var body = await GetBodyAsync("/");
 
-        Assert.Contains(AwsEvent, body);
-        Assert.Contains(GoogleEvent, body);
-        Assert.Contains(OnlineEvent, body);
-        Assert.DoesNotContain("Game Dev Night", body);
+        Assert.That(body, Does.Contain(AwsEvent));
+        Assert.That(body, Does.Contain(GoogleEvent));
+        Assert.That(body, Does.Contain(OnlineEvent));
+        Assert.That(body, Does.Not.Contain("Game Dev Night"));
     }
 
-    [Fact]
+    [Test]
     public async Task Filtering_by_category_returns_only_matching_events()
     {
         var body = await GetBodyAsync("/Events?Category=Seminar");
 
-        Assert.Contains(SeminarEvent, body);
-        Assert.DoesNotContain(AwsEvent, body);
-        Assert.DoesNotContain(GoogleEvent, body);
+        Assert.That(body, Does.Contain(SeminarEvent));
+        Assert.That(body, Does.Not.Contain(AwsEvent));
+        Assert.That(body, Does.Not.Contain(GoogleEvent));
     }
 
-    [Fact]
+    [Test]
     public async Task Filtering_by_event_type_returns_only_matching_events()
     {
         var body = await GetBodyAsync("/Events?EventType=Online");
 
-        Assert.Contains(OnlineEvent, body);
-        Assert.DoesNotContain(AwsEvent, body);
+        Assert.That(body, Does.Contain(OnlineEvent));
+        Assert.That(body, Does.Not.Contain(AwsEvent));
     }
 
-    [Fact]
+    [Test]
     public async Task Filtering_by_organization_returns_only_that_organizations_events()
     {
         int gdgId;
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             gdgId = await db.Organizations.Where(o => o.ShortCode == "GDG").Select(o => o.OrganizationId).SingleAsync();
@@ -71,53 +88,56 @@ public sealed class EventDiscoveryTests(CCIScoveryWebApplicationFactory factory)
 
         var body = await GetBodyAsync($"/Events?OrganizationId={gdgId}");
 
-        Assert.Contains(GoogleEvent, body);
-        Assert.DoesNotContain(AwsEvent, body);
+        Assert.That(body, Does.Contain(GoogleEvent));
+        Assert.That(body, Does.Not.Contain(AwsEvent));
     }
 
-    [Fact]
+    [Test]
     public async Task Search_matches_title_text_and_reports_when_nothing_matches()
     {
         var hit = await GetBodyAsync("/Events?Search=hackathon");
-        Assert.Contains(DemoDataSeeder.FullEventTitle, hit);
-        Assert.DoesNotContain(AwsEvent, hit);
+        Assert.That(hit, Does.Contain(DemoDataSeeder.FullEventTitle));
+        Assert.That(hit, Does.Not.Contain(AwsEvent));
 
         var miss = await GetBodyAsync("/Events?Search=zzz-no-such-event");
-        Assert.Contains("No events match these filters", miss);
+        Assert.That(miss, Does.Contain("No events match these filters"));
     }
 
-    [Fact]
+    [Test]
     public async Task Event_details_show_remaining_seats_from_confirmed_registrations()
     {
         var body = await GetBodyAsync($"/Events/Details/{await EventIdAsync(AwsEvent)}");
 
-        Assert.Contains(AwsEvent, body);
-        Assert.Contains("39 of 40 seats left", body);
+        Assert.That(body, Does.Contain(AwsEvent));
+        Assert.That(body, Does.Contain("39 of 40 seats left"));
     }
 
-    [Fact]
+    [Test]
     public async Task A_full_event_shows_full_and_registration_closed()
     {
         var body = await GetBodyAsync($"/Events/Details/{await EventIdAsync(DemoDataSeeder.FullEventTitle)}");
 
-        Assert.Contains(">Full<", body);
-        Assert.Contains("Registration closed", body);
+        Assert.That(body, Does.Contain(">Full<"));
+        Assert.That(body, Does.Contain("Registration closed"));
     }
 
-    [Fact]
+    [Test]
     public async Task Pending_and_unknown_events_return_404()
     {
-        var client = factory.CreateNoRedirectClient();
+        var client = _factory.CreateNoRedirectClient();
         var pendingId = await EventIdAsync(DemoDataSeeder.PendingEventTitle);
 
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Events/Details/{pendingId}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Events/Details/999999")).StatusCode);
+        Assert.That(
+            (await client.GetAsync($"/Events/Details/{pendingId}")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
+        );
+        Assert.That((await client.GetAsync("/Events/Details/999999")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Fact]
+    [Test]
     public async Task Seeded_pending_event_really_is_pending_so_the_404_test_is_meaningful()
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var status = await db
@@ -125,14 +145,14 @@ public sealed class EventDiscoveryTests(CCIScoveryWebApplicationFactory factory)
             .Select(e => e.Status)
             .SingleAsync();
 
-        Assert.Equal(EventStatus.PendingApproval, status);
+        Assert.That(status, Is.EqualTo(EventStatus.PendingApproval));
     }
 
-    [Fact]
+    [Test]
     public async Task Extreme_date_filter_bounds_do_not_throw()
     {
         var body = await GetBodyAsync("/Events?DateFrom=0001-01-01&DateTo=9999-12-31");
 
-        Assert.Contains(AwsEvent, body);
+        Assert.That(body, Does.Contain(AwsEvent));
     }
 }

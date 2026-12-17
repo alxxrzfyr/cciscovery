@@ -1,59 +1,81 @@
 # Frontend & UI Guide
 
-This guide documents how **Alex Berin (Frontend Lead)** implements the finalized UI concepts across every workspace (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`), and how **Levy Delos Reyes (Track A)** and **Charles Galano (Track B)** hand off minimal functional Razor views without needing a Node.js asset pipeline.
+> **At a Glance:** **Alex Berin (Frontend Lead)** owns all Razor views, shared partials, CSS, and vanilla JS under `src/CCIScovery.Web/`. All Stage 2 views (`FE-A1..A6`) are live on `dev`. Any UI polish must branch fresh from `dev` (`polish/<short-name>` or `fix/<short-name>`) and preserve every backend `@model`, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery binding.
 
-> [!NOTE]
-> **UI concepts are already designed and owned by Alex Berin (Frontend Lead).** Alex owns all visual design implementation, typography, color tokens, and layout polish in `wwwroot/css/site.css`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`, and Stage 2 Razor views (`feat/ui-<feature>`). Backend developers must not edit `wwwroot/css/`, `wwwroot/js/`, or `_Layout.cshtml` or add custom styles to placeholder views.
+| Layer | Live Files (`src/CCIScovery.Web/`) | Role |
+| --- | --- | --- |
+| **Vendor Assets** | `wwwroot/lib/bootstrap/`, `wwwroot/lib/jquery/`, `wwwroot/lib/jquery-validation/`, `wwwroot/lib/jquery-validation-unobtrusive/` | Self-hosted Bootstrap 5 & unobtrusive validation (zero CDN dependencies for offline LocalDB demos) |
+| **Stylesheets** | `wwwroot/css/site.css`, `events.css`, `app-shell.css`, `workspace.css`, `operations.css` | Modular plain CSS loaded conditionally in `Views/Shared/_Layout.cshtml` |
+| **Scripts** | `wwwroot/js/site.js`, `auth-register.js`, `profile.js` | Vanilla JS (`defer`), CSP-safe (no inline `<script>` or `style=""`) |
+| **Shared Partials** | `Views/Shared/_Layout.cshtml`, `_AppNavigation.cshtml`, `_AdminNavigation.cshtml`, `_PublicHeader.cshtml`, `_BrandMark.cshtml`, `_EventIcon.cshtml`, `_EventPoster.cshtml`, `_FlashToasts.cshtml`, `_Pagination.cshtml`, `_ProfileImage.cshtml`, `_AuthLoginShowcase.cshtml`, `_AuthRegisterShowcase.cshtml`, `_ValidationScriptsPartial.cshtml` | Unified app shell, navigation, SVG icons, generated/uploaded posters, toasts, and pagination |
+| **Self-Hosted Media** | `wwwroot/fonts/` (`satoshi-variable.woff2`, `geist.woff2`, `instrument-serif-italic.woff2`), `wwwroot/img/` (`cciscovery-logo.svg`, `cciscovery-mark.svg`, `pup-campus.webp`, `orgs/*.webp`) | Offline-ready typography, brand marks, campus hero photo, and org visuals |
 
-## Local UI concept reference (context only)
+---
 
-The Frontend Lead may keep local UI concept reference files inside the gitignored `prototype/` directory at the repository root for **visual direction and context only** — not as a 1:1 content clone. To keep context small, the prototype is indexed in `prototype/README.md` and split by task (`prototype/01-shell-and-brand.jsx` for `FE-A1`, `prototype/02-events-and-details.jsx` for `FE-A2`, `prototype/03-auth-and-onboarding.jsx` for `FE-A3`, `prototype/04-student-workspace.jsx` for `FE-A4`, `prototype/05-org-and-admin.jsx` for `FE-A5`, `prototype/06-attendance-qr.jsx` for `FE-A6`, and `prototype/07-extras-not-in-mvp.jsx` as an out-of-scope mock archive).
+## Stylesheet Architecture (`wwwroot/css/`)
 
-Agents working on `FE-A1`–`FE-A6` may inspect the relevant `prototype/0X-*.jsx` slice if present locally for visual inspiration only, and must:
+`Views/Shared/_Layout.cshtml` loads `bootstrap.min.css`, `site.css`, and `app-shell.css` on every page, and loads specialized stylesheets only where needed:
 
-1. Never commit `prototype/` or introduce React or Node.js build tooling into the application.
-2. Never wire unbacked mock features from the prototype (artificial loading skeletons, Announcements, Help Desk inbox, Forgot Password modal, or demo quick-login pills) that are outside [`feature-contracts.md`](feature-contracts.md). (The app-shell notification bell is now backed by `GET /live/notifications` and SSE `/live/stream`.)
-3. Translate visual styling strictly into standard ASP.NET Core MVC Razor views, local Bootstrap 5 (`wwwroot/lib/`), `wwwroot/css/site.css`, and `wwwroot/js/site.js` while preserving every backend `@model`, `asp-action`, `asp-for`/`name`, `TempData` key, and integration test assertion.
+| Stylesheet | Loaded When | Owns |
+| --- | --- | --- |
+| `site.css` | Always | Core `:root` design tokens (`--cci-canvas`, `--cci-surface`, `--cci-surface-raised`, `--cci-primary`, `--cci-accent`, `--cci-text`, `--cci-border`), focus rings, `.cci-navbar`, `.cci-card`, `.btn-cci-gold`, `.cci-toast*`, `.cci-pass*` / `.cci-scan-*`, `.cci-info-*` / `.cci-faq-*`, `.cci-pager*`, and baseline `.event-card` / `.badge-org` / `.seat-badge-*` styles |
+| `events.css` | `Events`, `Bookmarks`, `Registrations` (or `ViewData["NeedsEventsCss"] == true`) | Landing campus hero (`.cci-campus-hero`, `.cci-campus-field`), discovery search/filters/category pills (`.cci-discover*`, `.cci-sheet-finder`, `.cci-sheet-cats`), event cards (`.cci-board`, `.cci-board-card`, `.cci-board-status`, `.cci-event-poster`), and event details layout (`.cci-evd*`) |
+| `app-shell.css` | Always | Signed-in sidebar & topbar shell (`.cci-shell-app`, `.cci-app`, `.cci-app-sidebar`, `.cci-app-nav`, `.cci-app-topbar`, `.cci-app-content`), public header, and split auth screens (`.cci-auth-shell`, `.cci-auth-visual`, `.cci-auth-content`) |
+| `workspace.css` | Signed-in app shell (`useAppShell == true`) | Student desktop horizontal rail (`.cci-student-shell` at `>=992px`), notification bell dropdown (`.cci-notif*`), and shared profile editor (`.cci-profile`, `.cci-profile-grid`, `.cci-profile-picture`, `.cci-profile-form`) |
+| `operations.css` | `Admin`, `Organizations`, `Attendance` | Operational panels, queues, and action rows (`.cci-admin-content`, `.cci-operations-panel`, `.cci-operations-head`, `.cci-operations-list`, `.cci-operations-row`, `.cci-operations-actions`) |
 
-## Backend-to-Frontend handoff contract
+### Verified CSS Tokens & Semantic Hooks
 
-CCIScovery separates backend functionality from UI polish using a 2-stage handoff:
+Use semantic `.cci-*` classes and CSS custom properties rather than inline `style="..."` attributes:
 
-1. **Stage 1 — Backend functional views (Levy & Charles):**
-   - Provide a minimal, unstyled `.cshtml` view using bare semantic HTML so controller actions and `WebApplicationFactory` integration tests run end to end.
-   - Lock down the exact `@model` type, route targets (`asp-action` / `asp-controller`), form input names (`asp-for` / `name`), `[ValidateAntiForgeryToken]` antiforgery bindings, and standard `TempData` flash keys (`TempData["SuccessMessage"]`, `TempData["ErrorMessage"]`, `TempData["InfoMessage"]`).
-2. **Stage 2 — Final UI implementation (Alex Berin):**
-   - Replaces or styles the placeholder `.cshtml` views and shared assets in a dedicated `feat/ui-<feature>` PR using the finalized UI concepts (starting with `FE-A1` design system & `_Layout.cshtml`).
-   - Preserves every backend `@model`, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery binding so existing integration tests remain green.
-
-## Layout and asset wiring
-
-- **Bootstrap 5 & jQuery Validation** are bundled locally under `src/CCIScovery.Web/wwwroot/lib/`, so pages render offline and Visual Studio **F5** works with zero external build step.
-- **Realtime shell & auth scripts**: `wwwroot/js/site.js` drives SSE live version sync and the app-shell notification bell (`GET /live/notifications` across Admin, Organization, and Student); `wwwroot/js/auth-register.js` enhances the 2-step Organization registration form and logo preview while preserving full non-JS form submission.
-- **Global Razor defaults**: `src/CCIScovery.Web/Views/_ViewImports.cshtml` registers TagHelpers and shared namespaces (`Helpers`, `Models.Enums`, `Models.ViewModels`), while `Views/_ViewStart.cshtml` applies `Views/Shared/_Layout.cshtml` to every view under `Views/`.
-- **View placement**: Place Razor views in `src/CCIScovery.Web/Views/<Controller>/<Action>.cshtml` (for example `Views/Registrations/Mine.cshtml`).
-
-## Semantic CSS hooks (`wwwroot/css/site.css`)
-
-Keep styling driven by semantic class names in `wwwroot/css/site.css` rather than inline styles so design updates remain centralized:
-
-| Hook | Purpose |
+| Hook / Token | Purpose |
 | --- | --- |
-| `--cci-primary`, `--cci-primary-dark`, `--cci-accent`, `--cci-surface` | Theme variables in `site.css` for navbar, buttons, links, card accents, and surfaces |
-| `.event-card` | Discovery event card container and hover elevation |
-| `.badge-org` | Organization short-code badge (`AWSCC`, `GDG`, `ASCII`, etc.) |
-| `.seat-badge-open`, `.seat-badge-low`, `.seat-badge-full` | Seat availability status badges (`>5`, `1–5`, and `0` seats left) |
+| `--cci-canvas`, `--cci-sunken`, `--cci-surface`, `--cci-surface-raised`, `--cci-border` | Dark-first surfaces (`#121212`, `#171717`, `#2d2c2b`, `#484846`, `#403f3e`) |
+| `--cci-brand-blue`, `--cci-primary`, `--cci-accent`, `--cci-accent-hover`, `--cci-text` | Brand palette (`#000370`, `#eaf1ff`, `#ffcc00`, `#ffd633`, `#faf9f6`) |
+| `.cci-board`, `.cci-board-card`, `.cci-board-status[data-state]` | Discovery grid, event card, and availability state (`registered`, `open`, `low`, `closed`) |
+| `.cci-evd`, `.cci-evd-twin`, `.cci-evd-sheet`, `.cci-evd-cta` | Event details two-column layout, schedule/venue metadata sheet, and primary CTA |
+| `.cci-app`, `.cci-app-sidebar`, `.cci-app-topbar` | Signed-in navigation shell (`app-shell.css`) |
+| `.cci-notif`, `.cci-notif-trigger`, `.cci-notif-panel` | Live notification bell and dropdown (`workspace.css`) |
+| `.cci-operations-panel`, `.cci-operations-list`, `.cci-operations-row` | Admin moderation queues, organizer dashboards, and attendance operations |
+| `.cci-toast-region`, `.cci-toast`, `.cci-toast-success` / `-error` / `-info` | `TempData` flash toast alerts rendered via `_FlashToasts.cshtml` |
 
-## Conventions for Razor views
+---
 
-1. **Always declare a strongly-typed `@model`** using the full namespace (for example `@model CCIScovery.Web.Models.ViewModels.EventListViewModel`).
-2. **Format dates in Philippine time (`UTC+8`)** using `@PhilippineTime.ToLocal(utcDate)` and format enums using `@value.Label()` so `TechTalk` renders as `Tech Talk`.
-3. **Wire client-side validation & antiforgery** on every form view via `@section Scripts { <partial name="_ValidationScriptsPartial" /> }` and ASP.NET Core `<form asp-action="...">` TagHelpers.
-4. **Sanitize user-supplied URLs**: Render external links (such as `VenueMapUrl`) only after checking `Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps`, with `target="_blank" rel="noopener noreferrer"`.
+## Vanilla JavaScript (`wwwroot/js/`)
 
-## Accessibility & responsive checklist
+| Script | Loaded In | Responsibilities & Data Hooks |
+| --- | --- | --- |
+| `site.js` | `_Layout.cshtml` (`defer`, all pages) | Accessible nav collapse/Escape handling, password show/hide (`[data-toggle-password]`), password strength rules (`[data-password-rules]`, `[data-password-match]`), student number formatting (`[data-format-student-number]`), QR ticket print (`[data-ticket-print]`) & token copy (`[data-copy-token]`), scan input autofocus (`[data-autofocus-scan]`), rate-limit countdown (`[data-retry-countdown]`), app-shell drawer (`[data-app-nav-toggle]`), navigation progress & double-submit guard (`[data-submitting]`, `[data-pending]`), toast dismiss/auto-dismiss (`[data-toast]`), poster drag-drop preview, SSE live sync (`/live/stream`), and notification bell (`GET /live/notifications`, `[data-notif-root]`) |
+| `auth-register.js` | `Views/Auth/Register.cshtml`, `Views/Auth/RegisterOrganization.cshtml` | Highlights `.cci-password-group.is-active` during password entry, drives the progressive 2-step Organization registration wizard (`form[data-auth-wizard]`), and validates/previews org logo files (`[data-logo-input]`) while preserving full non-JS POST submission |
+| `profile.js` | `Views/Profile/Index.cshtml`, `Views/Organizations/Profile.cshtml` | Validates PNG/JPG/WebP size (up to 5 MB) and MIME/extension on `[data-profile-picture]`, warns before discarding unsaved profile edits across separate save forms, and renders a local `URL.createObjectURL` preview |
+
+---
+
+## Conventions for Razor Views
+
+1. **Preserve live contracts on polish:** Never rename or break `@model`, `asp-action`, `asp-controller`, `asp-for`/`name`, `[ValidateAntiForgeryToken]`, or `TempData` keys (`SuccessMessage`, `ErrorMessage`, `InfoMessage`) documented in [`feature-contracts.md`](feature-contracts.md).
+2. **Always declare a strongly-typed `@model`** using the full namespace (for example `@model CCIScovery.Web.Models.ViewModels.EventListViewModel`).
+3. **Format dates in Philippine time (`UTC+8`)** using `@PhilippineTime.ToLocal(utcDate)` and format enums using `@value.Label()` so `TechTalk` renders as `Tech Talk`.
+4. **Use inline SVG partials for icons:** Use `<partial name="_EventIcon" model='@("calendar")' />` or self-hosted SVGs under `wwwroot/img/` with `aria-hidden="true" focusable="false"` on decorative icons. Never add external icon CDNs or `npm` packages.
+5. **Wire client-side validation & antiforgery** on every form view via `@section Scripts { <partial name="_ValidationScriptsPartial" /> }` and ASP.NET Core `<form asp-action="...">` TagHelpers.
+6. **Sanitize user-supplied URLs:** Render external links (such as `VenueMapUrl`) only after checking `Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps`, with `target="_blank" rel="noopener noreferrer"`.
+
+---
+
+## Accessibility & Responsive Checklist
 
 - [ ] Every `<input>` and `<select>` has an explicit `<label for="...">` or `asp-for`
 - [ ] One `<h1>` per page with logical `<h2>`/`<h3>` hierarchy
-- [ ] Readable text contrast across the finalized palette (WCAG AA: `>= 4.5:1` for normal text)
-- [ ] Keyboard focus order and mobile layout verified at `375px` viewport width before opening a PR
+- [ ] Readable text contrast across the dark palette (WCAG AA: `>= 4.5:1` for normal text)
+- [ ] Visible `:focus-visible` indicator and clean keyboard focus order
+- [ ] Mobile layout verified at `375px` viewport width before opening a PR
+
+---
+
+## Historical Context: 2-Stage Delivery & Prototype Archive
+
+> [!NOTE]
+> Core Stage 1 (Backend Tracks A & B) and Stage 2 (`FE-A1..A6`) delivery is **complete and merged into `dev`**. Do **not** create `feat/ui-*` branches or revert views to unstyled HTML; use `polish/<short-name>` or `fix/<short-name>` off `dev` for new UI changes.
+
+- **Historical 2-stage handoff:** During core implementation, Levy Delos Reyes and Charles Galano delivered minimal unstyled `.cshtml` placeholders locking `@model`, routes, form names, and `TempData` keys, and Alex Berin replaced them in Stage 2 (`FE-A1..A6`) with the finalized dark-first UI while keeping all 270 NUnit tests green.
+- **Local `prototype/` reference (gitignored):** Any local JSX reference files inside `prototype/` (`01-shell-and-brand.jsx` through `07-extras-not-in-mvp.jsx`) are visual direction only. Never commit `prototype/`, introduce React/Node build tooling into `src/`, or wire unbacked mock features outside [`feature-contracts.md`](feature-contracts.md).

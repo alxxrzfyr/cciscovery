@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="cciscovery-mark-light-title">
+<title id="cciscovery-mark-light-title">CCIScovery</title>
+<defs>
+  <path id="ligature" d="M40 11H26A15 15 0 0 0 11 26V38A15 15 0 0 0 26 53H40 M89 11H70A12 12 0 0 0 70 35H89 M34 71V89 M89 53H67A9 9 0 0 0 67 71H80A9 9 0 0 1 80 89H58"/>
+  <mask id="outline" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+    <rect width="100" height="100" fill="white"/>
+    <use href="#ligature" stroke="black" stroke-width="5.2"/>
+  </mask>
+</defs>
+<use href="#ligature" stroke="#000370" stroke-width="11.5" mask="url(#outline)"/>
+<circle cx="34" cy="32" r="4.175" stroke="#000370" stroke-width="3.15"/>
+</svg>

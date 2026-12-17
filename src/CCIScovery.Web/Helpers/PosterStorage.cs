@@ -44,13 +44,25 @@ public sealed partial class PosterStorage
 
         _blobStore = blobStore;
         var configured = configuration[DirectoryConfigurationKey];
-        var webRoot = string.IsNullOrWhiteSpace(environment.WebRootPath)
-            ? Path.Combine(environment.ContentRootPath, "wwwroot")
-            : environment.WebRootPath;
-
-        DirectoryPath = Path.GetFullPath(
-            string.IsNullOrWhiteSpace(configured) ? Path.Combine(webRoot, "uploads", "posters") : configured
-        );
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            DirectoryPath = Path.GetFullPath(configured);
+        }
+        else if (
+            !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID"))
+            && Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home
+        )
+        {
+            // Azure App Service Run-From-Package mounts wwwroot read-only; %HOME%/data stays writable across recycles.
+            DirectoryPath = Path.GetFullPath(Path.Combine(home, "data", "uploads", "posters"));
+        }
+        else
+        {
+            var webRoot = string.IsNullOrWhiteSpace(environment.WebRootPath)
+                ? Path.Combine(environment.ContentRootPath, "wwwroot")
+                : environment.WebRootPath;
+            DirectoryPath = Path.GetFullPath(Path.Combine(webRoot, "uploads", "posters"));
+        }
     }
 
     /// <summary>Absolute directory that holds stored poster files when running on local disk.</summary>

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text.RegularExpressions;
 using CCIScovery.Tests.Infrastructure;
 using CCIScovery.Web.Data;
 using Microsoft.EntityFrameworkCore;
@@ -9,15 +8,15 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CCIScovery.Tests.Integration;
 
+[TestFixture]
 public sealed class ProfileTests
 {
     private static readonly byte[] Picture = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
     );
 
-    [Theory]
-    [InlineData("/")]
-    [InlineData("/Events")]
+    [TestCase("/")]
+    [TestCase("/Events")]
     public async Task Public_discovery_uses_the_same_board_without_student_actions(string url)
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -30,33 +29,33 @@ public sealed class ProfileTests
 
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         var studentHtml = await student.GetStringAsync("/Events");
-        Assert.Contains("/Logo", studentHtml);
+        Assert.That(studentHtml, Does.Contain("/Logo"));
 
         var html = await visitor.GetStringAsync(url);
-        Assert.Contains("cci-board-card", html);
-        Assert.Contains("cci-board-details", html);
-        Assert.Contains("/Events/Details/", html);
-        Assert.Contains("/Logo", html);
-        Assert.DoesNotContain("cci-sheet-row", html);
-        Assert.DoesNotContain("/Bookmarks/Toggle", html);
-        Assert.DoesNotContain("/Registrations/Create", html);
-        Assert.DoesNotContain("/Profile/Logos/", html);
-        Assert.DoesNotContain(DemoDataSeeder.PendingEventTitle, html);
+        Assert.That(html, Does.Contain("cci-board-card"));
+        Assert.That(html, Does.Contain("cci-board-details"));
+        Assert.That(html, Does.Contain("/Events/Details/"));
+        Assert.That(html, Does.Contain("/Logo"));
+        Assert.That(html, Does.Not.Contain("cci-sheet-row"));
+        Assert.That(html, Does.Not.Contain("/Bookmarks/Toggle"));
+        Assert.That(html, Does.Not.Contain("/Registrations/Create"));
+        Assert.That(html, Does.Not.Contain("/Profile/Logos/"));
+        Assert.That(html, Does.Not.Contain(DemoDataSeeder.PendingEventTitle));
     }
 
-    [Fact]
+    [Test]
     public async Task Student_board_links_to_details_and_profile_updates_only_personal_fields()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
         using var student = factory.CreateNoRedirectClient();
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         var html = await student.GetStringAsync("/Events");
-        Assert.Contains("cci-board-card", html);
-        Assert.Contains("/Events/Details/", html);
-        Assert.DoesNotContain(DemoDataSeeder.PendingEventTitle, html);
-        Assert.Contains("/Bookmarks/Toggle", html);
-        Assert.Contains("/Registrations/Create", html);
-        Assert.Contains("/Profile", html);
+        Assert.That(html, Does.Contain("cci-board-card"));
+        Assert.That(html, Does.Contain("/Events/Details/"));
+        Assert.That(html, Does.Not.Contain(DemoDataSeeder.PendingEventTitle));
+        Assert.That(html, Does.Contain("/Bookmarks/Toggle"));
+        Assert.That(html, Does.Contain("/Registrations/Create"));
+        Assert.That(html, Does.Contain("/Profile"));
 
         var fields = new Dictionary<string, string>
         {
@@ -67,46 +66,46 @@ public sealed class ProfileTests
             ["OrganizationId"] = "1",
         };
         var response = await student.PostFormAsync("/Profile", fields, "/Profile");
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         var profileHtml = await student.GetStringAsync("/Profile");
-        Assert.Contains("Updated Student", profileHtml);
-        Assert.Contains("Student profile updated.", profileHtml);
+        Assert.That(profileHtml, Does.Contain("Updated Student"));
+        Assert.That(profileHtml, Does.Contain("Student profile updated."));
 
         fields["FullName"] = new string('A', 121);
         using var overLengthResponse = await student.PostFormAsync("/Profile", fields, "/Profile");
-        Assert.Equal(HttpStatusCode.OK, overLengthResponse.StatusCode);
+        Assert.That(overLengthResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         fields["FullName"] = " ";
         response = await student.PostFormAsync("/Profile", fields, "/Profile");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var account = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.StudentEmail);
-        Assert.Equal("Updated Student", account.FullName);
-        Assert.Equal("BSIT", account.ProgramCode);
-        Assert.Null(account.OrganizationId);
+        Assert.That(account.FullName, Is.EqualTo("Updated Student"));
+        Assert.That(account.ProgramCode, Is.EqualTo("BSIT"));
+        Assert.That(account.OrganizationId, Is.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task Photo_is_private_and_invalid_upload_keeps_existing_image()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
         using var student = factory.CreateNoRedirectClient();
         const string path = "/Profile/Photo";
-        Assert.Equal(HttpStatusCode.Redirect, (await student.GetAsync(path)).StatusCode);
+        Assert.That((await student.GetAsync(path)).StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
         await UploadAsync(student, "/Profile", path, Picture);
         await UploadAsync(student, "/Profile", path, "incorrect signature"u8.ToArray());
         var photo = await student.GetAsync(path);
-        Assert.False(photo.Headers.CacheControl?.NoStore ?? false);
-        Assert.True(photo.Headers.CacheControl?.Private);
-        Assert.Equal(Picture, await photo.Content.ReadAsByteArrayAsync());
-        Assert.Contains("Remove photo", await student.GetStringAsync("/Profile"));
+        Assert.That(photo.Headers.CacheControl?.NoStore ?? false, Is.False);
+        Assert.That(photo.Headers.CacheControl?.Private, Is.True);
+        Assert.That(await photo.Content.ReadAsByteArrayAsync(), Is.EqualTo(Picture));
+        Assert.That(await student.GetStringAsync("/Profile"), Does.Contain("Remove photo"));
         await student.PostFormAsync(path, new Dictionary<string, string> { ["remove"] = "true" }, "/Profile");
-        Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync(path)).StatusCode);
+        Assert.That((await student.GetAsync(path)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Fact]
+    [Test]
     public async Task Logo_is_scoped_to_the_linked_organization_and_appears_on_the_student_board()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -120,20 +119,20 @@ public sealed class ProfileTests
         var url = "/Profile/Logos/" + id.ToString(CultureInfo.InvariantCulture);
         var publicLogoUrl = "/Organizations/" + id.ToString(CultureInfo.InvariantCulture) + "/Logo";
         await UploadAsync(organizer, "/Organizations/Profile", "/Organizations/Logo", Picture);
-        Assert.Equal(Picture, await organizer.GetByteArrayAsync("/Organizations/Logo"));
-        Assert.Equal(Picture, await student.GetByteArrayAsync(url));
-        Assert.Equal(Picture, await student.GetByteArrayAsync(publicLogoUrl));
-        Assert.Contains(publicLogoUrl, await student.GetStringAsync("/Events"));
+        Assert.That(await organizer.GetByteArrayAsync("/Organizations/Logo"), Is.EqualTo(Picture));
+        Assert.That(await student.GetByteArrayAsync(url), Is.EqualTo(Picture));
+        Assert.That(await student.GetByteArrayAsync(publicLogoUrl), Is.EqualTo(Picture));
+        Assert.That(await student.GetStringAsync("/Events"), Does.Contain(publicLogoUrl));
         await organizer.PostFormAsync(
             "/Organizations/Logo",
             new Dictionary<string, string> { ["remove"] = "true" },
             "/Organizations/Profile"
         );
-        Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync(url)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync(publicLogoUrl)).StatusCode);
+        Assert.That((await student.GetAsync(url)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await student.GetAsync(publicLogoUrl)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Fact]
+    [Test]
     public async Task Profiles_enforce_roles_and_antiforgery()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -141,21 +140,30 @@ public sealed class ProfileTests
         using var student = factory.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
         await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
-        Assert.Contains("/Auth/AccessDenied", (await organizer.GetAsync("/Profile")).Headers.Location!.OriginalString);
-        Assert.Contains(
-            "/Auth/AccessDenied",
-            (await organizer.GetAsync("/Profile/Photo")).Headers.Location!.OriginalString
+        Assert.That(
+            (await organizer.GetAsync("/Profile")).Headers.Location!.OriginalString,
+            Does.Contain("/Auth/AccessDenied")
         );
-        Assert.Contains(
-            "/Auth/AccessDenied",
-            (await student.GetAsync("/Organizations/Logo")).Headers.Location!.OriginalString
+        Assert.That(
+            (await organizer.GetAsync("/Profile/Photo")).Headers.Location!.OriginalString,
+            Does.Contain("/Auth/AccessDenied")
         );
-        Assert.Equal(HttpStatusCode.BadRequest, (await student.PostAsync("/Profile", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await student.PostAsync("/Profile/Photo", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await organizer.PostAsync("/Organizations/Logo", null)).StatusCode);
+        Assert.That(
+            (await student.GetAsync("/Organizations/Logo")).Headers.Location!.OriginalString,
+            Does.Contain("/Auth/AccessDenied")
+        );
+        Assert.That((await student.PostAsync("/Profile", null)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await student.PostAsync("/Profile/Photo", null)).StatusCode,
+            Is.EqualTo(HttpStatusCode.BadRequest)
+        );
+        Assert.That(
+            (await organizer.PostAsync("/Organizations/Logo", null)).StatusCode,
+            Is.EqualTo(HttpStatusCode.BadRequest)
+        );
     }
 
-    [Fact]
+    [Test]
     public async Task Photo_is_revalidated_with_an_etag_instead_of_downloaded_on_every_view()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -164,26 +172,26 @@ public sealed class ProfileTests
         await UploadAsync(student, "/Profile", "/Profile/Photo", Picture);
 
         using var first = await student.GetAsync("/Profile/Photo");
-        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
-        Assert.False(first.Headers.CacheControl?.NoStore ?? false);
-        Assert.True(first.Headers.CacheControl?.Private);
-        Assert.True(first.Headers.CacheControl?.NoCache);
-        Assert.True(first.Headers.CacheControl?.MustRevalidate);
-        Assert.Contains("Cookie", first.Headers.Vary);
-        Assert.NotNull(first.Headers.ETag);
-        Assert.NotNull(first.Content.Headers.LastModified);
+        Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(first.Headers.CacheControl?.NoStore ?? false, Is.False);
+        Assert.That(first.Headers.CacheControl?.Private, Is.True);
+        Assert.That(first.Headers.CacheControl?.NoCache, Is.True);
+        Assert.That(first.Headers.CacheControl?.MustRevalidate, Is.True);
+        Assert.That(first.Headers.Vary, Does.Contain("Cookie"));
+        Assert.That(first.Headers.ETag, Is.Not.Null);
+        Assert.That(first.Content.Headers.LastModified, Is.Not.Null);
 
         using var conditional = new HttpRequestMessage(HttpMethod.Get, "/Profile/Photo");
         conditional.Headers.IfNoneMatch.Add(first.Headers.ETag!);
         using var second = await student.SendAsync(conditional);
-        Assert.Equal(HttpStatusCode.NotModified, second.StatusCode);
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.NotModified));
 
         // The page itself is never cached; only the image revalidates.
         using var page = await student.GetAsync("/Profile");
-        Assert.True(page.Headers.CacheControl?.NoStore);
+        Assert.That(page.Headers.CacheControl?.NoStore, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task Replacing_image_across_formats_updates_content_type_and_invalidates_old_etag()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -195,24 +203,24 @@ public sealed class ProfileTests
 
         await UploadAsync(student, "/Profile", "/Profile/Photo", Picture, "image/png", "avatar.png");
         using var pngResponse = await student.GetAsync("/Profile/Photo");
-        Assert.Equal("image/png", pngResponse.Content.Headers.ContentType?.MediaType);
+        Assert.That(pngResponse.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/png"));
         var pngTag = pngResponse.Headers.ETag!;
 
         await UploadAsync(student, "/Profile", "/Profile/Photo", jpegBytes, "image/jpeg", "avatar.jpg");
         using var staleCheck = new HttpRequestMessage(HttpMethod.Get, "/Profile/Photo");
         staleCheck.Headers.IfNoneMatch.Add(pngTag);
         using var jpegResponse = await student.SendAsync(staleCheck);
-        Assert.Equal(HttpStatusCode.OK, jpegResponse.StatusCode);
-        Assert.Equal("image/jpeg", jpegResponse.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(jpegBytes, await jpegResponse.Content.ReadAsByteArrayAsync());
+        Assert.That(jpegResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(jpegResponse.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/jpeg"));
+        Assert.That(await jpegResponse.Content.ReadAsByteArrayAsync(), Is.EqualTo(jpegBytes));
 
         await UploadAsync(student, "/Profile", "/Profile/Photo", webpBytes, "image/webp", "avatar.webp");
         using var webpResponse = await student.GetAsync("/Profile/Photo");
-        Assert.Equal("image/webp", webpResponse.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(webpBytes, await webpResponse.Content.ReadAsByteArrayAsync());
+        Assert.That(webpResponse.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/webp"));
+        Assert.That(await webpResponse.Content.ReadAsByteArrayAsync(), Is.EqualTo(webpBytes));
     }
 
-    [Fact]
+    [Test]
     public async Task Removing_photo_before_any_upload_succeeds_cleanly()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -224,13 +232,13 @@ public sealed class ProfileTests
             new Dictionary<string, string> { ["remove"] = "true" },
             "/Profile"
         );
-        Assert.Equal(HttpStatusCode.Redirect, removeResponse.StatusCode);
+        Assert.That(removeResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         var html = await student.GetStringAsync("/Profile");
-        Assert.Contains("Photo removed.", html);
-        Assert.DoesNotContain("could not be updated", html);
+        Assert.That(html, Does.Contain("Photo removed."));
+        Assert.That(html, Does.Not.Contain("could not be updated"));
     }
 
-    [Fact]
+    [Test]
     public async Task Student_photos_and_organization_logos_are_isolated_across_accounts()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -254,20 +262,20 @@ public sealed class ProfileTests
         );
 
         await UploadAsync(studentA, "/Profile", "/Profile/Photo", Picture);
-        Assert.Equal(HttpStatusCode.NotFound, (await studentB.GetAsync("/Profile/Photo")).StatusCode);
+        Assert.That((await studentB.GetAsync("/Profile/Photo")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
 
         var jpegBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01 };
         await UploadAsync(studentB, "/Profile", "/Profile/Photo", jpegBytes, "image/jpeg", "b.jpg");
-        Assert.Equal(Picture, await studentA.GetByteArrayAsync("/Profile/Photo"));
-        Assert.Equal(jpegBytes, await studentB.GetByteArrayAsync("/Profile/Photo"));
+        Assert.That(await studentA.GetByteArrayAsync("/Profile/Photo"), Is.EqualTo(Picture));
+        Assert.That(await studentB.GetByteArrayAsync("/Profile/Photo"), Is.EqualTo(jpegBytes));
 
         await studentB.PostFormAsync(
             "/Profile/Photo",
             new Dictionary<string, string> { ["remove"] = "true" },
             "/Profile"
         );
-        Assert.Equal(HttpStatusCode.NotFound, (await studentB.GetAsync("/Profile/Photo")).StatusCode);
-        Assert.Equal(Picture, await studentA.GetByteArrayAsync("/Profile/Photo"));
+        Assert.That((await studentB.GetAsync("/Profile/Photo")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(await studentA.GetByteArrayAsync("/Profile/Photo"), Is.EqualTo(Picture));
 
         // Two-organization logo isolation
         int gdgId;
@@ -313,7 +321,7 @@ public sealed class ProfileTests
         await orgA.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
 
         await UploadAsync(orgA, "/Organizations/Profile", "/Organizations/Logo", Picture);
-        Assert.Equal(HttpStatusCode.NotFound, (await orgBClient.GetAsync("/Organizations/Logo")).StatusCode);
+        Assert.That((await orgBClient.GetAsync("/Organizations/Logo")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         await UploadAsync(
             orgBClient,
             "/Organizations/Profile",
@@ -322,11 +330,11 @@ public sealed class ProfileTests
             "image/jpeg",
             "gdg.jpg"
         );
-        Assert.Equal(Picture, await orgA.GetByteArrayAsync("/Organizations/Logo"));
-        Assert.Equal(jpegBytes, await orgBClient.GetByteArrayAsync("/Organizations/Logo"));
+        Assert.That(await orgA.GetByteArrayAsync("/Organizations/Logo"), Is.EqualTo(Picture));
+        Assert.That(await orgBClient.GetByteArrayAsync("/Organizations/Logo"), Is.EqualTo(jpegBytes));
     }
 
-    [Fact]
+    [Test]
     public async Task Photo_can_be_replaced_and_removed_while_a_previous_read_has_finished()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -335,17 +343,17 @@ public sealed class ProfileTests
         for (var attempt = 0; attempt < 3; attempt++)
         {
             await UploadAsync(student, "/Profile", "/Profile/Photo", Picture);
-            Assert.Equal(Picture, await student.GetByteArrayAsync("/Profile/Photo"));
+            Assert.That(await student.GetByteArrayAsync("/Profile/Photo"), Is.EqualTo(Picture));
         }
         await student.PostFormAsync(
             "/Profile/Photo",
             new Dictionary<string, string> { ["remove"] = "true" },
             "/Profile"
         );
-        Assert.Equal(HttpStatusCode.NotFound, (await student.GetAsync("/Profile/Photo")).StatusCode);
+        Assert.That((await student.GetAsync("/Profile/Photo")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Fact]
+    [Test]
     public async Task Profile_image_uploads_are_rate_limited_per_user()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -380,14 +388,14 @@ public sealed class ProfileTests
         image.Headers.ContentType = new MediaTypeHeaderValue("image/png");
         content.Add(image, "image", "sample.png");
         using var limited = await student.PostAsync("/Profile/Photo", content);
-        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-        Assert.True(limited.Headers.Contains("Retry-After"));
+        Assert.That(limited.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
+        Assert.That(limited.Headers.Contains("Retry-After"), Is.True);
 
         // Another signed-in student is not affected by the first student's quota.
         await UploadAsync(otherStudent, "/Profile", "/Profile/Photo", Picture);
     }
 
-    [Fact]
+    [Test]
     public async Task Blank_optional_profile_fields_are_stored_as_null()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -399,18 +407,23 @@ public sealed class ProfileTests
             ["StudentNumber"] = " 2022-00001 ",
             ["ProgramCode"] = "BSIT",
         };
-        Assert.Equal(HttpStatusCode.Redirect, (await student.PostFormAsync("/Profile", fields, "/Profile")).StatusCode);
+        Assert.That(
+            (await student.PostFormAsync("/Profile", fields, "/Profile")).StatusCode,
+            Is.EqualTo(HttpStatusCode.Redirect)
+        );
         await AssertStoredAsync(factory, "2022-00001", "BSIT");
 
         fields["StudentNumber"] = "   ";
         fields["ProgramCode"] = "\t ";
-        Assert.Equal(HttpStatusCode.Redirect, (await student.PostFormAsync("/Profile", fields, "/Profile")).StatusCode);
+        Assert.That(
+            (await student.PostFormAsync("/Profile", fields, "/Profile")).StatusCode,
+            Is.EqualTo(HttpStatusCode.Redirect)
+        );
         await AssertStoredAsync(factory, null, null);
     }
 
-    [Theory]
-    [InlineData(true, "/Profile")]
-    [InlineData(false, "/Organizations/Profile")]
+    [TestCase(true, "/Profile")]
+    [TestCase(false, "/Organizations/Profile")]
     public async Task Profile_pages_use_no_inline_styles_so_the_style_src_self_policy_holds(bool student, string path)
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -423,11 +436,11 @@ public sealed class ProfileTests
 
         var html = await client.GetStringAsync(path);
 
-        Assert.DoesNotMatch(new Regex(@"\sstyle\s*=", RegexOptions.IgnoreCase), html);
-        Assert.DoesNotContain("<style", html, StringComparison.OrdinalIgnoreCase);
+        Assert.That(html, Does.Not.Match(@"\sstyle\s*=").IgnoreCase);
+        Assert.That(html, Does.Not.Contain("<style").IgnoreCase);
     }
 
-    [Fact]
+    [Test]
     public async Task Student_profile_renders_in_the_student_area_and_app_shell()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -436,10 +449,10 @@ public sealed class ProfileTests
 
         var html = await student.GetStringAsync("/Profile");
 
-        Assert.Contains("cci-area-student", html);
-        Assert.Contains("cci-shell-app", html);
-        Assert.DoesNotContain("cci-area-public", html);
-        Assert.DoesNotContain("cci-public-header", html);
+        Assert.That(html, Does.Contain("cci-area-student"));
+        Assert.That(html, Does.Contain("cci-shell-app"));
+        Assert.That(html, Does.Not.Contain("cci-area-public"));
+        Assert.That(html, Does.Not.Contain("cci-public-header"));
     }
 
     private static async Task AssertStoredAsync(
@@ -451,8 +464,8 @@ public sealed class ProfileTests
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var account = await db.Users.AsNoTracking().SingleAsync(u => u.Email == DemoDataSeeder.StudentEmail);
-        Assert.Equal(studentNumber, account.StudentNumber);
-        Assert.Equal(programCode, account.ProgramCode);
+        Assert.That(account.StudentNumber, Is.EqualTo(studentNumber));
+        Assert.That(account.ProgramCode, Is.EqualTo(programCode));
     }
 
     private static async Task UploadAsync(
@@ -471,6 +484,6 @@ public sealed class ProfileTests
         image.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         content.Add(image, "image", fileName);
         using var response = await client.PostAsync(path, content);
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
     }
 }

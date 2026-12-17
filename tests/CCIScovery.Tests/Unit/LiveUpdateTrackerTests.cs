@@ -3,54 +3,57 @@ using CCIScovery.Web.Models.Enums;
 
 namespace CCIScovery.Tests.Unit;
 
+[TestFixture]
 public sealed class LiveUpdateTrackerTests
 {
-    [Fact]
+    [Test]
     public void Notify_methods_increment_only_their_intended_scopes()
     {
+        // Arrange
         var tracker = new LiveUpdateTracker();
-
         var anon0 = tracker.GetScopeVersion(string.Empty, null);
         var student0 = tracker.GetScopeVersion(AppRoles.Student, 10);
         var otherStudent0 = tracker.GetScopeVersion(AppRoles.Student, 20);
         var org0 = tracker.GetScopeVersion(AppRoles.Organization, 30);
         var admin0 = tracker.GetScopeVersion(AppRoles.Administrator, 40);
 
+        // Act & Assert
         tracker.NotifyAdminChanged();
-        Assert.Equal(anon0, tracker.GetScopeVersion(string.Empty, null));
-        Assert.Equal(student0, tracker.GetScopeVersion(AppRoles.Student, 10));
-        Assert.Equal(org0, tracker.GetScopeVersion(AppRoles.Organization, 30));
-        Assert.Equal(admin0 + 1, tracker.GetScopeVersion(AppRoles.Administrator, 40));
+        Assert.That(tracker.GetScopeVersion(string.Empty, null), Is.EqualTo(anon0));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Student, 10), Is.EqualTo(student0));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Organization, 30), Is.EqualTo(org0));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Administrator, 40), Is.EqualTo(admin0 + 1));
 
         tracker.NotifyOrganizationsChanged();
-        Assert.Equal(anon0, tracker.GetScopeVersion(string.Empty, null));
-        Assert.Equal(student0, tracker.GetScopeVersion(AppRoles.Student, 10));
-        Assert.Equal(org0 + 1, tracker.GetScopeVersion(AppRoles.Organization, 30));
+        Assert.That(tracker.GetScopeVersion(string.Empty, null), Is.EqualTo(anon0));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Student, 10), Is.EqualTo(student0));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Organization, 30), Is.EqualTo(org0 + 1));
 
         tracker.NotifyEventsChanged();
-        Assert.Equal(anon0 + 1, tracker.GetScopeVersion(string.Empty, null));
-        Assert.Equal(student0 + 1, tracker.GetScopeVersion(AppRoles.Student, 10));
-        Assert.Equal(org0 + 1, tracker.GetScopeVersion(AppRoles.Organization, 30));
+        Assert.That(tracker.GetScopeVersion(string.Empty, null), Is.EqualTo(anon0 + 1));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Student, 10), Is.EqualTo(student0 + 1));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Organization, 30), Is.EqualTo(org0 + 1));
 
         tracker.NotifyUserChanged(10);
-        Assert.Equal(student0 + 2, tracker.GetScopeVersion(AppRoles.Student, 10));
-        Assert.Equal(otherStudent0 + 1, tracker.GetScopeVersion(AppRoles.Student, 20));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Student, 10), Is.EqualTo(student0 + 2));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Student, 20), Is.EqualTo(otherStudent0 + 1));
 
         tracker.NotifyAllWorkspacesChanged();
-        Assert.Equal(anon0 + 2, tracker.GetScopeVersion(string.Empty, null));
-        Assert.Equal(student0 + 3, tracker.GetScopeVersion(AppRoles.Student, 10));
-        Assert.Equal(org0 + 2, tracker.GetScopeVersion(AppRoles.Organization, 30));
-        Assert.Equal(admin0 + 2, tracker.GetScopeVersion(AppRoles.Administrator, 40));
+        Assert.That(tracker.GetScopeVersion(string.Empty, null), Is.EqualTo(anon0 + 2));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Student, 10), Is.EqualTo(student0 + 3));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Organization, 30), Is.EqualTo(org0 + 2));
+        Assert.That(tracker.GetScopeVersion(AppRoles.Administrator, 40), Is.EqualTo(admin0 + 2));
     }
 
-    [Fact]
+    [Test]
     public async Task WaitForChangeAsync_returns_immediately_when_observed_version_is_stale()
     {
+        // Arrange
         var tracker = new LiveUpdateTracker();
         var current = tracker.GetScopeVersion(AppRoles.Student, 1);
 
+        // Act
         tracker.NotifyEventsChanged();
-
         var changed = await tracker.WaitForChangeAsync(
             current,
             AppRoles.Student,
@@ -59,15 +62,18 @@ public sealed class LiveUpdateTrackerTests
             CancellationToken.None
         );
 
-        Assert.True(changed);
+        // Assert
+        Assert.That(changed, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task WaitForChangeAsync_ignores_unrelated_pulses_and_wakes_on_matching_scope()
     {
+        // Arrange
         var tracker = new LiveUpdateTracker();
         var studentVersion = tracker.GetScopeVersion(AppRoles.Student, 7);
 
+        // Act
         var waitTask = tracker.WaitForChangeAsync(
             studentVersion,
             AppRoles.Student,
@@ -78,9 +84,11 @@ public sealed class LiveUpdateTrackerTests
 
         // Unrelated admin pulse must not resolve WaitForChangeAsync as changed.
         tracker.NotifyAdminChanged();
-        Assert.False(await waitTask);
 
-        // Matching user pulse wakes immediately with true.
+        // Assert
+        Assert.That(await waitTask, Is.False);
+
+        // Arrange & Act: Matching user pulse wakes immediately with true.
         var waitMatchTask = tracker.WaitForChangeAsync(
             studentVersion,
             AppRoles.Student,
@@ -89,18 +97,22 @@ public sealed class LiveUpdateTrackerTests
             CancellationToken.None
         );
         tracker.NotifyUserChanged(7);
-        Assert.True(await waitMatchTask);
+
+        // Assert
+        Assert.That(await waitMatchTask, Is.True);
     }
 
-    [Fact]
-    public async Task WaitForChangeAsync_honors_cancellation()
+    [Test]
+    public void WaitForChangeAsync_honors_cancellation()
     {
+        // Arrange
         var tracker = new LiveUpdateTracker();
         var version = tracker.GetScopeVersion(AppRoles.Administrator, 1);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+        // Act & Assert
+        Assert.CatchAsync<OperationCanceledException>(() =>
             tracker.WaitForChangeAsync(version, AppRoles.Administrator, 1, TimeSpan.FromSeconds(5), cts.Token)
         );
     }

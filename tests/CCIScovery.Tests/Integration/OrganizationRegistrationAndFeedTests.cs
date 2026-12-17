@@ -11,20 +11,21 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CCIScovery.Tests.Integration;
 
+[TestFixture]
 public sealed class OrganizationRegistrationAndFeedTests
 {
     private static readonly byte[] ValidPngBytes = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
     );
 
-    [Fact]
+    [Test]
     public async Task Public_organization_registration_creates_pending_org_with_logo_and_unified_login_works()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
         using var client = factory.CreateNoRedirectClient();
 
         using var getPage = await client.GetAsync("/Auth/RegisterOrganization");
-        Assert.Equal(HttpStatusCode.OK, getPage.StatusCode);
+        Assert.That(getPage.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         const string orgName = "PUP Robotics Guild";
         const string rawShortCode = "  robo  ";
@@ -38,9 +39,9 @@ public sealed class OrganizationRegistrationAndFeedTests
             ("logo.png", "image/png", ValidPngBytes)
         );
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Contains("/Organizations/Manage", response.Headers.Location!.OriginalString);
-        Assert.True(response.IssuedAuthCookie());
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location!.OriginalString, Does.Contain("/Organizations/Manage"));
+        Assert.That(response.IssuedAuthCookie(), Is.True);
 
         int orgId;
         int userId;
@@ -48,25 +49,25 @@ public sealed class OrganizationRegistrationAndFeedTests
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var org = await db.Organizations.AsNoTracking().SingleAsync(o => o.ShortCode == "ROBO");
-            Assert.Equal(orgName, org.Name);
-            Assert.Equal(bio, org.Description);
-            Assert.Equal(email, org.ContactEmail);
-            Assert.Equal(OrganizationStatus.Pending, org.Status);
+            Assert.That(org.Name, Is.EqualTo(orgName));
+            Assert.That(org.Description, Is.EqualTo(bio));
+            Assert.That(org.ContactEmail, Is.EqualTo(email));
+            Assert.That(org.Status, Is.EqualTo(OrganizationStatus.Pending));
             orgId = org.OrganizationId;
 
             var user = await db.Users.AsNoTracking().SingleAsync(u => u.Email == email);
-            Assert.Equal(orgName, user.FullName);
-            Assert.Equal(orgId, user.OrganizationId);
+            Assert.That(user.FullName, Is.EqualTo(orgName));
+            Assert.That(user.OrganizationId, Is.EqualTo(orgId));
             userId = user.Id;
 
             var role = await db
                 .UserRoles.Where(ur => ur.UserId == userId)
                 .Join(db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name!)
                 .SingleAsync();
-            Assert.Equal(AppRoles.Organization, role);
+            Assert.That(role, Is.EqualTo(AppRoles.Organization));
 
             var images = scope.ServiceProvider.GetRequiredService<ProfileImages>();
-            Assert.True(images.Organization(orgId).Exists);
+            Assert.That(images.Organization(orgId).Exists, Is.True);
         }
 
         // Pending organization cannot submit events for approval yet.
@@ -84,22 +85,22 @@ public sealed class OrganizationRegistrationAndFeedTests
             new Dictionary<string, string>(),
             tokenFromPage: "/Organizations/Manage"
         );
-        Assert.Equal(HttpStatusCode.Redirect, submitResponse.StatusCode);
-        Assert.Equal(EventStatus.Draft, await EventStatusByIdAsync(factory, draftId));
+        Assert.That(submitResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(await EventStatusByIdAsync(factory, draftId), Is.EqualTo(EventStatus.Draft));
 
         // Unified /Auth/Login works for the newly registered organization account.
         using var freshClient = factory.CreateNoRedirectClient();
         using var loginResponse = await freshClient.LoginAsync(email, password);
-        Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
-        Assert.True(loginResponse.IssuedAuthCookie());
+        Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(loginResponse.IssuedAuthCookie(), Is.True);
 
         using var manageResponse = await freshClient.GetAsync("/Organizations/Manage");
-        Assert.Equal(HttpStatusCode.OK, manageResponse.StatusCode);
+        Assert.That(manageResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var manageHtml = await manageResponse.Content.ReadAsStringAsync();
-        Assert.Contains(orgName, manageHtml);
+        Assert.That(manageHtml, Does.Contain(orgName));
     }
 
-    [Fact]
+    [Test]
     public async Task Organization_registration_rejects_duplicate_short_code_duplicate_email_and_invalid_logo_without_orphans()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -119,10 +120,10 @@ public sealed class OrganizationRegistrationAndFeedTests
                     validPassword
                 )
             );
-            Assert.Equal(HttpStatusCode.OK, dupShortCode.StatusCode);
+            Assert.That(dupShortCode.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var html = await dupShortCode.Content.ReadAsStringAsync();
-            Assert.Contains("Short code is already in use.", html);
-            Assert.False(dupShortCode.IssuedAuthCookie());
+            Assert.That(html, Does.Contain("Short code is already in use."));
+            Assert.That(dupShortCode.IssuedAuthCookie(), Is.False);
         }
 
         using (var client = factory.CreateNoRedirectClient())
@@ -137,10 +138,10 @@ public sealed class OrganizationRegistrationAndFeedTests
                     validPassword
                 )
             );
-            Assert.Equal(HttpStatusCode.OK, dupEmail.StatusCode);
+            Assert.That(dupEmail.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var html = await dupEmail.Content.ReadAsStringAsync();
-            Assert.Contains("validation-summary-errors", html);
-            Assert.False(dupEmail.IssuedAuthCookie());
+            Assert.That(html, Does.Contain("validation-summary-errors"));
+            Assert.That(dupEmail.IssuedAuthCookie(), Is.False);
         }
 
         using (var client = factory.CreateNoRedirectClient())
@@ -155,10 +156,10 @@ public sealed class OrganizationRegistrationAndFeedTests
             mismatchFields["ConfirmPassword"] = "Different@2026!";
 
             using var mismatch = await PostOrganizationRegistrationAsync(client, mismatchFields);
-            Assert.Equal(HttpStatusCode.OK, mismatch.StatusCode);
+            Assert.That(mismatch.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var html = await mismatch.Content.ReadAsStringAsync();
-            Assert.Contains("The passwords do not match.", html);
-            Assert.False(mismatch.IssuedAuthCookie());
+            Assert.That(html, Does.Contain("The passwords do not match."));
+            Assert.That(mismatch.IssuedAuthCookie(), Is.False);
         }
 
         using (var client = factory.CreateNoRedirectClient())
@@ -174,10 +175,10 @@ public sealed class OrganizationRegistrationAndFeedTests
                 ),
                 ("spoofed.png", "image/png", Encoding.UTF8.GetBytes("MZ this is definitely not a PNG"))
             );
-            Assert.Equal(HttpStatusCode.OK, bogusLogo.StatusCode);
+            Assert.That(bogusLogo.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var html = await bogusLogo.Content.ReadAsStringAsync();
-            Assert.Contains("field-validation-error", html);
-            Assert.False(bogusLogo.IssuedAuthCookie());
+            Assert.That(html, Does.Contain("field-validation-error"));
+            Assert.That(bogusLogo.IssuedAuthCookie(), Is.False);
         }
 
         using (var client = factory.CreateNoRedirectClient())
@@ -195,17 +196,17 @@ public sealed class OrganizationRegistrationAndFeedTests
                 },
                 ("empty.png", "image/png", [])
             );
-            Assert.Equal(HttpStatusCode.OK, emptyFields.StatusCode);
+            Assert.That(emptyFields.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             var html = await emptyFields.Content.ReadAsStringAsync();
-            Assert.Contains("field-validation-error", html);
-            Assert.False(emptyFields.IssuedAuthCookie());
+            Assert.That(html, Does.Contain("field-validation-error"));
+            Assert.That(emptyFields.IssuedAuthCookie(), Is.False);
         }
 
-        Assert.Equal(initialOrgCount, await OrganizationCountAsync(factory));
-        Assert.Equal(initialUserCount, await UserCountAsync(factory));
+        Assert.That(await OrganizationCountAsync(factory), Is.EqualTo(initialOrgCount));
+        Assert.That(await UserCountAsync(factory), Is.EqualTo(initialUserCount));
     }
 
-    [Fact]
+    [Test]
     public async Task Organization_registration_clamps_user_full_name_to_120_chars_for_long_org_names()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -224,19 +225,19 @@ public sealed class OrganizationRegistrationAndFeedTests
                 "LongOrg@2026!"
             )
         );
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var org = await db.Organizations.AsNoTracking().SingleAsync(o => o.ShortCode == "LONGORG");
         var user = await db.Users.AsNoTracking().SingleAsync(u => u.Email == email);
 
-        Assert.Equal(longOrgName, org.Name);
-        Assert.Equal(120, user.FullName.Length);
-        Assert.Equal(longOrgName[..120], user.FullName);
+        Assert.That(org.Name, Is.EqualTo(longOrgName));
+        Assert.That(user.FullName.Length, Is.EqualTo(120));
+        Assert.That(user.FullName, Is.EqualTo(longOrgName[..120]));
     }
 
-    [Fact]
+    [Test]
     public async Task Admin_verifies_pending_registered_org_making_profile_and_logo_public()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -250,13 +251,19 @@ public sealed class OrganizationRegistrationAndFeedTests
             RegistrationFields(orgName, "DSS", bio, "dss@cciscovery.local", "DataSci@2026!"),
             ("dss-logo.png", "image/png", ValidPngBytes)
         );
-        Assert.Equal(HttpStatusCode.Redirect, registerResponse.StatusCode);
+        Assert.That(registerResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         var orgId = await OrganizationIdByShortCodeAsync(factory, "DSS");
 
         using var visitor = factory.CreateNoRedirectClient();
-        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync($"/Organizations/{orgId}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync($"/Organizations/{orgId}/Logo")).StatusCode);
+        Assert.That(
+            (await visitor.GetAsync($"/Organizations/{orgId}")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
+        );
+        Assert.That(
+            (await visitor.GetAsync($"/Organizations/{orgId}/Logo")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
+        );
 
         using var admin = factory.CreateNoRedirectClient();
         await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
@@ -265,28 +272,28 @@ public sealed class OrganizationRegistrationAndFeedTests
             new Dictionary<string, string>(),
             tokenFromPage: "/Admin/Organizations"
         );
-        Assert.Equal(HttpStatusCode.Redirect, verifyResponse.StatusCode);
+        Assert.That(verifyResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         using var profileResponse = await visitor.GetAsync($"/Organizations/{orgId}");
-        Assert.Equal(HttpStatusCode.OK, profileResponse.StatusCode);
+        Assert.That(profileResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var profileHtml = await profileResponse.Content.ReadAsStringAsync();
-        Assert.Contains(orgName, profileHtml);
-        Assert.Contains(bio, profileHtml);
-        Assert.Contains("No events yet", profileHtml);
+        Assert.That(profileHtml, Does.Contain(orgName));
+        Assert.That(profileHtml, Does.Contain(bio));
+        Assert.That(profileHtml, Does.Contain("No events yet"));
 
         using var logoResponse = await visitor.GetAsync($"/Organizations/{orgId}/Logo");
-        Assert.Equal(HttpStatusCode.OK, logoResponse.StatusCode);
-        Assert.Equal("image/png", logoResponse.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(ValidPngBytes, await logoResponse.Content.ReadAsByteArrayAsync());
-        Assert.NotNull(logoResponse.Headers.ETag);
+        Assert.That(logoResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(logoResponse.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/png"));
+        Assert.That(await logoResponse.Content.ReadAsByteArrayAsync(), Is.EqualTo(ValidPngBytes));
+        Assert.That(logoResponse.Headers.ETag, Is.Not.Null);
 
         using var conditionalLogoRequest = new HttpRequestMessage(HttpMethod.Get, $"/Organizations/{orgId}/Logo");
         conditionalLogoRequest.Headers.IfNoneMatch.Add(logoResponse.Headers.ETag!);
         using var conditionalLogoResponse = await visitor.SendAsync(conditionalLogoRequest);
-        Assert.Equal(HttpStatusCode.NotModified, conditionalLogoResponse.StatusCode);
+        Assert.That(conditionalLogoResponse.StatusCode, Is.EqualTo(HttpStatusCode.NotModified));
     }
 
-    [Fact]
+    [Test]
     public async Task Public_organization_feed_shows_approved_upcoming_and_past_events_and_hides_unapproved_or_unverified()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -358,42 +365,51 @@ public sealed class OrganizationRegistrationAndFeedTests
         using var visitor = factory.CreateNoRedirectClient();
 
         using var allResponse = await visitor.GetAsync($"/Organizations/{verifiedId}");
-        Assert.Equal(HttpStatusCode.OK, allResponse.StatusCode);
+        Assert.That(allResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var allHtml = await allResponse.Content.ReadAsStringAsync();
-        Assert.Contains(upcomingApprovedTitle, allHtml);
-        Assert.Contains(pastApprovedTitle, allHtml);
-        Assert.DoesNotContain(draftTitle, allHtml);
-        Assert.DoesNotContain(pendingTitle, allHtml);
-        Assert.DoesNotContain(rejectedTitle, allHtml);
+        Assert.That(allHtml, Does.Contain(upcomingApprovedTitle));
+        Assert.That(allHtml, Does.Contain(pastApprovedTitle));
+        Assert.That(allHtml, Does.Not.Contain(draftTitle));
+        Assert.That(allHtml, Does.Not.Contain(pendingTitle));
+        Assert.That(allHtml, Does.Not.Contain(rejectedTitle));
 
         using var upcomingResponse = await visitor.GetAsync($"/Organizations/{verifiedId}?scope=upcoming");
-        Assert.Equal(HttpStatusCode.OK, upcomingResponse.StatusCode);
+        Assert.That(upcomingResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var upcomingHtml = await upcomingResponse.Content.ReadAsStringAsync();
-        Assert.Contains(upcomingApprovedTitle, upcomingHtml);
-        Assert.DoesNotContain(pastApprovedTitle, upcomingHtml);
-        Assert.DoesNotContain(draftTitle, upcomingHtml);
-        Assert.DoesNotContain(pendingTitle, upcomingHtml);
-        Assert.DoesNotContain(rejectedTitle, upcomingHtml);
+        Assert.That(upcomingHtml, Does.Contain(upcomingApprovedTitle));
+        Assert.That(upcomingHtml, Does.Not.Contain(pastApprovedTitle));
+        Assert.That(upcomingHtml, Does.Not.Contain(draftTitle));
+        Assert.That(upcomingHtml, Does.Not.Contain(pendingTitle));
+        Assert.That(upcomingHtml, Does.Not.Contain(rejectedTitle));
 
         using var pastResponse = await visitor.GetAsync($"/Organizations/{verifiedId}?scope=past");
-        Assert.Equal(HttpStatusCode.OK, pastResponse.StatusCode);
+        Assert.That(pastResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var pastHtml = await pastResponse.Content.ReadAsStringAsync();
-        Assert.Contains(pastApprovedTitle, pastHtml);
-        Assert.DoesNotContain(upcomingApprovedTitle, pastHtml);
-        Assert.DoesNotContain(draftTitle, pastHtml);
-        Assert.DoesNotContain(pendingTitle, pastHtml);
-        Assert.DoesNotContain(rejectedTitle, pastHtml);
+        Assert.That(pastHtml, Does.Contain(pastApprovedTitle));
+        Assert.That(pastHtml, Does.Not.Contain(upcomingApprovedTitle));
+        Assert.That(pastHtml, Does.Not.Contain(draftTitle));
+        Assert.That(pastHtml, Does.Not.Contain(pendingTitle));
+        Assert.That(pastHtml, Does.Not.Contain(rejectedTitle));
 
-        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync($"/Organizations/{pendingId}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync($"/Organizations/{pendingId}/Logo")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync($"/Organizations/{suspendedId}")).StatusCode);
-        Assert.Equal(
-            HttpStatusCode.NotFound,
-            (await visitor.GetAsync($"/Organizations/{suspendedId}/Logo")).StatusCode
+        Assert.That(
+            (await visitor.GetAsync($"/Organizations/{pendingId}")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
+        );
+        Assert.That(
+            (await visitor.GetAsync($"/Organizations/{pendingId}/Logo")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
+        );
+        Assert.That(
+            (await visitor.GetAsync($"/Organizations/{suspendedId}")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
+        );
+        Assert.That(
+            (await visitor.GetAsync($"/Organizations/{suspendedId}/Logo")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
         );
     }
 
-    [Fact]
+    [Test]
     public async Task Pending_org_sees_under_review_screen_with_stepper_and_unlocks_full_workspace_when_verified()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
@@ -407,20 +423,20 @@ public sealed class OrganizationRegistrationAndFeedTests
             registrant,
             RegistrationFields(orgName, "SYSC", bio, "sysc@cciscovery.local", "Systems@2026!")
         );
-        Assert.Equal(HttpStatusCode.Redirect, registerResponse.StatusCode);
+        Assert.That(registerResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         var orgId = await OrganizationIdByShortCodeAsync(factory, "SYSC");
 
         // Newly registered pending organization lands on the dedicated Pending Administrator Approval screen.
         using var pendingManageResponse = await registrant.GetAsync("/Organizations/Manage");
-        Assert.Equal(HttpStatusCode.OK, pendingManageResponse.StatusCode);
+        Assert.That(pendingManageResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var pendingHtml = await pendingManageResponse.Content.ReadAsStringAsync();
-        Assert.Contains("Your organization is under review", pendingHtml, StringComparison.Ordinal);
-        Assert.Contains("Pending administrator approval", pendingHtml, StringComparison.Ordinal);
-        Assert.Contains("Application submitted", pendingHtml, StringComparison.Ordinal);
-        Assert.Contains("Administrator review", pendingHtml, StringComparison.Ordinal);
-        Assert.Contains(orgName, pendingHtml, StringComparison.Ordinal);
-        Assert.DoesNotContain("View public page", pendingHtml, StringComparison.Ordinal);
+        Assert.That(pendingHtml, Does.Contain("Your organization is under review"));
+        Assert.That(pendingHtml, Does.Contain("Pending administrator approval"));
+        Assert.That(pendingHtml, Does.Contain("Application submitted"));
+        Assert.That(pendingHtml, Does.Contain("Administrator review"));
+        Assert.That(pendingHtml, Does.Contain(orgName));
+        Assert.That(pendingHtml, Does.Not.Contain("View public page"));
 
         // Once Admin verifies, /Organizations/Manage unlocks the full Organizer workspace with "View public page".
         await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
@@ -429,38 +445,38 @@ public sealed class OrganizationRegistrationAndFeedTests
             new Dictionary<string, string>(),
             tokenFromPage: "/Admin/Organizations"
         );
-        Assert.Equal(HttpStatusCode.Redirect, verifyResponse.StatusCode);
+        Assert.That(verifyResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         using var verifiedManageResponse = await registrant.GetAsync("/Organizations/Manage");
-        Assert.Equal(HttpStatusCode.OK, verifiedManageResponse.StatusCode);
+        Assert.That(verifiedManageResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var verifiedHtml = await verifiedManageResponse.Content.ReadAsStringAsync();
-        Assert.DoesNotContain("Your organization is under review", verifiedHtml, StringComparison.Ordinal);
-        Assert.Contains("View public page", verifiedHtml, StringComparison.Ordinal);
-        Assert.Contains($"/Organizations/{orgId}", verifiedHtml, StringComparison.Ordinal);
+        Assert.That(verifiedHtml, Does.Not.Contain("Your organization is under review"));
+        Assert.That(verifiedHtml, Does.Contain("View public page"));
+        Assert.That(verifiedHtml, Does.Contain($"/Organizations/{orgId}"));
     }
 
-    [Fact]
+    [Test]
     public async Task Registration_pages_render_student_and_organization_account_type_switcher()
     {
         using var factory = new CCIScoveryWebApplicationFactory();
         using var client = factory.CreateNoRedirectClient();
 
         using var studentRegisterResponse = await client.GetAsync("/Auth/Register");
-        Assert.Equal(HttpStatusCode.OK, studentRegisterResponse.StatusCode);
+        Assert.That(studentRegisterResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var studentHtml = await studentRegisterResponse.Content.ReadAsStringAsync();
-        Assert.Contains("cci-auth-switch", studentHtml, StringComparison.Ordinal);
-        Assert.Contains("/Auth/RegisterOrganization", studentHtml, StringComparison.Ordinal);
-        Assert.Contains("Student", studentHtml, StringComparison.Ordinal);
-        Assert.Contains("Organization", studentHtml, StringComparison.Ordinal);
+        Assert.That(studentHtml, Does.Contain("cci-auth-switch"));
+        Assert.That(studentHtml, Does.Contain("/Auth/RegisterOrganization"));
+        Assert.That(studentHtml, Does.Contain("Student"));
+        Assert.That(studentHtml, Does.Contain("Organization"));
 
         using var orgRegisterResponse = await client.GetAsync("/Auth/RegisterOrganization");
-        Assert.Equal(HttpStatusCode.OK, orgRegisterResponse.StatusCode);
+        Assert.That(orgRegisterResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var orgHtml = await orgRegisterResponse.Content.ReadAsStringAsync();
-        Assert.Contains("cci-auth-switch", orgHtml, StringComparison.Ordinal);
-        Assert.Contains("/Auth/Register", orgHtml, StringComparison.Ordinal);
-        Assert.Contains("data-auth-wizard", orgHtml, StringComparison.Ordinal);
-        Assert.Contains("Student", orgHtml, StringComparison.Ordinal);
-        Assert.Contains("Organization", orgHtml, StringComparison.Ordinal);
+        Assert.That(orgHtml, Does.Contain("cci-auth-switch"));
+        Assert.That(orgHtml, Does.Contain("/Auth/Register"));
+        Assert.That(orgHtml, Does.Contain("data-auth-wizard"));
+        Assert.That(orgHtml, Does.Contain("Student"));
+        Assert.That(orgHtml, Does.Contain("Organization"));
     }
 
     private static Dictionary<string, string> RegistrationFields(
