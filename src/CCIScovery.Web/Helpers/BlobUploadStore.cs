@@ -47,8 +47,15 @@ public sealed partial class BlobUploadStore : IDisposable
         var connectionString = configuration[ConnectionStringConfigurationKey]?.Trim();
         if (!string.IsNullOrWhiteSpace(connectionString))
         {
-            _container = new BlobContainerClient(connectionString, ContainerName);
-            LogBlobStorageEnabled(_logger, ContainerName);
+            try
+            {
+                _container = new BlobContainerClient(connectionString, ContainerName);
+                LogBlobStorageEnabled(_logger, ContainerName);
+            }
+            catch (Exception ex) when (ex is FormatException or ArgumentException)
+            {
+                LogBlobConnectionStringInvalid(_logger, ex);
+            }
         }
     }
 
@@ -295,6 +302,12 @@ public sealed partial class BlobUploadStore : IDisposable
         Message = "Azure Blob Storage enabled for runtime uploads in private container '{ContainerName}'."
     )]
     private static partial void LogBlobStorageEnabled(ILogger logger, string containerName);
+
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Uploads:BlobConnectionString is malformed; falling back to local disk storage instead of crashing startup."
+    )]
+    private static partial void LogBlobConnectionStringInvalid(ILogger logger, Exception ex);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not download blob '{BlobName}' (HTTP {StatusCode}).")]
     private static partial void LogBlobDownloadFailed(ILogger logger, string blobName, int statusCode, Exception ex);

@@ -1,6 +1,15 @@
 (() => {
   "use strict";
 
+  // Client-side adapter for [MustBeTrue] checkboxes (replaces broken jQuery range checks on bool inputs).
+  // Runs before DOMContentLoaded so it is registered before jquery.validate.unobtrusive parses forms.
+  if (window.jQuery && window.jQuery.validator && window.jQuery.validator.unobtrusive) {
+    window.jQuery.validator.addMethod("mustbetrue", function (_value, element) {
+      return element instanceof HTMLInputElement && element.type === "checkbox" ? element.checked : Boolean(_value);
+    });
+    window.jQuery.validator.unobtrusive.adapters.addBool("mustbetrue");
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     // Password rules strip: calm at rest, highlights cleanly on interaction or non-empty input.
     document.querySelectorAll(".cci-password-group").forEach((group) => {

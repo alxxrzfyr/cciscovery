@@ -261,6 +261,20 @@ public sealed class AuthAndRbacTests : IDisposable
         Assert.That(await users.FindByEmailAsync("no.terms@example.test"), Is.Null);
     }
 
+    [TestCase("/Auth/Register")]
+    [TestCase("/Auth/RegisterOrganization")]
+    public async Task Registration_pages_emit_mustbetrue_client_validation_instead_of_range(string path)
+    {
+        var client = _factory.CreateNoRedirectClient();
+        var html = await client.GetStringAsync(path);
+
+        Assert.That(
+            html,
+            Does.Contain("data-val-mustbetrue=\"You must agree to the Terms of Service and Privacy Notice.\"")
+        );
+        Assert.That(html, Does.Not.Contain("data-val-range="));
+    }
+
     [Test]
     public async Task Admin_login_with_student_event_return_url_redirects_to_admin_dashboard()
     {
