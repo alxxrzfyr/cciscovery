@@ -202,7 +202,7 @@ Read [`docs/architecture.md`](docs/architecture.md) and [`docs/decisions/README.
 | Hosting and CI/CD | Azure App Service and GitHub Actions | Provides managed HTTPS cloud hosting, SHA-pinned verification workflows, automated `prod` deployments, and post-deploy smoke checks |
 | Logging and diagnostics | Serilog (`Serilog.AspNetCore`) and EF Core Health Checks | Writes structured console logs (Azure Monitor in cloud, 14-day rolling `logs/` locally) and exposes SQL readiness checks at `GET /health` |
 | Linting and formatting | Roslyn Analyzers (`latest-recommended`, `/warnaserror`), CSharpier `1.4.1`, and `verify-docs.mjs` | Enforces zero-warning static analysis, `.editorconfig` rules, consistent C# formatting, locked Central Package Management, and Markdown integrity |
-| Testing | NUnit 4, `NUnit3TestAdapter`, `WebApplicationFactory`, EF Core SQLite, and Coverlet | Runs 270 automated tests (50 Arrange-Act-Assert unit tests and 220 real-HTTP in-process integration tests) alongside NuGet vulnerability checks in CI |
+| Testing | NUnit 4, `NUnit3TestAdapter`, `WebApplicationFactory`, EF Core SQLite, and Coverlet | Runs 288 automated tests (58 Arrange-Act-Assert unit tests and 230 real-HTTP in-process integration tests) alongside NuGet vulnerability checks in CI |
 
 <br>
 
@@ -281,8 +281,8 @@ The PUP CCIS AppDev Group developed CCIScovery for **COMP 019 (Applications Deve
 | **Alex Berin** | Project Coordinator & Frontend Lead | Razor UI and design system, shared application shell, CI/CD pipelines, pull request reviews, and release coordination |
 | **Levy Delos Reyes** | Backend Developer (Track A) | Student registrations, bookmarks, conflict-checked personal schedule, and QR attendance logic |
 | **Charles Galano** | Backend Developer (Track B & Cloud/Database) | Organization and administrator workspaces, SQL Server schema evolution, and Azure SQL and App Service setup |
-| **Xander Rodriguez** | Business Analyst & Documentation | Requirements documentation, user stories, narrative alignment, and COMP 019 final report |
-| **Charlotte Almieda** | QA Tester & Usability | Finals verification matrix, student usability testing, and defect reports |
+| **Xander Rodriguez** | Business Analyst & Documentation Lead | Requirements documentation, user stories, narrative alignment, and COMP 019 final report |
+| **Charlotte Almieda** | QA Tester & Usability | Finals verification matrix, student usability testing, and defect reports recorded in the QA test plan |
 
 <br>
 

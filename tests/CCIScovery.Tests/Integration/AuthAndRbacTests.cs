@@ -381,4 +381,24 @@ public sealed class AuthAndRbacTests : IDisposable
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
     }
+
+    [Test]
+    public async Task Register_pages_emit_mustbetrue_and_login_trims_padded_email()
+    {
+        var studentRegHtml = await _factory.CreateNoRedirectClient().GetStringAsync("/Auth/Register");
+        Assert.That(studentRegHtml, Does.Contain("data-val-mustbetrue"));
+        Assert.That(studentRegHtml, Does.Not.Contain("data-val-range"));
+
+        var orgRegHtml = await _factory.CreateNoRedirectClient().GetStringAsync("/Auth/RegisterOrganization");
+        Assert.That(orgRegHtml, Does.Contain("data-val-mustbetrue"));
+        Assert.That(orgRegHtml, Does.Not.Contain("data-val-range"));
+
+        var client = _factory.CreateNoRedirectClient();
+        using var response = await client.LoginAsync(
+            $"  {DemoDataSeeder.StudentEmail.ToUpperInvariant()}  ",
+            DemoDataSeeder.StudentPassword
+        );
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.IssuedAuthCookie(), Is.True);
+    }
 }

@@ -24,7 +24,7 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
 
 1. **Stage 1 (Backend — Complete on `dev`):** Owns `sealed` Controllers, `sealed` ViewModels, pure Helpers, and NUnit tests.
 2. **Stage 2 (Frontend UI — Complete on `dev`):** Owns Razor views in `Views/` and assets in `wwwroot/`.
-3. **Post-Implementation Polish Guardrail:** Any polishment or bug fix on `dev` MUST preserve every `@model`, route, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery binding below so the 270 NUnit 4 tests stay green.
+3. **Post-Implementation Polish Guardrail:** Any polishment or bug fix on `dev` MUST preserve every `@model`, route, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery binding below so the 288 NUnit 4 tests stay green.
 
 ---
 
@@ -38,8 +38,8 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
 | `Bookmarks` | `GET /Bookmarks/Mine`, `GET /Schedule`, `POST /Bookmarks/Toggle` | `RequireStudent` | `MyBookmarksViewModel`, `PersonalScheduleViewModel` | `Controllers/BookmarksController.cs`, `Models/ViewModels/BookmarkViewModels.cs`, `Helpers/ScheduleConflictDetector.cs`, `Views/Bookmarks/` |
 | `Attendance` | `GET /Attendance/Ticket/{registrationId:int}`, `GET /Attendance/Scan/{eventId:int}`, `POST /Attendance/CheckIn` | `RequireStudent` (`Ticket`), `RequireOrganization` (`Scan`, `CheckIn`) | `AttendanceTicketViewModel`, `AttendanceScanViewModel` | `Controllers/AttendanceController.cs`, `Models/ViewModels/AttendanceViewModels.cs`, `Views/Attendance/` |
 | `Profile` | `GET/POST /Profile`, `GET/POST /Profile/Photo`, `GET /Profile/Logos/{id:int}` | `RequireStudent` | `StudentProfileInputModel`, binary image stream (`ETag`/304) | `Controllers/ProfileController.cs`, `Models/ViewModels/StudentProfileInputModel.cs`, `Helpers/ProfileImages.cs`, `Views/Profile/Index.cshtml` |
-| `Organizations` | `GET /Organizations/{id:int}`, `GET /Organizations/{id:int}/Logo`, `GET /Organizations/Manage`, `GET/POST /Organizations/Events/Create`, `GET/POST /Organizations/Events/Edit/{id:int}`, `POST /Organizations/Events/Submit/{id:int}`, `GET /Organizations/Events/Participants/{id:int}`, `GET/POST /Organizations/Profile`, `GET/POST /Organizations/Logo` | `[AllowAnonymous]` (`Show`, `PublicLogo`), `RequireOrganization` (all management routes) | `OrganizationPublicProfileViewModel`, `OrganizerWorkspaceViewModel`, `OrganizationEventInputModel`, `EventParticipantsViewModel`, `OrganizationProfileInputModel` | `Controllers/OrganizationsController.cs`, `Models/ViewModels/OrganizationViewModels.cs`, `Models/ViewModels/OrganizerWorkspaceViewModel.cs`, `Views/Organizations/` |
-| `Admin` | `GET /Admin`, `GET /Admin/Events/Pending`, `GET /Admin/Events/Approved`, `GET /Admin/Events/Details/{id:int}`, `POST /Admin/Events/Approve/{id:int}`, `POST /Admin/Events/Return/{id:int}`, `GET /Admin/Organizations`, `POST /Admin/Organizations/Verify/{id:int}`, `POST /Admin/Organizations/Reject/{id:int}`, `GET /Admin/Users`, `POST /Admin/Users/SetRole` | `RequireAdministrator` | `AdminDashboardViewModel`, `AdminPendingEventsViewModel`, `AdminApprovedEventsViewModel`, `AdminEventDetailsViewModel`, `AdminOrganizationsViewModel`, `AdminUsersViewModel` | `Controllers/AdminController.cs`, `Models/ViewModels/AdminViewModels.cs`, `Models/ViewModels/AdminDashboardViewModel.cs`, `Views/Admin/` |
+| `Organizations` | `GET /Organizations/{id:int}`, `GET /Organizations/{id:int}/Logo`, `GET /Organizations/Manage`, `GET/POST /Organizations/Events/Create`, `GET/POST /Organizations/Events/Edit/{id:int}`, `POST /Organizations/Events/Submit/{id:int}`, `POST /Organizations/Events/Delete/{id:int}`, `GET /Organizations/Events/Participants/{id:int}`, `GET/POST /Organizations/Profile`, `GET/POST /Organizations/Logo` | `[AllowAnonymous]` (`Show`, `PublicLogo`), `RequireOrganization` (all management routes) | `OrganizationPublicProfileViewModel`, `OrganizerWorkspaceViewModel`, `OrganizationEventInputModel`, `EventParticipantsViewModel`, `OrganizationProfileInputModel` | `Controllers/OrganizationsController.cs`, `Models/ViewModels/OrganizationViewModels.cs`, `Models/ViewModels/OrganizerWorkspaceViewModel.cs`, `Views/Organizations/` |
+| `Admin` | `GET /Admin`, `GET /Admin/Events/Pending`, `GET /Admin/Events/Approved`, `GET /Admin/Events/Details/{id:int}`, `POST /Admin/Events/Approve/{id:int}`, `POST /Admin/Events/Return/{id:int}`, `GET /Admin/Organizations`, `POST /Admin/Organizations/Verify/{id:int}`, `POST /Admin/Organizations/Reject/{id:int}`, `POST /Admin/Organizations/Restore/{id:int}`, `GET /Admin/Users`, `POST /Admin/Users/SetRole` | `RequireAdministrator` | `AdminDashboardViewModel`, `AdminPendingEventsViewModel`, `AdminApprovedEventsViewModel`, `AdminEventDetailsViewModel`, `AdminOrganizationsViewModel`, `AdminUsersViewModel` | `Controllers/AdminController.cs`, `Models/ViewModels/AdminViewModels.cs`, `Models/ViewModels/AdminDashboardViewModel.cs`, `Views/Admin/` |
 | `Live Updates` | `GET /live/version`, `GET /live/stream`, `GET /live/notifications` | `[AllowAnonymous]` (`version`, `stream`), `[Authorize]` (`notifications`) | JSON / SSE `text/event-stream` | `Controllers/LiveController.cs`, `Helpers/LiveUpdateTracker.cs`, `Views/Shared/_Layout.cshtml`, `wwwroot/js/site.js` |
 | `Info & Ops` | `GET /Info/Privacy`, `GET /Info/Terms`, `GET /Info/Faq`, `GET /Info/Accessibility`, `GET /sitemap.xml`, `GET /health`, `GET/HEAD /uploads/posters/{fileName}`, `GET /Error`, `GET /Error/{statusCode:int}` | `[AllowAnonymous]` | `ErrorViewModel` (`Error.cshtml`, `RateLimited.cshtml`), XML, JSON, image stream | `Controllers/InfoController.cs`, `Controllers/ErrorController.cs`, `Helpers/PosterStorage.cs`, `Helpers/HealthResponseWriter.cs`, `Views/Info/`, `Views/Shared/` |
 
@@ -49,7 +49,7 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
 
 - **Shared Flash Alerts (`FE-A1`):** `Views/Shared/_Layout.cshtml` renders `Views/Shared/_FlashToasts.cshtml`, surfacing dismissible toasts whenever `TempData["SuccessMessage"]`, `TempData["ErrorMessage"]`, or `TempData["InfoMessage"]` is non-empty.
 - **Discovery & Details (`EventsController`):**
-  - `GET /` and `GET /Events` (`asp-action="Index"`): binds `[FromQuery] EventSearchCriteria` (`Search`, `OrganizationId`, `Category`, `EventType`, `DateFrom`, `DateTo`, `Page`). Returns `View` with `@model CCIScovery.Web.Models.ViewModels.EventListViewModel`. Only `EventStatus.Approved` events from non-suspended organizations with `EndDateUtc >= nowUtc` appear (`PageSize = 12`). Authenticated `Administrator` or `Organization` users on `/` are redirected to their workspaces (and receive `403` on direct `/Events*` requests); signed-in `Student` users requesting `/` without a query string redirect to `/Events`.
+  - `GET /` and `GET /Events` (`asp-action="Index"`): binds `[FromQuery] EventSearchCriteria` (`Search`, `OrganizationId`, `Category`, `EventType`, `DateFrom`, `DateTo`, `Page`). Returns `View` with `@model CCIScovery.Web.Models.ViewModels.EventListViewModel` (including `DateRangeError` when `DateFrom > DateTo`). Only `EventStatus.Approved` events from non-suspended organizations with `EndDateUtc >= nowUtc` appear (`PageSize = 12`). Authenticated `Administrator` or `Organization` users on `/` are redirected to their workspaces (and receive `403` on direct `/Events*` requests); signed-in `Student` users requesting `/` without a query string redirect to `/Events`.
   - `GET /Events/Details/{id:int}` (`asp-action="Details"`): returns `NotFound()` unless `Status == EventStatus.Approved` and `Organization.Status != OrganizationStatus.Suspended`. Returns `View` with `@model CCIScovery.Web.Models.ViewModels.EventDetailViewModel`:
     - `IsRegistered` (`RegistrationStatus.Confirmed`), `CurrentRegistrationId`, `CurrentRegistrationAttendanceStatus`, `CanCancelRegistration` (`isRegistered && attendance != Present && EndDateUtc > nowUtc`), `IsBookmarked`, `RegistrationOpen`, `RemainingSeats`.
     - `OrganizationId` is populated only when `Organization.Status == OrganizationStatus.Verified` (links to `GET /Organizations/{id}`); otherwise `0`.
@@ -130,14 +130,14 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
   - `POST /Attendance/CheckIn` (`asp-action="CheckIn"`, `[EnableRateLimiting("checkin")]`)
 - **Policies:**
   - `Ticket`: `[Authorize(Policy = AppPolicies.RequireStudent)]` — requires `registration.UserId == currentUserId`, `Status == RegistrationStatus.Confirmed`, and `Event.Status == EventStatus.Approved` (otherwise `NotFound()`).
-  - `Scan` and `CheckIn`: `[Authorize(Policy = AppPolicies.RequireOrganization)]` with `[ValidateAntiForgeryToken]` on `CheckIn` — requires `Event.Status == EventStatus.Approved`, `Organization.Status == OrganizationStatus.Verified`, and organizer's `ApplicationUser.OrganizationId == Event.OrganizationId` (otherwise `NotFound()`).
+  - `Scan` and `CheckIn`: `[Authorize(Policy = AppPolicies.RequireOrganization)]` with `[ValidateAntiForgeryToken]` on `CheckIn` — requires `Event.Status == EventStatus.Approved`, `Organization.Status == OrganizationStatus.Verified`, organizer's `ApplicationUser.OrganizationId == Event.OrganizationId` (otherwise `NotFound()`), and active `AttendanceWindow` (`2 hours` before `StartDateUtc` through `EndDateUtc`).
 - **POST Form Input Names (`Views/Attendance/Scan.cshtml`):**
   - `CheckIn`: `[FromForm] int eventId`, `[FromForm] string? token`
 - **ViewModel Contract (`src/CCIScovery.Web/Models/ViewModels/AttendanceViewModels.cs`):**
   - `AttendanceTicketViewModel`: `RegistrationId`, `EventId`, `EventTitle`, `OrganizationShortCode`, `StartDateUtc`, `Venue`, `CheckInToken`, `AttendanceStatus`, `QrSvgOrDataUri` (in-process Version 4-L SVG data URI encoding `CheckInToken` only—zero external packages or PII).
-  - `AttendanceScanViewModel`: `EventId`, `EventTitle`, `ConfirmedCount`, `PresentCount`, `EndDateUtc`, `IsCheckInClosed`, `Token`.
+  - `AttendanceScanViewModel`: `EventId`, `EventTitle`, `ConfirmedCount`, `PresentCount`, `StartDateUtc`, `CheckInOpensUtc`, `EndDateUtc`, `IsCheckInNotYetOpen`, `IsCheckInClosed`, `Token`.
 - **TempData Keys & Redirects:**
-  - `CheckIn` redirects to `Attendance/Scan/{eventId}` with `TempData["SuccessMessage"] = "Attendance recorded."`, `TempData["InfoMessage"] = "This registration is already checked in."`, or `TempData["ErrorMessage"]` (invalid/wrong-event/cancelled token or closed after `EndDateUtc`).
+  - `CheckIn` redirects to `Attendance/Scan/{eventId}` with `TempData["SuccessMessage"] = "Attendance recorded."`, `TempData["InfoMessage"] = "This registration is already checked in."`, or `TempData["ErrorMessage"]` (invalid/wrong-event/cancelled token, before 2-hour pre-start window, or closed after `EndDateUtc`).
 
 ---
 
@@ -163,6 +163,7 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
   - `GET /Organizations/Events/Create` & `POST /Organizations/Events/Create` (`CreateEvent`, `multipart/form-data`, `@model OrganizationEventInputModel`)
   - `GET /Organizations/Events/Edit/{id:int}` & `POST /Organizations/Events/Edit/{id:int}` (`EditEvent`, `multipart/form-data`, `@model OrganizationEventInputModel`)
   - `POST /Organizations/Events/Submit/{id:int}` (`SubmitEvent`, optional `page`)
+  - `POST /Organizations/Events/Delete/{id:int}` (`DeleteEvent`, optional `page`)
   - `GET /Organizations/Events/Participants/{id:int}` (`Participants`, `page`, `@model EventParticipantsViewModel`)
   - `GET /Organizations/Profile` & `POST /Organizations/Profile` (`Profile`, `@model OrganizationProfileInputModel`)
   - `GET /Organizations/Logo` & `POST /Organizations/Logo` (`Logo`, `multipart/form-data`, inputs: `IFormFile? image`, `bool remove`, `[EnableRateLimiting("profile-image")]`)
@@ -183,7 +184,8 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
 - **TempData Keys & Workflow Rules:**
   - `Manage` adapts by `OrganizationStatus`: `Pending` displays the onboarding stepper; `Suspended` displays the suspended panel; `Verified` shows the full organizer workspace and public page link (`/Organizations/{id}`).
   - `CreateEvent` always creates `EventStatus.Draft`; `EditEvent` permits only `Draft` or `Rejected` events owned by `OrganizationId`. Never allows an organizer to set `Approved`.
-  - `SubmitEvent` transitions `Draft`/`Rejected` → `PendingApproval` only when `Organization.Status == OrganizationStatus.Verified` and `EndDateUtc > nowUtc`.
+  - `SubmitEvent`: transitions `Draft`/`Rejected` → `PendingApproval` only when `Organization.Status == OrganizationStatus.Verified` and `EndDateUtc > nowUtc` (clears `ReturnReason`).
+  - `DeleteEvent`: deletes own `Draft`/`Rejected` event with zero registrations and cleans up its poster (`TempData["SuccessMessage"] = "Event deleted."`).
   - `TempData["SuccessMessage"]` on success (`"Draft event created."`, `"Draft event updated."` / `"Returned event updated."`, `"Event submitted for approval."`, `"Organization profile updated."`, `"Logo updated."` / `"Logo removed."`) or `TempData["ErrorMessage"]` on blocked/invalid state.
 
 ---
@@ -202,6 +204,7 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
   - `GET /Admin/Organizations` (`Organizations`, `page`, `@model AdminOrganizationsViewModel`, `BE-C4`)
   - `POST /Admin/Organizations/Verify/{id:int}` (`Verify`, `[ValidateAntiForgeryToken]`, `BE-C4`)
   - `POST /Admin/Organizations/Reject/{id:int}` (`Reject`, `[ValidateAntiForgeryToken]`)
+  - `POST /Admin/Organizations/Restore/{id:int}` (`Restore`, `[ValidateAntiForgeryToken]`)
   - `GET /Admin/Users` (`Users`, `page`, `@model AdminUsersViewModel`, `BE-C5`)
   - `POST /Admin/Users/SetRole` (`SetRole`, `[ValidateAntiForgeryToken]`, `BE-C5`)
 - **POST Form Input Names (`Views/Admin/`):**
@@ -218,8 +221,8 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
   - `AdminUserItemViewModel(...)` + `AdminUsersViewModel` (`Users`, `Organizations`, `Page`, `TotalPages`)
 - **TempData Keys & Baseline 5-Table Schema Rules:**
   - `Approve` / `Return` redirect to `Admin/Events/Pending` (preserving `page > 1`) with `TempData["SuccessMessage"] = "Event approved."`, `TempData["InfoMessage"] = "Event returned to the organization."`, or `TempData["ErrorMessage"]`.
-  - `Event.cs` intentionally has **no** `ReturnReason` column; `Return` validates `reason`, transitions `PendingApproval` → `Rejected`, logs `EventId` + sanitized `reason` (no PII) via `[LoggerMessage]`, and notifies workspaces.
-  - `Verify` (`Pending` → `Verified`, `TempData["SuccessMessage"] = "Organization verified."`) and `Reject` (`Pending` → `Suspended`, `TempData["InfoMessage"] = "Organization rejected."`) evict `CacheKeys.VerifiedOrganizations` + `CacheKeys.PublicEventsTag` and notify all workspaces.
+  - `Event.ReturnReason` (`nvarchar(1000)`, nullable via `AddEventReturnReason`) persists the latest return reason on `Return`, displays in `Admin/Events/Details/{id}`, `Organizations/Manage`, `Organizations/Events/Edit/{id}`, and `/live/notifications`, and clears on resubmit/approval.
+  - `Verify` (`Pending` → `Verified`, `TempData["SuccessMessage"] = "Organization verified."`), `Reject` (`Pending` → `Suspended`, `TempData["InfoMessage"] = "Organization rejected."`), and `Restore` (`Suspended` → `Verified`, `TempData["SuccessMessage"] = "Organization restored and verified."`) evict `CacheKeys.VerifiedOrganizations` + `CacheKeys.PublicEventsTag` and notify all workspaces.
   - `SetRole` validates `AppRoles.All`, short-circuits with `TempData["InfoMessage"] = "No role changes were needed."`, blocks self-demotion and last-administrator removal (`TempData["ErrorMessage"]`), rotates `SecurityStamp`, marks `RoleRevocationTracker`, and sets `TempData["SuccessMessage"] = "User role updated."`.
 
 ---

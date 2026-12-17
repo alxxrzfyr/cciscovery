@@ -53,6 +53,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(e => e.Category).HasConversion<string>().HasMaxLength(32);
             entity.Property(e => e.EventType).HasConversion<string>().HasMaxLength(32);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(e => e.ReturnReason).HasMaxLength(1000);
 
             // Discovery always filters by status and orders by start date (and filters by EndDateUtc >= nowUtc).
             entity.HasIndex(e => new { e.Status, e.StartDateUtc });

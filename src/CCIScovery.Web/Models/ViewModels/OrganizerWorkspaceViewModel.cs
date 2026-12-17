@@ -8,7 +8,8 @@ public sealed record OrganizerEventRowViewModel(
     EventStatus Status,
     DateTime StartDateUtc,
     int Capacity,
-    int ConfirmedRegistrations
+    int ConfirmedRegistrations,
+    string? ReturnReason = null
 );
 
 public sealed record OrganizerWorkspaceViewModel(

@@ -11,6 +11,13 @@
         <h1>@(isReturned ? "Edit returned event" : "Edit draft event")</h1>
         <p>@(isReturned ? "Update your event details, then resubmit it for approval from your workspace." : "Save your changes, then submit the event for approval from your workspace.")</p>
     </header>
+    @if (isReturned && !string.IsNullOrWhiteSpace(Model.ReturnReason))
+    {
+        <div class="cci-return-feedback mb-4" role="note" aria-label="Administrator revision feedback">
+            <p class="mb-1 fw-semibold">Administrator revision feedback</p>
+            <p class="mb-0">@Model.ReturnReason</p>
+        </div>
+    }
     <form asp-action="EditEvent" asp-route-id="@Model.EventId" method="post" enctype="multipart/form-data" class="cci-studio-form" data-poster-studio>
         <input asp-for="EventId" type="hidden" />
         <div class="cci-studio-main">

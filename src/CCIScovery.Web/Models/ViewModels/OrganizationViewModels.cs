@@ -59,6 +59,9 @@ public sealed class OrganizationEventInputModel
 
     [BindNever]
     public EventStatus EventStatus { get; set; } = EventStatus.Draft;
+
+    [BindNever]
+    public string? ReturnReason { get; set; }
 }
 
 public sealed record EventParticipantRowViewModel(

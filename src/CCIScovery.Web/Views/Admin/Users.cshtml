@@ -57,13 +57,16 @@ else
                             <option value="">None</option>
                             @foreach (var org in Model.Organizations)
                             {
+                                var orgLabel = org.Status is { } status && status != OrganizationStatus.Verified
+                                    ? $"{org.Name} ({org.ShortCode}) — {status.Label()}"
+                                    : $"{org.Name} ({org.ShortCode})";
                                 if (user.OrganizationId == org.OrganizationId)
                                 {
-                                    <option value="@org.OrganizationId" selected>@org.Name (@org.ShortCode)</option>
+                                    <option value="@org.OrganizationId" selected>@orgLabel</option>
                                 }
                                 else
                                 {
-                                    <option value="@org.OrganizationId">@org.Name (@org.ShortCode)</option>
+                                    <option value="@org.OrganizationId">@orgLabel</option>
                                 }
                             }
                         </select>

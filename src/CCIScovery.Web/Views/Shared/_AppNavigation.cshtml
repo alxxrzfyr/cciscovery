@@ -4,6 +4,9 @@
     var isAdmin = User.IsInRole(AppRoles.Administrator);
     var isOrg = User.IsInRole(AppRoles.Organization);
     var isStudent = User.IsInRole(AppRoles.Student);
+    var orgStatus = ViewData["OrganizationStatus"] as OrganizationStatus?;
+    var showCreateEventLink = orgStatus is null or OrganizationStatus.Verified && !(controller == "Organizations" && action == "Manage" && orgStatus is null);
+    var showOrgProfileLink = orgStatus is not OrganizationStatus.Suspended && !(controller == "Organizations" && action == "Manage" && orgStatus is null);
     string? Current(bool active) => active ? "page" : null;
 }
 
@@ -22,18 +25,24 @@ else if (isOrg)
                     <span>Events</span>
                 </a>
             </li>
-            <li>
-                <a asp-controller="Organizations" asp-action="CreateEvent" aria-current="@Current(controller == "Organizations" && action == "CreateEvent")">
-                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7" /><path d="M10 7v6M7 10h6" /></svg>
-                    <span>New event</span>
-                </a>
-            </li>
-            <li>
-                <a asp-controller="Organizations" asp-action="Profile" aria-current="@Current(controller == "Organizations" && action == "Profile")">
-                    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4 17V5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5V17M2.5 17h15M8 8h1M11 8h1M8 11h1M11 11h1M9 17v-3h2v3" /></svg>
-                    <span>Organization profile</span>
-                </a>
-            </li>
+            @if (showCreateEventLink)
+            {
+                <li>
+                    <a asp-controller="Organizations" asp-action="CreateEvent" aria-current="@Current(controller == "Organizations" && action == "CreateEvent")">
+                        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="7" /><path d="M10 7v6M7 10h6" /></svg>
+                        <span>New event</span>
+                    </a>
+                </li>
+            }
+            @if (showOrgProfileLink)
+            {
+                <li>
+                    <a asp-controller="Organizations" asp-action="Profile" aria-current="@Current(controller == "Organizations" && action == "Profile")">
+                        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4 17V5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5V17M2.5 17h15M8 8h1M11 8h1M8 11h1M11 11h1M9 17v-3h2v3" /></svg>
+                        <span>Organization profile</span>
+                    </a>
+                </li>
+            }
         </ul>
         <p class="cci-app-nav-title">Support</p>
         <ul class="list-unstyled mb-0">
