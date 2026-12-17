@@ -479,6 +479,157 @@ public sealed class OrganizationRegistrationAndFeedTests
         Assert.That(orgHtml, Does.Contain("Organization"));
     }
 
+    [Test]
+    public async Task Organizations_can_always_login_across_pending_verified_suspended_and_unlinked_states()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        const string orgEmail = "  LifecycleOrg@cciscovery.local  ";
+        const string trimmedEmail = "LifecycleOrg@cciscovery.local";
+        const string orgPass = "OrgLifecycle@2026!";
+
+        using var regClient = factory.CreateNoRedirectClient();
+        using var regResp = await PostOrganizationRegistrationAsync(
+            regClient,
+            RegistrationFields(
+                "Lifecycle Login Org",
+                "LIFE",
+                "Testing login across Pending, Verified, Suspended, Restored, and Unlinked states.",
+                orgEmail,
+                orgPass
+            ),
+            ("life-logo.png", "image/png", ValidPngBytes)
+        );
+        Assert.That(regResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        var orgId = await OrganizationIdByShortCodeAsync(factory, "LIFE");
+
+        // Logout within 2-minute revocation window, then log back in as Pending org (even with ReturnUrl=/Organizations/{orgId}).
+        using var logoutResp = await regClient.PostFormAsync(
+            "/Auth/Logout",
+            new Dictionary<string, string>(),
+            "/Organizations/Manage"
+        );
+        Assert.That(logoutResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+
+        using var pendingClient = factory.CreateNoRedirectClient();
+        var loginToken = await pendingClient.GetAntiforgeryTokenAsync(
+            $"/Auth/Login?returnUrl={Uri.EscapeDataString($"/Organizations/{orgId}")}"
+        );
+        using var pendingLogin = await pendingClient.PostAsync(
+            "/Auth/Login",
+            new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["Email"] = $"  {trimmedEmail.ToUpperInvariant()}  ",
+                    ["Password"] = orgPass,
+                    ["ReturnUrl"] = $"/Organizations/{orgId}",
+                    ["__RequestVerificationToken"] = loginToken,
+                }
+            )
+        );
+        Assert.That(pendingLogin.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(pendingLogin.Headers.Location!.OriginalString, Is.EqualTo("/Organizations/Manage"));
+        Assert.That(pendingLogin.IssuedAuthCookie(), Is.True);
+
+        var pendingManageHtml = await pendingClient.GetStringAsync("/Organizations/Manage");
+        Assert.That(pendingManageHtml, Does.Contain("Your organization is under review"));
+        Assert.That(pendingManageHtml, Does.Not.Contain("/Organizations/Events/Create"));
+
+        // Admin verifies -> organization can still log in and sees verified workspace.
+        using var admin = factory.CreateNoRedirectClient();
+        await admin.LoginAsync(DemoDataSeeder.AdminEmail, DemoDataSeeder.AdminPassword);
+        using var verifyResp = await admin.PostFormAsync(
+            $"/Admin/Organizations/Verify/{orgId}",
+            new Dictionary<string, string>(),
+            "/Admin/Organizations"
+        );
+        Assert.That(verifyResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+
+        using var verifiedClient = factory.CreateNoRedirectClient();
+        using var verifiedLogin = await verifiedClient.LoginAsync(trimmedEmail, orgPass);
+        Assert.That(verifiedLogin.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(verifiedLogin.IssuedAuthCookie(), Is.True);
+        var verifiedManageHtml = await verifiedClient.GetStringAsync("/Organizations/Manage");
+        Assert.That(verifiedManageHtml, Does.Contain("View public page"));
+
+        // Mark Suspended -> organization can STILL log in, sees suspended panel, GET /Organizations/Logo works (200), POST /Organizations/Logo blocked.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var org = await db.Organizations.SingleAsync(o => o.OrganizationId == orgId);
+            org.Status = OrganizationStatus.Suspended;
+            await db.SaveChangesAsync();
+        }
+
+        using var suspendedClient = factory.CreateNoRedirectClient();
+        using var suspendedLogin = await suspendedClient.LoginAsync(trimmedEmail, orgPass);
+        Assert.That(suspendedLogin.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(suspendedLogin.IssuedAuthCookie(), Is.True);
+        var suspendedHtml = await suspendedClient.GetStringAsync("/Organizations/Manage");
+        Assert.That(suspendedHtml, Does.Contain("This organization is not active"));
+        Assert.That(suspendedHtml, Does.Not.Contain("/Organizations/Logo"));
+        Assert.That(
+            (await suspendedClient.GetAsync("/Organizations/Logo")).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound)
+        );
+
+        using var logoPost = await suspendedClient.PostFormAsync(
+            "/Organizations/Logo",
+            new Dictionary<string, string> { ["remove"] = "true" },
+            tokenFromPage: "/Organizations/Manage"
+        );
+        Assert.That(logoPost.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(logoPost.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
+
+        // Admin restores -> organization can log in and workspace is unlocked again.
+        using var restoreResp = await admin.PostFormAsync(
+            $"/Admin/Organizations/Restore/{orgId}",
+            new Dictionary<string, string>(),
+            "/Admin/Organizations"
+        );
+        Assert.That(restoreResp.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        using var restoredClient = factory.CreateNoRedirectClient();
+        using var restoredLogin = await restoredClient.LoginAsync(trimmedEmail, orgPass);
+        Assert.That(restoredLogin.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(await restoredClient.GetStringAsync("/Organizations/Manage"), Does.Contain("View public page"));
+
+        // Unlinked org user (OrganizationId = null) does NOT hit an infinite 403 loop on /Organizations/Manage.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Email == trimmedEmail);
+            user.OrganizationId = null;
+            await db.SaveChangesAsync();
+        }
+
+        using var unlinkedResp = await restoredClient.GetAsync("/Organizations/Manage");
+        Assert.That(unlinkedResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var unlinkedHtml = await unlinkedResp.Content.ReadAsStringAsync();
+        Assert.That(unlinkedHtml, Does.Contain("No organization is linked to your account"));
+    }
+
+    [Test]
+    public async Task Duplicate_email_on_organization_registration_keeps_wizard_on_step_two()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        using var client = factory.CreateNoRedirectClient();
+
+        using var dupEmail = await PostOrganizationRegistrationAsync(
+            client,
+            RegistrationFields(
+                "Step Two Error Org",
+                "STEP2",
+                "Organization registration whose duplicate email error should stay on step 2.",
+                DemoDataSeeder.StudentEmail,
+                "OrgSignup@2026!"
+            )
+        );
+
+        Assert.That(dupEmail.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var html = await dupEmail.Content.ReadAsStringAsync();
+        Assert.That(html, Does.Contain("data-initial-step=\"2\""));
+        Assert.That(html, Does.Contain("validation-summary-errors"));
+    }
+
     private static Dictionary<string, string> RegistrationFields(
         string organizationName,
         string shortCode,

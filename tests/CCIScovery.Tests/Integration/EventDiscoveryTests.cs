@@ -155,4 +155,21 @@ public sealed class EventDiscoveryTests : IDisposable
 
         Assert.That(body, Does.Contain(AwsEvent));
     }
+
+    [Test]
+    public async Task Reversed_date_range_shows_validation_error_and_preserves_inputs_while_equal_dates_work()
+    {
+        var reversed = await GetBodyAsync("/Events?DateFrom=2026-12-22&DateTo=2026-12-20&EventType=Hybrid");
+
+        Assert.That(reversed, Does.Contain("To date must be on or after the From date."));
+        Assert.That(reversed, Does.Contain("value=\"2026-12-22\""));
+        Assert.That(reversed, Does.Contain("value=\"2026-12-20\""));
+        Assert.That(reversed, Does.Not.Contain("No events match these filters"));
+        Assert.That(reversed, Does.Not.Contain("visually-hidden-focusable cci-sheet-search-go"));
+        Assert.That(reversed, Does.Contain("class=\"cci-sheet-search-go\""));
+
+        // Equal dates do not trigger a date range error.
+        var equal = await GetBodyAsync("/Events?DateFrom=2026-12-21&DateTo=2026-12-21");
+        Assert.That(equal, Does.Not.Contain("To date must be on or after the From date."));
+    }
 }

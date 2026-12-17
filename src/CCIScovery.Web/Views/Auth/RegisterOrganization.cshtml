@@ -19,7 +19,7 @@
         || HasError(nameof(Model.ConfirmPassword))
         || HasError(nameof(Model.AcceptTerms));
 
-    var initialStep = hasStep2Errors && !hasStep1Errors ? 2 : 1;
+    var initialStep = (hasStep2Errors || HasError(string.Empty)) && !hasStep1Errors ? 2 : 1;
 }
 
 <section class="cci-auth-card cci-auth-card-register" aria-labelledby="register-org-title">

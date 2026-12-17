@@ -92,8 +92,11 @@ public sealed class AttendanceController(
                 PresentCount = e.Registrations.Count(r =>
                     r.Status == RegistrationStatus.Confirmed && r.AttendanceStatus == AttendanceStatus.Present
                 ),
+                StartDateUtc = e.StartDateUtc,
+                CheckInOpensUtc = AttendanceWindow.OpensAtUtc(e.StartDateUtc),
                 EndDateUtc = e.EndDateUtc,
-                IsCheckInClosed = e.EndDateUtc <= now,
+                IsCheckInNotYetOpen = AttendanceWindow.IsNotYetOpen(e.StartDateUtc, now),
+                IsCheckInClosed = AttendanceWindow.IsClosed(e.EndDateUtc, now),
             })
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -116,8 +119,10 @@ public sealed class AttendanceController(
         }
 
         var events = AccessibleEvents(userId).Where(e => e.EventId == eventId);
-        var eventEndUtc = await events.Select(e => (DateTime?)e.EndDateUtc).SingleOrDefaultAsync(cancellationToken);
-        if (eventEndUtc is null)
+        var evt = await events
+            .Select(e => new { e.StartDateUtc, e.EndDateUtc })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (evt is null)
         {
             return NotFound();
         }
@@ -130,9 +135,17 @@ public sealed class AttendanceController(
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        if (eventEndUtc.Value <= now)
+        if (AttendanceWindow.IsClosed(evt.EndDateUtc, now))
         {
             TempData["ErrorMessage"] = "Attendance check-in is closed because this event has ended.";
+            return RedirectToAction(nameof(Scan), new { eventId });
+        }
+
+        if (AttendanceWindow.IsNotYetOpen(evt.StartDateUtc, now))
+        {
+            var opensLocal = PhilippineTime.ToLocal(AttendanceWindow.OpensAtUtc(evt.StartDateUtc));
+            TempData["ErrorMessage"] =
+                $"Attendance check-in is not open yet. Check-in opens on {opensLocal.ToString("MMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)} PHT.";
             return RedirectToAction(nameof(Scan), new { eventId });
         }
 
@@ -147,9 +160,18 @@ public sealed class AttendanceController(
             .Select(r => new { r.UserId, r.AttendanceStatus })
             .SingleOrDefaultAsync(cancellationToken);
 
+        var maxStartUtc =
+            now <= DateTime.MaxValue - AttendanceWindow.EarlyCheckInLeadTime
+                ? now + AttendanceWindow.EarlyCheckInLeadTime
+                : DateTime.MaxValue;
+
         // Make the eligibility check and write one database operation, including on simultaneous scans.
         var updated = await registrations
-            .Where(r => r.AttendanceStatus != AttendanceStatus.Present && r.Event.EndDateUtc > now)
+            .Where(r =>
+                r.AttendanceStatus != AttendanceStatus.Present
+                && r.Event.StartDateUtc <= maxStartUtc
+                && r.Event.EndDateUtc > now
+            )
             .ExecuteUpdateAsync(
                 setters =>
                     setters

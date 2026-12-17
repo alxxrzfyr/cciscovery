@@ -1,7 +1,12 @@
+using System.ComponentModel.DataAnnotations;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
 using CCIScovery.Web.Models.ViewModels;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CCIScovery.Tests.Unit;
 
@@ -53,5 +58,49 @@ public sealed class ModelAndHelperTests
         Assert.That(criteria.Page, Is.EqualTo(1));
         Assert.That(org.ShortCode, Is.EqualTo("AWSCC"));
         Assert.That(org.Name, Is.EqualTo("AWS Cloud Club"));
+    }
+
+    [Test]
+    public void Must_be_true_attribute_validates_booleans_and_emits_client_attribute()
+    {
+        // Arrange
+        var attr = new MustBeTrueAttribute { ErrorMessage = "Must accept terms." };
+        var provider = new EmptyModelMetadataProvider();
+        var metadata = provider.GetMetadataForProperty(
+            typeof(RegisterViewModel),
+            nameof(RegisterViewModel.AcceptTerms)
+        );
+        var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var context = new ClientModelValidationContext(
+            new Microsoft.AspNetCore.Mvc.ActionContext(),
+            metadata,
+            provider,
+            attributes
+        );
+
+        // Act
+        attr.AddValidation(context);
+
+        // Assert
+        Assert.That(attr.IsValid(true), Is.True);
+        Assert.That(attr.IsValid(false), Is.False);
+        Assert.That(attr.IsValid(null), Is.False);
+        Assert.That(attributes["data-val"], Is.EqualTo("true"));
+        Assert.That(attributes["data-val-mustbetrue"], Is.EqualTo("Must accept terms."));
+        Assert.That(attributes.ContainsKey("data-val-range"), Is.False);
+    }
+
+    [Test]
+    public void Auth_view_models_trim_email_inputs()
+    {
+        // Arrange & Act
+        var login = new LoginViewModel { Email = "  user@example.test  " };
+        var register = new RegisterViewModel { Email = "\tstudent@example.test\n" };
+        var registerOrg = new RegisterOrganizationViewModel { Email = " org@example.test " };
+
+        // Assert
+        Assert.That(login.Email, Is.EqualTo("user@example.test"));
+        Assert.That(register.Email, Is.EqualTo("student@example.test"));
+        Assert.That(registerOrg.Email, Is.EqualTo("org@example.test"));
     }
 }

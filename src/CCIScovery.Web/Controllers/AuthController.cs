@@ -331,9 +331,10 @@ public sealed partial class AuthController(
         var createdOrg = registrationOutcome.Organization!;
         var createdUser = registrationOutcome.User!;
 
+        string? logoError = null;
         if (model.LogoFile is { Length: > 0 })
         {
-            await images
+            logoError = await images
                 .Organization(createdOrg.OrganizationId)
                 .UpdateAsync(model.LogoFile, remove: false, cancellationToken);
         }
@@ -343,8 +344,9 @@ public sealed partial class AuthController(
         liveUpdates.NotifyOrganizationsChanged();
         LogOrganizationRegistered(logger, createdUser.Id, createdOrg.OrganizationId);
 
-        TempData["InfoMessage"] =
-            "Organization account created. An administrator will review and verify your organization before you can submit events.";
+        TempData["InfoMessage"] = logoError is null
+            ? "Organization account created. An administrator will review and verify your organization before you can submit events."
+            : "Organization account created. An administrator will review and verify your organization before you can submit events. Your logo could not be saved right now—you can upload it from Organization profile.";
         return RedirectAfterLogin(model.ReturnUrl, [AppRoles.Organization]);
     }
 
@@ -444,7 +446,9 @@ public sealed partial class AuthController(
 
         if (roleSet.Contains(AppRoles.Organization))
         {
-            return MatchesPathPrefix(path, "/Organizations")
+            return MatchesPathPrefix(path, "/Organizations/Manage")
+                || MatchesPathPrefix(path, "/Organizations/Profile")
+                || MatchesPathPrefix(path, "/Organizations/Events")
                 || MatchesPathPrefix(path, "/Attendance/Scan")
                 || MatchesPathPrefix(path, "/Info");
         }

@@ -1,12 +1,12 @@
 # CCIScovery Test Suite
 
-> **At a Glance — NUnit 4 Suite (`270` Tests Total)**
+> **At a Glance — NUnit 4 Suite (`288` Tests Total)**
 >
 > | Category | Directory | Files | Tests | What It Covers |
 > | --- | --- | --- | --- | --- |
-> | **Unit Tests** | `tests/CCIScovery.Tests/Unit/` | **6** | **50** | Pure domain logic, time conversion, capacity, conflict detection, live tracker, blob store config |
-> | **Integration Tests** | `tests/CCIScovery.Tests/Integration/` | **17** | **220** | Real ASP.NET Core MVC pipeline, RBAC, antiforgery, SQLite FK/`UNIQUE` constraints, uploads, SSE, health |
-> | **Total** | `tests/CCIScovery.Tests/` | **23** | **270** | Run in Visual Studio Test Explorer or via `dotnet test` ([ADR 0006](../../docs/decisions/0006-nunit-test-framework.md)) |
+> | **Unit Tests** | `tests/CCIScovery.Tests/Unit/` | **7** | **58** | Pure domain logic, time conversion, check-in window, capacity, conflict detection, live tracker, blob store config |
+> | **Integration Tests** | `tests/CCIScovery.Tests/Integration/` | **17** | **230** | Real ASP.NET Core MVC pipeline, RBAC, antiforgery, SQLite FK/`UNIQUE` constraints, uploads, SSE, health |
+> | **Total** | `tests/CCIScovery.Tests/` | **24** | **288** | Run in Visual Studio Test Explorer or via `dotnet test` ([ADR 0006](../../docs/decisions/0006-nunit-test-framework.md)) |
 
 ---
 
@@ -20,10 +20,10 @@ Automated **NUnit 4** tests (`NUnit`, `NUnit3TestAdapter`, `NUnit.Analyzers`) fo
 # Full suite (Release, matching CI)
 dotnet test CCIScovery.sln --configuration Release --verbosity normal
 
-# Unit tests only (50 tests)
+# Unit tests only (58 tests)
 dotnet test tests/CCIScovery.Tests/CCIScovery.Tests.csproj --configuration Release --filter "FullyQualifiedName~CCIScovery.Tests.Unit"
 
-# Integration tests only (220 tests)
+# Integration tests only (230 tests)
 dotnet test tests/CCIScovery.Tests/CCIScovery.Tests.csproj --configuration Release --filter "FullyQualifiedName~CCIScovery.Tests.Integration"
 ```
 
@@ -53,18 +53,19 @@ dotnet test tests/CCIScovery.Tests/CCIScovery.Tests.csproj --configuration Relea
 
 ## Test inventory
 
-### Unit tests (`Unit/`, 6 files — 50 tests)
+### Unit tests (`Unit/`, 7 files — 58 tests)
 
-- `BlobUploadStoreTests.cs` — container name normalization, disabled-mode guard, and Azure Blob configuration behavior.
+- `AttendanceWindowTests.cs` — 2-hour pre-start check-in window, end-time closure, and `DateTime.MinValue` boundary clamping.
+- `BlobUploadStoreTests.cs` — container name normalization, disabled-mode guard, malformed connection string fallback, and Azure Blob configuration behavior.
 - `EventCapacityCalculatorTests.cs` — remaining-seat clamping and registration deadline/status/capacity open checks.
 - `LiveUpdateTrackerTests.cs` — role-scoped/user-scoped version increments and async change notifications.
 - `ModelAndHelperTests.cs` — enum display `.Label()` formatting, entity normalization, and helper invariants.
 - `PhilippineTimeTests.cs` — fixed UTC+8 conversion, year rollovers, and `DateTime.MinValue`/`MaxValue` clamping.
 - `ScheduleConflictDetectorTests.cs` — interval overlap detection and adjacent boundary handling (`end == start`).
 
-### Integration tests (`Integration/`, 17 files — 220 tests)
+### Integration tests (`Integration/`, 17 files — 230 tests)
 
-- `AdminTests.cs` — dashboard counts, pending/approved event moderation, return-without-`ReturnReason`-column audit, org verify/reject, user role updates, self-demotion & last-admin guards.
+- `AdminTests.cs` — dashboard counts, pending/approved event moderation, return reason persistence, org verify/reject/restore, user role updates, self-demotion & last-admin guards.
 - `AttendanceTests.cs` — QR ticket rendering, token check-in (`Present`), duplicate scan idempotency, wrong-event/cancelled/ended rejections, cross-student/cross-org isolation.
 - `AuthAndRbacTests.cs` — login, student registration, lockout/generic errors, role policies (`403` / `/Auth/Login` redirect), logout & security-stamp revocation.
 - `BookmarksTests.cs` — bookmark toggle, `My Bookmarks`, `/Schedule` conflict detection, past/unapproved event rejection.

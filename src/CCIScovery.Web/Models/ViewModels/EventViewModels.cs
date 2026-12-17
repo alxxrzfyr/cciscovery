@@ -21,7 +21,12 @@ public sealed class EventSearchCriteria
     } = 1;
 }
 
-public sealed record OrganizationOption(int OrganizationId, string Name, string ShortCode);
+public sealed record OrganizationOption(
+    int OrganizationId,
+    string Name,
+    string ShortCode,
+    OrganizationStatus? Status = null
+);
 
 public sealed record EventCardViewModel(
     int EventId,
@@ -56,6 +61,7 @@ public sealed class EventListViewModel
     public required int TotalCount { get; init; }
     public required int Page { get; init; }
     public required int TotalPages { get; init; }
+    public string? DateRangeError { get; init; }
 }
 
 public sealed class EventDetailViewModel

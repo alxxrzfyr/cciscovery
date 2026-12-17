@@ -2,7 +2,7 @@
 
 > **CURRENT PROJECT PHASE — IMPLEMENTATION COMPLETE (POLISH, QA & DOCS ONLY):**
 > All core feature roadmap tasks (`DB-C0`, `BE-L1`..`BE-L5`, `BE-C1`..`BE-C5`, `FE-A1`..`FE-A6`) are **DONE and merged into `dev`**.
-> Only **Documentation (`DOC-X1`, `DOC-X2`)** and **QA / Usability (`QA-CH1`, `QA-CH2`)** remain on the roadmap, alongside targeted **backend/frontend polishments, bug fixes, or deployment/security hardening** explicitly requested by the user.
+> Documentation is led by **Xander Rodriguez**, and QA records live inside [`docs/qa-test-plan.md`](docs/qa-test-plan.md) (**Charlotte Almieda**), alongside targeted **backend/frontend polishments, bug fixes, or deployment/security hardening** explicitly requested by the user.
 
 ## At a Glance
 
@@ -11,7 +11,7 @@
 | **Base / Default Branch** | `dev` (NEVER checkout, modify, amend, rebase, or reuse archived `feat/be-*`, `feat/fe-*`, `chore/m*`, `backup/*`, or `release/*` branches) |
 | **Allowed New Branches** | `polish/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, `qa/<short-name>` (created fresh from up-to-date `dev`) |
 | **Stack Lock** | `.NET 10 LTS / C# 14`, EF Core 10, ASP.NET Core MVC + Identity + Serilog, SQL Server (`MSSQLLocalDB` / Azure SQL), Razor `.cshtml`, bundled Bootstrap 5, plain CSS, vanilla JS |
-| **Test Suite** | **NUnit 4** (`270` tests: `50` Unit + `220` Integration with relational SQLite) |
+| **Test Suite** | **NUnit 4** (`288` tests: `58` Unit + `230` Integration with relational SQLite) |
 | **Schema Lock** | 5-table MVP baseline (`AspNetUsers`, `Organizations`, `Events`, `Registrations`, `Bookmarks`) — **do not alter** without Alex Berin & Charles Galano approval |
 | **Architecture Rule** | `sealed` controllers using `AppDbContext` directly — **no** `Services/`, `Repositories/`, `Interfaces/`, `DTOs/`, `MediatR`, `AutoMapper`, or `FluentValidation` |
 | **Private State** | Ignore `.astack/` completely (never read, edit, create, delete, or run commands on it) |
@@ -22,7 +22,7 @@
 
 1. **Read the relevant context first:** Check [`docs/feature-contracts.md`](docs/feature-contracts.md) (live MVC contracts), [`docs/roadmap.md`](docs/roadmap.md) (completed vs. remaining QA/Docs work), and [`docs/mvc-development-guide.md`](docs/mvc-development-guide.md) (patterns). Use existing controllers/views in `src/CCIScovery.Web/` as the working reference.
 2. **State your Pre-Flight Gate explicitly before any edit:**
-   - `Work Type`: `Polish` (backend/frontend), `Fix` (bug/regression), `Docs` (`DOC-X1`/`DOC-X2`), or `QA` (`QA-CH1`/`QA-CH2`)
+   - `Work Type`: `Polish` (backend/frontend), `Fix` (bug/regression), `Docs`, or `QA`
    - `Base Branch`: `dev` (confirm you are NOT on a legacy `feat/be-*` or `feat/fe-*` branch)
    - `Target files`: exact files scoped to the user's request
    - `Out-of-scope items`: unrelated features, schema changes, and already-completed roadmap tasks you will not touch
@@ -37,8 +37,8 @@
 | **Alex Berin (`@alxxrzfyr`)** | Project Coordinator & Frontend Lead | All Razor UI & assets (`Views/**/*.cshtml`, `wwwroot/css/`, `wwwroot/js/`, `Views/Shared/_Layout.cshtml`, `Views/Shared/Error.cshtml`), GitHub repo, CI/CD, `.github/`, PR reviews, `AppDbContext` coordination, final polish & release |
 | **Levy Delos Reyes** | Backend Developer (Track A — Complete) | `Registrations`, `Bookmarks` & Personal Schedule, and `Attendance` backend (`Controllers/`, `Models/ViewModels/`, `Helpers/`, NUnit tests) |
 | **Charles Galano** | Backend Developer (Track B & Cloud/DB — Complete) | `Organizations` and `Admin` backend (`Controllers/`, `Models/ViewModels/`, NUnit tests) + database schema evolution (`Models/` entities & `Data/Migrations/`, coordinated with Alex Berin) + **Azure account (Azure SQL Database, SSMS & Azure App Service portal/env vars)** |
-| **Xander Rodriguez** | Business Analyst & Documentation (**Active**) | `docs/` narrative alignment, user stories, requirements, COMP 019 final report (`DOC-X1`, `DOC-X2`) |
-| **Charlotte Almieda** | QA Tester & Usability (**Active**) | `docs/qa-test-plan.md`, Criteria for Finals manual verification, 5+ student usability tests, bug reports (`QA-CH1`, `QA-CH2`) |
+| **Xander Rodriguez** | Business Analyst & Documentation Lead (**Active**) | Project documentation (`docs/`), narrative alignment, user stories, requirements, and COMP 019 final report |
+| **Charlotte Almieda** | QA Tester & Usability (**Active**) | Functional QA verification, 5+ student usability tests, and defect reports recorded inside `docs/qa-test-plan.md` |
 
 ---
 
@@ -47,7 +47,7 @@
 1. **Legacy Branch Freeze:** Never touch, checkout, modify, amend, rebase, reuse, or push to old completed branches (`feat/be-*`, `feat/fe-*`, `chore/m*`, `backup/*`, `release/*`). Treat all legacy feature branches as archived history. Any new backend or frontend polishment must branch fresh from `dev` (`polish/<short-name>` or `fix/<short-name>`) and target `dev` via PR (e.g., `[POLISH] <Short imperative title>` or `[FIX] <Short imperative title>`).
 2. **Preserve Live Contracts & Styled UI:** All Stage 1 backend contracts and Stage 2 frontend views are live. **DO NOT** re-implement finished roadmap tasks or revert styled Razor views back to unstyled placeholders. When polishing UI (`Views/`, `wwwroot/`), preserve every `@model`, `asp-action`, `asp-for`/`name`, `TempData` key (`SuccessMessage`, `ErrorMessage`, `InfoMessage`), and antiforgery binding so integration tests stay green. When polishing backend logic, preserve existing Razor view contracts and keep tests green.
 3. **Anti-Overengineering Rule:** No `Services/`, `Repositories/`, `Interfaces/`, `DTOs/`, `MediatR`, `AutoMapper`, `FluentValidation`, or extra NuGet packages. Use `AppDbContext` directly in `sealed` controllers, matching existing patterns in `src/CCIScovery.Web/Controllers/`.
-4. **Baseline 5-Table Schema Guardrail:** The 5-table MVP baseline (`AspNetUsers`, `Organizations`, `Events`, `Registrations`, `Bookmarks`) is locked unless Alex Berin and Charles Galano explicitly approve a schema migration. Do not add columns, tables, or EF Core migrations unilaterally (e.g., `Event.cs` intentionally has no `ReturnReason` column; Admin returns use `EventStatus.Rejected`, structured `[LoggerMessage]` audit logs, and `TempData`).
+4. **Baseline 5-Table Schema Guardrail:** The 5-table MVP baseline (`AspNetUsers`, `Organizations`, `Events`, `Registrations`, `Bookmarks`) is locked unless Alex Berin and Charles Galano explicitly approve a schema migration. Do not add columns, tables, or EF Core migrations unilaterally (`Event.ReturnReason` is an approved nullable `nvarchar(1000)` column on `Events` via `AddEventReturnReason`, keeping the 5-table schema intact).
 5. **Pre-Flight & Pre-Finish Gate:** Before editing, state `Work Type`, `Base Branch`, `Target files`, and `Out-of-scope items`. Before replying done, check `git status` and `git diff --stat` against your scope and run all 5 verification commands below.
 
 ---
