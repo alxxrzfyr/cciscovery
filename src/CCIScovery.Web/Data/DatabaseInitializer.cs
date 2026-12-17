@@ -1,4 +1,5 @@
 using CCIScovery.Web.Helpers;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -16,7 +17,28 @@ public sealed partial class DatabaseInitializer(
     ILogger<DatabaseInitializer> logger
 ) : IHostedService
 {
+    private const int MaxSqlStartupAttempts = 3;
+    private static readonly TimeSpan SqlStartupRetryDelay = TimeSpan.FromSeconds(5);
+
     public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await InitializeAsync(cancellationToken);
+                return;
+            }
+            catch (SqlException ex) when (attempt < MaxSqlStartupAttempts && !cancellationToken.IsCancellationRequested)
+            {
+                // Azure SQL Free Serverless can take 30-60s to wake from auto-pause on cold start.
+                LogSqlStartupRetry(logger, attempt, MaxSqlStartupAttempts, ex.Number, ex);
+                await Task.Delay(SqlStartupRetryDelay, cancellationToken);
+            }
+        }
+    }
+
+    private async Task InitializeAsync(CancellationToken cancellationToken)
     {
         var settings = options.Value;
 
@@ -83,6 +105,18 @@ public sealed partial class DatabaseInitializer(
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "SQL Server startup attempt {Attempt}/{MaxAttempts} failed (SQL error {ErrorNumber}); retrying while database wakes up"
+    )]
+    private static partial void LogSqlStartupRetry(
+        ILogger logger,
+        int attempt,
+        int maxAttempts,
+        int errorNumber,
+        Exception ex
+    );
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Applying EF Core migrations")]
     private static partial void LogApplyingMigrations(ILogger logger);

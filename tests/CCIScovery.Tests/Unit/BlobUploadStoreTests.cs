@@ -25,6 +25,37 @@ public sealed class BlobUploadStoreTests
         Assert.That(store.ContainerName, Is.EqualTo(BlobUploadStore.DefaultContainerName));
     }
 
+    [Test]
+    public void Malformed_blob_connection_string_falls_back_cleanly_instead_of_throwing()
+    {
+        // Arrange
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    [BlobUploadStore.ConnectionStringConfigurationKey] = "not-a-valid-connection-string",
+                }
+            )
+            .Build();
+
+        // Act
+        using var store = new BlobUploadStore(config, NullLogger<BlobUploadStore>.Instance);
+
+        // Assert
+        Assert.That(store.IsEnabled, Is.False);
+    }
+
+    [Test]
+    public void MustBeTrueAttribute_accepts_only_true_boolean_values()
+    {
+        var attr = new MustBeTrueAttribute();
+
+        Assert.That(attr.IsValid(true), Is.True);
+        Assert.That(attr.IsValid(false), Is.False);
+        Assert.That(attr.IsValid(null), Is.False);
+        Assert.That(attr.IsValid("true"), Is.False);
+    }
+
     [TestCase(null, "uploads")]
     [TestCase("", "uploads")]
     [TestCase("   ", "uploads")]

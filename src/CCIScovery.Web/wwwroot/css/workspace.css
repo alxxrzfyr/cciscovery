@@ -372,7 +372,7 @@
 
 @media print {
   body:has(.cci-evpass-page) { background: #fff !important; color: #000 !important; }
-  body:has(.cci-evpass-page) :is(.cci-app-sidebar, .cci-app-topbar, .cci-student-links, .cci-skip-link, .cci-toast-region, .cci-nav-progress) { display: none !important; }
+  body:has(.cci-evpass-page) :is(.cci-app-sidebar, .cci-app-topbar, .cci-student-links, .cci-toast-region, .cci-nav-progress) { display: none !important; }
   .cci-evpass-head .cci-evpass-back, .cci-evpass-actions, .cci-evpass-copy { display: none !important; }
   .cci-evpass-heading, .cci-evpass-eyebrow { color: #000; }
   .cci-evpass { color: #000; background: #fff; border: 1px solid #000; box-shadow: none; animation: none; break-inside: avoid; grid-template-columns: minmax(0, 1fr) 0 16rem; }
