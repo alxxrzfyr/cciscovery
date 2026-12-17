@@ -8,9 +8,9 @@
 | Item | Current State |
 | --- | --- |
 | **Default / Base Branch** | `dev` (all `feat/be-*` and `feat/fe-*` branches are archived — never reuse them) |
-| **Active Roadmap Tasks** | `DOC-X1`, `DOC-X2` (Xander Rodriguez) and `QA-CH1`, `QA-CH2` (Charlotte Almieda) |
+| **Active Focus** | Documentation (Xander Rodriguez, Documentation Lead) and QA records inside `docs/qa-test-plan.md` (Charlotte Almieda) |
 | **Completed Engineering** | `DB-C0`, `BE-L1..L5`, `BE-C1..C5`, `FE-A1..A6` (live on `dev`) |
-| **Automated Test Suite** | **NUnit 4** (`270` tests: `50` Unit + `220` Integration) |
+| **Automated Test Suite** | **NUnit 4** (`288` tests: `58` Unit + `230` Integration) |
 | **New Branch Prefixes** | `polish/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, `qa/<short-name>` |
 
 This roadmap records the completed implementation slices and tracks the remaining QA, documentation, and final release work aligned with [`../AGENTS.md`](../AGENTS.md), [`feature-contracts.md`](feature-contracts.md), [`mvc-development-guide.md`](mvc-development-guide.md), [`frontend-ui-guide.md`](frontend-ui-guide.md), [ADR 0004](decisions/0004-standard-mvc-folder-structure.md), [ADR 0005](decisions/0005-azure-blob-storage-for-uploads.md), and [ADR 0006](decisions/0006-nunit-test-framework.md).
@@ -24,21 +24,19 @@ This roadmap records the completed implementation slices and tracks the remainin
 | **Alex Berin (`@alxxrzfyr`)** | Project Coordinator & Frontend Lead | Final UI/backend polishments (`polish/*`, `fix/*` from `dev`), PR reviews, CI/CD, `dev` → `prod` release & demo freeze |
 | **Levy Delos Reyes** | Backend Developer (Track A — **Done**) | `BE-L1`..`BE-L5` complete; on standby for QA bug fixes if needed |
 | **Charles Galano** | Backend Developer (Track B & Cloud/DB — **Done**) | `DB-C0`, `BE-C1`..`BE-C5` complete; Azure SQL / App Service support & QA bug fixes if needed |
-| **Xander Rodriguez** | Business Analyst & Documentation (**Active**) | `DOC-X1`, `DOC-X2`: `docs/` narrative alignment, user stories, requirements, COMP 019 final report & PDF export |
-| **Charlotte Almieda** | QA Tester & Usability (**Active**) | `QA-CH1`, `QA-CH2`: `docs/qa-test-plan.md`, Criteria for Finals manual verification, 5+ student usability tests, bug reports |
+| **Xander Rodriguez** | Business Analyst & Documentation Lead (**Active**) | `docs/` narrative alignment, user stories, requirements, COMP 019 final report & PDF export |
+| **Charlotte Almieda** | QA Tester & Usability (**Active**) | Functional QA verification, 5+ student usability tests, and defect reports recorded inside `docs/qa-test-plan.md` |
 
 ---
 
-## 2. Active Work Remaining (Documentation, QA & Final Release)
+## 2. Active Work Remaining (Documentation & QA Inside Docs)
 
-### Xander Rodriguez & Charlotte Almieda — Documentation & QA (`DOC-X1`..`DOC-X2`, `QA-CH1`..`QA-CH2`)
+### Xander Rodriguez (Documentation Lead) & Charlotte Almieda (QA inside `docs/qa-test-plan.md`)
 
-| Task ID | Status | Window | Owner | Scope & Deliverables | Done When |
+| Area | Status | Window | Owner | Scope & Deliverables | Done When |
 | --- | --- | --- | --- | --- | --- |
-| `DOC-X1` | **Active** | Dec 1 – Dec 10 | Xander Rodriguez | Formal COMP 019 report drafting in **Google Docs** (using repo `docs/` as technical reference) + repo alignment (`docs/comp019-mapping.md`, `docs/architecture.md`, `docs/database-schema.md`, `README.md`) | Google Docs sections, user stories, requirements traceability, and implemented MVC workflows align with live code and pass `node scripts/verify-docs.mjs` |
-| `QA-CH1` | **Active** | Dec 9 – Dec 12 | Charlotte Almieda | Criteria for Finals QA matrix (`docs/qa-test-plan.md`): end-to-end role checks (`Student`, `Organization`, `Administrator`), boundary validation, and regression logging | Every feature slice verified against acceptance criteria with all defects logged and re-tested |
-| `QA-CH2` | **Active** | Dec 9 – Dec 12 | Charlotte Almieda | 5+ student usability tests & responsive/accessibility audit (`375px` viewport, keyboard navigation, contrast) | Usability findings documented in `docs/qa-test-plan.md` and critical UX issues resolved before demo freeze |
-| `DOC-X2` | **Active** | Dec 11 – Dec 14 | Xander Rodriguez | COMP 019 final report compilation & PDF export from **Google Docs** | Final submission PDF matches frozen `prod` demo and passes documentation review |
+| **Course Documentation & Alignment** | **Active** | Dec 1 – Dec 14 | Xander Rodriguez | Formal COMP 019 report drafting and PDF export from **Google Docs** using repo `docs/` (`docs/comp019-mapping.md`, `docs/architecture.md`, `docs/database-schema.md`, `README.md`) as technical reference | Report sections, user stories, requirements traceability, and implemented MVC workflows match frozen `prod` and pass `node scripts/verify-docs.mjs` |
+| **QA Verification & Usability** | **Recorded in Docs** | Dec 9 – Dec 17 | Charlotte Almieda (QA) / Xander Rodriguez (Docs) | Criteria for Finals functional QA, 5+ student usability checks, and defect register maintained directly in [`docs/qa-test-plan.md`](qa-test-plan.md) | Live deployment verified across Guest, Student, Organization, and Administrator flows with reported defects fixed and re-verified |
 
 ---
 

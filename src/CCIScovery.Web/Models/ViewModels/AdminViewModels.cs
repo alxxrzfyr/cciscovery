@@ -122,5 +122,6 @@ public sealed class AdminEventDetailsViewModel
     public required int PresentRegistrations { get; init; }
     public required DateTime CreatedAtUtc { get; init; }
     public DateTime? UpdatedAtUtc { get; init; }
+    public string? ReturnReason { get; init; }
     public string? ReturnScope { get; init; }
 }

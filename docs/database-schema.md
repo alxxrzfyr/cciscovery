@@ -6,12 +6,12 @@
 > | --- | --- | --- | --- |
 > | **`AspNetUsers`** | `Id` (PK), `FullName` (120), `StudentNumber` (32), `ProgramCode` (32), `OrganizationId` (FK), `CreatedAtUtc` | Identity `RequireUniqueEmail = true` | `OrganizationId` → `Organizations`: **`SetNull`** |
 > | **`Organizations`** | `OrganizationId` (PK), `Name` (150), `ShortCode` (24), `Description` (1000), `ContactEmail` (256), `Status` (32), `CreatedAtUtc` | `UNIQUE (ShortCode)` | Referenced by `AspNetUsers` (`SetNull`) & `Events` (`Restrict`) |
-> | **`Events`** | `EventId` (PK), `OrganizationId` (FK), `CreatedByUserId` (FK), `Title` (200), `Description` (4000), `Category` (32), `EventType` (32), `StartDateUtc`, `EndDateUtc`, `RegistrationDeadlineUtc`, `Venue` (250), `VenueMapUrl` (500), `PosterPath` (300), `Capacity`, `Status` (32), `CreatedAtUtc`, `UpdatedAtUtc` | `INDEX (Status, StartDateUtc)`, `INDEX (Status, EndDateUtc, StartDateUtc)` | `OrganizationId` → `Organizations`: **`Restrict`**; `CreatedByUserId` → `AspNetUsers`: **`Restrict`** |
+> | **`Events`** | `EventId` (PK), `OrganizationId` (FK), `CreatedByUserId` (FK), `Title` (200), `Description` (4000), `Category` (32), `EventType` (32), `StartDateUtc`, `EndDateUtc`, `RegistrationDeadlineUtc`, `Venue` (250), `VenueMapUrl` (500), `PosterPath` (300), `Capacity`, `Status` (32), `ReturnReason` (1000, nullable), `CreatedAtUtc`, `UpdatedAtUtc` | `INDEX (Status, StartDateUtc)`, `INDEX (Status, EndDateUtc, StartDateUtc)` | `OrganizationId` → `Organizations`: **`Restrict`**; `CreatedByUserId` → `AspNetUsers`: **`Restrict`** |
 > | **`Registrations`** | `RegistrationId` (PK), `UserId` (FK), `EventId` (FK), `RegisteredAtUtc`, `Status` (32), `AttendanceStatus` (32), `CheckedInAtUtc`, `CheckInToken` (64) | `UNIQUE (UserId, EventId)`, `UNIQUE (CheckInToken)`, `INDEX (EventId, Status)` | `UserId` → `AspNetUsers`: **`Restrict`**; `EventId` → `Events`: **`Cascade`** |
 > | **`Bookmarks`** | `BookmarkId` (PK), `UserId` (FK), `EventId` (FK), `CreatedAtUtc` | `UNIQUE (UserId, EventId)` | `UserId` → `AspNetUsers`: **`Restrict`**; `EventId` → `Events`: **`Cascade`** |
 >
-> **Migrations (`src/CCIScovery.Web/Data/Migrations/`):** `20261127082544_InitialCreate` → `20261205083944_AddDiscoveryAndRegistrationCompositeIndexes` → `20261212024007_AddEventPosterPath`.
-> **Schema lock & ownership:** **Charles Galano** owns schema evolution (coordinated with **Alex Berin**) and Azure SQL Database. The 5-table MVP baseline is **locked**—do not add columns, tables, or migrations unilaterally (`Event.cs` intentionally has no `ReturnReason` column).
+> **Migrations (`src/CCIScovery.Web/Data/Migrations/`):** `20261127082544_InitialCreate` → `20261205083944_AddDiscoveryAndRegistrationCompositeIndexes` → `20261212024007_AddEventPosterPath` → `20261217050420_AddEventReturnReason`.
+> **Schema lock & ownership:** **Charles Galano** owns schema evolution (coordinated with **Alex Berin**) and Azure SQL Database. The 5-table MVP baseline is **locked**—do not add tables or columns unilaterally (`ReturnReason` was explicitly approved as a nullable `nvarchar(1000)` column on `Events`).
 
 ---
 
@@ -66,6 +66,7 @@ erDiagram
         string PosterPath
         int Capacity
         string Status
+        string ReturnReason
         datetime CreatedAtUtc
         datetime UpdatedAtUtc
     }
@@ -124,6 +125,7 @@ Foreign-key delete behaviors are explicitly chosen in `AppDbContext.OnModelCreat
 | `20261127082544_InitialCreate` | Creates Identity tables + `Organizations`, `Events`, `Registrations`, `Bookmarks` with baseline keys, unique indexes, and delete rules | [`20261127082544_InitialCreate.cs`](../src/CCIScovery.Web/Data/Migrations/20261127082544_InitialCreate.cs) |
 | `20261205083944_AddDiscoveryAndRegistrationCompositeIndexes` | Replaces `IX_Registrations_EventId` with `IX_Registrations_EventId_Status` and adds `IX_Events_Status_EndDateUtc_StartDateUtc` | [`20261205083944_AddDiscoveryAndRegistrationCompositeIndexes.cs`](../src/CCIScovery.Web/Data/Migrations/20261205083944_AddDiscoveryAndRegistrationCompositeIndexes.cs) |
 | `20261212024007_AddEventPosterPath` | Adds nullable `PosterPath` (`nvarchar(300)`) to `Events` | [`20261212024007_AddEventPosterPath.cs`](../src/CCIScovery.Web/Data/Migrations/20261212024007_AddEventPosterPath.cs) |
+| `20261217050420_AddEventReturnReason` | Adds nullable `ReturnReason` (`nvarchar(1000)`) to `Events` | [`20261217050420_AddEventReturnReason.cs`](../src/CCIScovery.Web/Data/Migrations/20261217050420_AddEventReturnReason.cs) |
 
 ## Seeded local development & cloud bootstrap data
 

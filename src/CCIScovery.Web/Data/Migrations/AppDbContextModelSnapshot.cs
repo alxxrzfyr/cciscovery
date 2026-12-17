@@ -183,6 +183,10 @@ namespace CCIScovery.Web.Data.Migrations
                     b.Property<DateTime>("RegistrationDeadlineUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ReturnReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<DateTime>("StartDateUtc")
                         .HasColumnType("datetime2");
 

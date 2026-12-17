@@ -227,6 +227,7 @@ public sealed partial class AdminController(
                 ),
                 CreatedAtUtc = e.CreatedAtUtc,
                 UpdatedAtUtc = e.UpdatedAtUtc,
+                ReturnReason = e.ReturnReason,
                 ReturnScope = normalizedReturnScope,
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -286,7 +287,10 @@ public sealed partial class AdminController(
             )
             .ExecuteUpdateAsync(
                 setters =>
-                    setters.SetProperty(e => e.Status, EventStatus.Approved).SetProperty(e => e.UpdatedAtUtc, nowUtc),
+                    setters
+                        .SetProperty(e => e.Status, EventStatus.Approved)
+                        .SetProperty(e => e.ReturnReason, (string?)null)
+                        .SetProperty(e => e.UpdatedAtUtc, nowUtc),
                 cancellationToken
             );
 
@@ -355,6 +359,7 @@ public sealed partial class AdminController(
                 setters =>
                     setters
                         .SetProperty(e => e.Status, EventStatus.Rejected)
+                        .SetProperty(e => e.ReturnReason, trimmedReason)
                         .SetProperty(e => e.UpdatedAtUtc, updatedAtUtc),
                 cancellationToken
             );
@@ -513,6 +518,52 @@ public sealed partial class AdminController(
         return RedirectToPage(nameof(Organizations), page);
     }
 
+    [HttpPost("/Admin/Organizations/Restore/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Restore(int id, int? page = null, CancellationToken cancellationToken = default)
+    {
+        var organization = await db
+            .Organizations.AsNoTracking()
+            .SingleOrDefaultAsync(o => o.OrganizationId == id, cancellationToken);
+        if (organization is null)
+        {
+            return NotFound();
+        }
+
+        if (organization.Status != OrganizationStatus.Suspended)
+        {
+            TempData["ErrorMessage"] = "Only suspended organizations can be restored.";
+            return RedirectToPage(nameof(Organizations), page);
+        }
+
+        var updated = await db
+            .Organizations.Where(o => o.OrganizationId == id && o.Status == OrganizationStatus.Suspended)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(o => o.Status, OrganizationStatus.Verified),
+                cancellationToken
+            );
+
+        if (updated == 0)
+        {
+            TempData["ErrorMessage"] = "Only suspended organizations can be restored.";
+            return RedirectToPage(nameof(Organizations), page);
+        }
+
+        cache.Remove(CacheKeys.VerifiedOrganizations);
+        await outputCache.EvictByTagAsync(CacheKeys.PublicEventsTag, cancellationToken);
+        liveUpdates.NotifyAllWorkspacesChanged();
+
+        _ = int.TryParse(
+            users.GetUserId(User),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out var adminUserId
+        );
+        LogOrganizationRestored(logger, adminUserId, id);
+        TempData["SuccessMessage"] = "Organization restored and verified.";
+        return RedirectToPage(nameof(Organizations), page);
+    }
+
     [HttpGet("/Admin/Users")]
     public async Task<IActionResult> Users(int page = 1, CancellationToken cancellationToken = default)
     {
@@ -547,7 +598,7 @@ public sealed partial class AdminController(
             .Organizations.AsNoTracking()
             .OrderBy(o => o.Name)
             .ThenBy(o => o.OrganizationId)
-            .Select(o => new OrganizationOption(o.OrganizationId, o.Name, o.ShortCode))
+            .Select(o => new OrganizationOption(o.OrganizationId, o.Name, o.ShortCode, o.Status))
             .ToListAsync(cancellationToken);
 
         return View(
@@ -790,6 +841,12 @@ public sealed partial class AdminController(
         Message = "Organization {OrganizationId} rejected by administrator {AdminUserId}"
     )]
     private static partial void LogOrganizationRejected(ILogger logger, int adminUserId, int organizationId);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Organization {OrganizationId} restored and verified by administrator {AdminUserId}"
+    )]
+    private static partial void LogOrganizationRestored(ILogger logger, int adminUserId, int organizationId);
 
     [LoggerMessage(
         Level = LogLevel.Information,

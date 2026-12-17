@@ -1610,6 +1610,16 @@
   margin: 1.5rem auto 0;
 }
 
+.cci-return-feedback {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--cci-warning-text);
+  border-radius: var(--cci-control-radius);
+  background: var(--cci-warning-bg);
+  color: var(--cci-warning-text);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 575.98px) {
   .cci-approval-summary-row {
     flex-direction: column;

@@ -309,6 +309,16 @@ public sealed class EventLifecycleIntegrationTests
         Assert.That(ticketHtml, Does.Contain("/Registrations/Mine"));
 
         // 6. Organizer navigates from Manage and Participants to Scan, checks in the token, and verifies idempotency.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var evt = await db.Events.SingleAsync(e => e.EventId == eventOneId);
+            var now = DateTime.UtcNow;
+            evt.StartDateUtc = now.AddMinutes(30);
+            evt.EndDateUtc = now.AddHours(3);
+            await db.SaveChangesAsync();
+        }
+
         var scanUrl = $"/Attendance/Scan/{eventOneId}";
         Assert.That(await organizer.GetStringAsync("/Organizations/Manage"), Does.Contain(scanUrl));
         Assert.That(

@@ -751,6 +751,16 @@ public sealed class LiveUpdatesTests
             checkInToken = reg.CheckInToken;
         }
 
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var evt = await db.Events.SingleAsync(e => e.EventId == eventId);
+            var activeNow = DateTime.UtcNow;
+            evt.StartDateUtc = activeNow.AddMinutes(30);
+            evt.EndDateUtc = activeNow.AddHours(3);
+            await db.SaveChangesAsync();
+        }
+
         using (
             var checkInResp = await organizer.PostFormAsync(
                 "/Attendance/CheckIn",

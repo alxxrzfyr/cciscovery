@@ -6,7 +6,11 @@ namespace CCIScovery.Web.Models.ViewModels;
 public sealed class LoginViewModel
 {
     [Required, EmailAddress]
-    public string Email { get; set; } = string.Empty;
+    public string Email
+    {
+        get;
+        set => field = value?.Trim() ?? string.Empty;
+    } = string.Empty;
 
     [Required, DataType(DataType.Password)]
     public string Password { get; set; } = string.Empty;
@@ -23,7 +27,11 @@ public sealed class RegisterViewModel
     public string FullName { get; set; } = string.Empty;
 
     [Required, EmailAddress, StringLength(256)]
-    public string Email { get; set; } = string.Empty;
+    public string Email
+    {
+        get;
+        set => field = value?.Trim() ?? string.Empty;
+    } = string.Empty;
 
     [StringLength(32), Display(Name = "Student number (optional)")]
     public string? StudentNumber { get; set; }
@@ -63,7 +71,11 @@ public sealed class RegisterOrganizationViewModel
     public IFormFile? LogoFile { get; set; }
 
     [Required, EmailAddress, StringLength(256)]
-    public string Email { get; set; } = string.Empty;
+    public string Email
+    {
+        get;
+        set => field = value?.Trim() ?? string.Empty;
+    } = string.Empty;
 
     [Required, DataType(DataType.Password), StringLength(100, MinimumLength = 8)]
     public string Password { get; set; } = string.Empty;

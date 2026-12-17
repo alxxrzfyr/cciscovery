@@ -21,7 +21,10 @@ public sealed class AttendanceScanViewModel
     public required string EventTitle { get; init; }
     public required int ConfirmedCount { get; init; }
     public required int PresentCount { get; init; }
+    public DateTime StartDateUtc { get; init; }
+    public DateTime CheckInOpensUtc { get; init; }
     public DateTime EndDateUtc { get; init; }
+    public bool IsCheckInNotYetOpen { get; init; }
     public bool IsCheckInClosed { get; init; }
     public string? Token { get; set; }
 }

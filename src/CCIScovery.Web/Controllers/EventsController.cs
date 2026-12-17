@@ -125,115 +125,131 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
             query = query.Where(e => e.StartDateUtc < beforeUtc);
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
-        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
-        var page = Math.Clamp(criteria.Page, 1, totalPages);
-
+        string? dateRangeError = null;
+        int totalCount;
+        int totalPages;
+        int page;
         List<EventCardViewModel> events;
-        if (totalCount == 0)
+
+        if (criteria.DateFrom is { } fromDate && criteria.DateTo is { } toDate && fromDate > toDate)
         {
+            dateRangeError = "To date must be on or after the From date.";
+            totalCount = 0;
+            totalPages = 1;
+            page = 1;
             events = [];
         }
         else
         {
-            var rawEvents = await query
-                .OrderBy(e => e.StartDateUtc)
-                .ThenBy(e => e.EventId)
-                .Skip((page - 1) * PageSize)
-                .Take(PageSize)
-                .Select(e => new
-                {
-                    e.EventId,
-                    e.Title,
-                    OrganizationId = e.Organization.Status == OrganizationStatus.Verified ? e.OrganizationId : 0,
-                    OrganizationName = e.Organization.Name,
-                    OrganizationShortCode = e.Organization.ShortCode,
-                    e.Category,
-                    e.EventType,
-                    e.StartDateUtc,
-                    e.EndDateUtc,
-                    e.RegistrationDeadlineUtc,
-                    e.Venue,
-                    e.Capacity,
-                    e.PosterPath,
-                    e.Description,
-                    ConfirmedRegistrations = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
-                })
-                .ToListAsync(cancellationToken);
+            totalCount = await query.CountAsync(cancellationToken);
+            totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
+            page = Math.Clamp(criteria.Page, 1, totalPages);
 
-            Dictionary<int, (int? RegistrationId, bool IsBookmarked)>? studentStates = null;
-            if (
-                rawEvents.Count > 0
-                && User.IsInRole(AppRoles.Student)
-                && int.TryParse(
-                    User.FindFirstValue(ClaimTypes.NameIdentifier),
-                    NumberStyles.Integer,
-                    CultureInfo.InvariantCulture,
-                    out var studentUserId
-                )
-            )
+            if (totalCount == 0)
             {
-                var eventIds = rawEvents.Select(e => e.EventId).ToArray();
-                var states = await db
-                    .Events.AsNoTracking()
-                    .Where(e => eventIds.Contains(e.EventId))
+                events = [];
+            }
+            else
+            {
+                var rawEvents = await query
+                    .OrderBy(e => e.StartDateUtc)
+                    .ThenBy(e => e.EventId)
+                    .Skip((page - 1) * PageSize)
+                    .Take(PageSize)
                     .Select(e => new
                     {
                         e.EventId,
-                        RegistrationId = e
-                            .Registrations.Where(r =>
-                                r.UserId == studentUserId && r.Status == RegistrationStatus.Confirmed
-                            )
-                            .Select(r => (int?)r.RegistrationId)
-                            .FirstOrDefault(),
-                        IsBookmarked = e.Bookmarks.Any(b => b.UserId == studentUserId),
-                    })
-                    .ToListAsync(cancellationToken);
-                studentStates = states.ToDictionary(s => s.EventId, s => (s.RegistrationId, s.IsBookmarked));
-            }
-
-            events = rawEvents
-                .Select(e =>
-                {
-                    int? regId = null;
-                    var isBookmarked = false;
-                    if (studentStates is not null && studentStates.TryGetValue(e.EventId, out var state))
-                    {
-                        regId = state.RegistrationId;
-                        isBookmarked = state.IsBookmarked;
-                    }
-
-                    return new EventCardViewModel(
-                        e.EventId,
                         e.Title,
-                        e.OrganizationName,
-                        e.OrganizationShortCode,
+                        OrganizationId = e.Organization.Status == OrganizationStatus.Verified ? e.OrganizationId : 0,
+                        OrganizationName = e.Organization.Name,
+                        OrganizationShortCode = e.Organization.ShortCode,
                         e.Category,
                         e.EventType,
                         e.StartDateUtc,
                         e.EndDateUtc,
+                        e.RegistrationDeadlineUtc,
                         e.Venue,
                         e.Capacity,
-                        e.ConfirmedRegistrations,
-                        e.RegistrationDeadlineUtc,
-                        regId.HasValue,
-                        regId,
-                        isBookmarked,
-                        EventCapacityCalculator.IsRegistrationOpen(
-                            EventStatus.Approved,
-                            e.RegistrationDeadlineUtc,
+                        e.PosterPath,
+                        e.Description,
+                        ConfirmedRegistrations = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
+                    })
+                    .ToListAsync(cancellationToken);
+
+                Dictionary<int, (int? RegistrationId, bool IsBookmarked)>? studentStates = null;
+                if (
+                    rawEvents.Count > 0
+                    && User.IsInRole(AppRoles.Student)
+                    && int.TryParse(
+                        User.FindFirstValue(ClaimTypes.NameIdentifier),
+                        NumberStyles.Integer,
+                        CultureInfo.InvariantCulture,
+                        out var studentUserId
+                    )
+                )
+                {
+                    var eventIds = rawEvents.Select(e => e.EventId).ToArray();
+                    var states = await db
+                        .Events.AsNoTracking()
+                        .Where(e => eventIds.Contains(e.EventId))
+                        .Select(e => new
+                        {
+                            e.EventId,
+                            RegistrationId = e
+                                .Registrations.Where(r =>
+                                    r.UserId == studentUserId && r.Status == RegistrationStatus.Confirmed
+                                )
+                                .Select(r => (int?)r.RegistrationId)
+                                .FirstOrDefault(),
+                            IsBookmarked = e.Bookmarks.Any(b => b.UserId == studentUserId),
+                        })
+                        .ToListAsync(cancellationToken);
+                    studentStates = states.ToDictionary(s => s.EventId, s => (s.RegistrationId, s.IsBookmarked));
+                }
+
+                events = rawEvents
+                    .Select(e =>
+                    {
+                        int? regId = null;
+                        var isBookmarked = false;
+                        if (studentStates is not null && studentStates.TryGetValue(e.EventId, out var state))
+                        {
+                            regId = state.RegistrationId;
+                            isBookmarked = state.IsBookmarked;
+                        }
+
+                        return new EventCardViewModel(
+                            e.EventId,
+                            e.Title,
+                            e.OrganizationName,
+                            e.OrganizationShortCode,
+                            e.Category,
+                            e.EventType,
+                            e.StartDateUtc,
+                            e.EndDateUtc,
+                            e.Venue,
                             e.Capacity,
                             e.ConfirmedRegistrations,
-                            nowUtc
-                        ),
-                        e.PosterPath,
-                        e.Description
-                    )
-                    {
-                        OrganizationId = e.OrganizationId,
-                    };
-                })
-                .ToList();
+                            e.RegistrationDeadlineUtc,
+                            regId.HasValue,
+                            regId,
+                            isBookmarked,
+                            EventCapacityCalculator.IsRegistrationOpen(
+                                EventStatus.Approved,
+                                e.RegistrationDeadlineUtc,
+                                e.Capacity,
+                                e.ConfirmedRegistrations,
+                                nowUtc
+                            ),
+                            e.PosterPath,
+                            e.Description
+                        )
+                        {
+                            OrganizationId = e.OrganizationId,
+                        };
+                    })
+                    .ToList();
+            }
         }
 
         var organizations = await cache.GetOrCreateAsync(CacheKeys.VerifiedOrganizations, async entry =>
@@ -256,6 +272,7 @@ public sealed class EventsController(AppDbContext db, TimeProvider clock, IMemor
                 TotalCount = totalCount,
                 Page = page,
                 TotalPages = totalPages,
+                DateRangeError = dateRangeError,
             }
         );
     }
