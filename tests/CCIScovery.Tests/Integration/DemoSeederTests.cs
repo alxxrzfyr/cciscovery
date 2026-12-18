@@ -100,7 +100,9 @@ public sealed partial class DemoSeederTests : IDisposable
             Assert.That(endUtc, Is.GreaterThan(nowUtc), $"Event '{evt.Title}' should not have already ended.");
             Assert.That(endUtc, Is.LessThanOrEqualTo(nowUtc.AddDays(7)), $"Event '{evt.Title}' must be within 7 days.");
             Assert.That(startUtc, Is.LessThan(endUtc));
-            Assert.That(deadlineUtc, Is.LessThanOrEqualTo(startUtc));
+            // The two seeded today events keep registration open until they end; all others close by start.
+            var isTodayEvent = evt.Title is "AWS Cloud Live Check-In Jam" or "GDG Evening Dev Mixer";
+            Assert.That(deadlineUtc, Is.LessThanOrEqualTo(isTodayEvent ? endUtc : startUtc));
             Assert.That(evt.CreatedByUser.OrganizationId, Is.EqualTo(evt.OrganizationId));
         }
 
@@ -113,7 +115,7 @@ public sealed partial class DemoSeederTests : IDisposable
         {
             Assert.That(evt.Status, Is.EqualTo(EventStatus.Approved));
             Assert.That(DateTime.SpecifyKind(evt.EndDateUtc, DateTimeKind.Utc), Is.GreaterThan(nowUtc));
-            Assert.That(evt.RegistrationDeadlineUtc, Is.LessThanOrEqualTo(evt.StartDateUtc));
+            Assert.That(evt.RegistrationDeadlineUtc, Is.EqualTo(evt.EndDateUtc));
 
             var checkTimeUtc = nowLocal.TimeOfDay >= TimeSpan.FromHours(15) ? nowUtc : evt.StartDateUtc;
             Assert.That(AttendanceWindow.IsOpen(evt.StartDateUtc, evt.EndDateUtc, checkTimeUtc), Is.True);
@@ -265,6 +267,7 @@ public sealed partial class DemoSeederTests : IDisposable
             var evt = await db.Events.AsNoTracking().SingleAsync(e => e.EventId == todayEventId);
             var now = DateTime.UtcNow;
             Assert.That(AttendanceWindow.IsOpen(evt.StartDateUtc, evt.EndDateUtc, now), Is.True);
+            Assert.That(evt.RegistrationDeadlineUtc, Is.EqualTo(evt.EndDateUtc));
             Assert.That(
                 PhilippineTime.ToLocal(DateTime.SpecifyKind(evt.StartDateUtc, DateTimeKind.Utc)).Date,
                 Is.EqualTo(PhilippineTime.ToLocal(now).Date)
@@ -338,7 +341,20 @@ public sealed partial class DemoSeederTests : IDisposable
                 DateTime.SpecifyKind(evt.EndDateUtc, DateTimeKind.Utc),
                 Is.LessThanOrEqualTo(nowUtc.AddDays(7))
             );
-            Assert.That(evt.RegistrationDeadlineUtc, Is.LessThanOrEqualTo(evt.StartDateUtc));
+            var isTodayEvent = evt.Title is "AWS Cloud Live Check-In Jam" or "GDG Evening Dev Mixer";
+            Assert.That(
+                evt.RegistrationDeadlineUtc,
+                Is.LessThanOrEqualTo(isTodayEvent ? evt.EndDateUtc : evt.StartDateUtc)
+            );
+            if (isTodayEvent)
+            {
+                Assert.That(evt.RegistrationDeadlineUtc, Is.EqualTo(evt.EndDateUtc));
+                Assert.That(
+                    evt.RegistrationDeadlineUtc,
+                    Is.GreaterThan(nowUtc),
+                    "Today events stay open for registration until they end."
+                );
+            }
         }
 
         var tomorrowEvents = events
