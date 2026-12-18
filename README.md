@@ -42,7 +42,8 @@ Students discover approved campus events, reserve seats, manage a personal sched
 
 - **Organization self-registration and public feed:** Student technology groups register an organization account with an optional logo. After verification, each organization receives a public profile page that displays its approved events.
 - **Event authoring and submission:** Verified organizations create draft events, upload optional event posters, edit details, and submit events for administrator review.
-- **Participant roster and QR scanner:** Organizers monitor confirmed participant lists and remaining seat counts. On event day, organizers scan student QR tickets to mark attendance `Present` in real time.
+- **Participant roster and QR scanner:** Organizers monitor confirmed participant lists and remaining seat counts. On event day, organizers scan student QR tickets with the device webcam or type the 6-character check-in code to mark attendance `Present` in real time. Check-in stays open until `5 minutes` after the event ends, and organizers can close or reopen it manually.
+- **Responsive desktop layout:** Page content scales with the viewport on large desktop screens and stays centered and balanced across browser zoom levels, with uniform neutral borders on cards and panels.
 
 ### Administrator workspace
 
@@ -202,7 +203,7 @@ Read [`docs/architecture.md`](docs/architecture.md) and [`docs/decisions/README.
 | Hosting and CI/CD | Azure App Service and GitHub Actions | Provides managed HTTPS cloud hosting, SHA-pinned verification workflows, automated `prod` deployments, and post-deploy smoke checks |
 | Logging and diagnostics | Serilog (`Serilog.AspNetCore`) and EF Core Health Checks | Writes structured console logs (Azure Monitor in cloud, 14-day rolling `logs/` locally) and exposes SQL readiness checks at `GET /health` |
 | Linting and formatting | Roslyn Analyzers (`latest-recommended`, `/warnaserror`), CSharpier `1.4.1`, and `verify-docs.mjs` | Enforces zero-warning static analysis, `.editorconfig` rules, consistent C# formatting, locked Central Package Management, and Markdown integrity |
-| Testing | NUnit 4, `NUnit3TestAdapter`, `WebApplicationFactory`, EF Core SQLite, and Coverlet | Runs 288 automated tests (58 Arrange-Act-Assert unit tests and 230 real-HTTP in-process integration tests) alongside NuGet vulnerability checks in CI |
+| Testing | NUnit 4, `NUnit3TestAdapter`, `WebApplicationFactory`, EF Core SQLite, and Coverlet | Runs 311 automated tests (62 Arrange-Act-Assert unit tests and 249 real-HTTP in-process integration tests) alongside NuGet vulnerability checks in CI |
 
 <br>
 
