@@ -671,8 +671,8 @@ public sealed class SecurityAndRemediationTests
         await DemoDataSeeder.EnsureSampleEventsAsync(factory.Services);
 
         var events = await db.Events.AsNoTracking().ToListAsync();
-        Assert.That(events.Count, Is.EqualTo(6));
-        Assert.That(events.Count(e => e.Status == EventStatus.Approved), Is.EqualTo(5));
+        Assert.That(events.Count, Is.EqualTo(8));
+        Assert.That(events.Count(e => e.Status == EventStatus.Approved), Is.EqualTo(7));
         Assert.That(
             events,
             Has.One.Matches<CCIScovery.Web.Models.Event>(e =>

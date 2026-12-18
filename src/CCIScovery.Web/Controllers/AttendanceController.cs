@@ -17,7 +17,8 @@ public sealed class AttendanceController(
     AppDbContext db,
     UserManager<ApplicationUser> users,
     TimeProvider clock,
-    LiveUpdateTracker liveUpdates
+    LiveUpdateTracker liveUpdates,
+    CheckInControlTracker checkInControl
 ) : Controller
 {
     [HttpGet("Attendance/Ticket/{registrationId:int}")]
@@ -46,6 +47,7 @@ public sealed class AttendanceController(
                 OrganizationShortCode = r.Event.Organization.ShortCode,
                 r.Event.StartDateUtc,
                 r.Event.Venue,
+                r.Event.EventType,
                 r.CheckInToken,
                 r.AttendanceStatus,
             })
@@ -56,6 +58,7 @@ public sealed class AttendanceController(
             return NotFound();
         }
 
+        var supportsCheckIn = AttendanceWindow.SupportsCheckIn(registration.EventType);
         return View(
             new AttendanceTicketViewModel
             {
@@ -65,9 +68,10 @@ public sealed class AttendanceController(
                 OrganizationShortCode = registration.OrganizationShortCode,
                 StartDateUtc = registration.StartDateUtc,
                 Venue = registration.Venue,
-                CheckInToken = registration.CheckInToken,
+                CheckInToken = supportsCheckIn ? registration.CheckInToken : string.Empty,
                 AttendanceStatus = registration.AttendanceStatus,
-                QrSvgOrDataUri = TicketQr.Render(registration.CheckInToken),
+                QrSvgOrDataUri = supportsCheckIn ? TicketQr.Render(registration.CheckInToken) : null,
+                SupportsCheckIn = supportsCheckIn,
             }
         );
     }
@@ -82,7 +86,7 @@ public sealed class AttendanceController(
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var model = await AccessibleEvents(userId)
+        var model = await CheckInEvents(userId)
             .Where(e => e.EventId == eventId)
             .Select(e => new AttendanceScanViewModel
             {
@@ -100,7 +104,54 @@ public sealed class AttendanceController(
             })
             .SingleOrDefaultAsync(cancellationToken);
 
+        if (model is not null)
+        {
+            model.IsCheckInManuallyClosed = checkInControl.IsManuallyClosed(model.EventId);
+        }
+
         return model is null ? NotFound() : View(model);
+    }
+
+    [HttpPost("Attendance/CloseCheckIn")]
+    [Authorize(Policy = AppPolicies.RequireOrganization)]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("checkin")]
+    public async Task<IActionResult> CloseCheckIn([FromForm] int eventId, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Challenge();
+        }
+
+        if (!await CheckInEvents(userId).AnyAsync(e => e.EventId == eventId, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        checkInControl.Close(eventId);
+        TempData["InfoMessage"] = "Attendance check-in has been closed for this event.";
+        return RedirectToAction(nameof(Scan), new { eventId });
+    }
+
+    [HttpPost("Attendance/ReopenCheckIn")]
+    [Authorize(Policy = AppPolicies.RequireOrganization)]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("checkin")]
+    public async Task<IActionResult> ReopenCheckIn([FromForm] int eventId, CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Challenge();
+        }
+
+        if (!await CheckInEvents(userId).AnyAsync(e => e.EventId == eventId, cancellationToken))
+        {
+            return NotFound();
+        }
+
+        checkInControl.Reopen(eventId);
+        TempData["InfoMessage"] = "Attendance check-in has been reopened for this event.";
+        return RedirectToAction(nameof(Scan), new { eventId });
     }
 
     [HttpPost("Attendance/CheckIn")]
@@ -122,7 +173,7 @@ public sealed class AttendanceController(
             .Headers.Accept.ToString()
             .Contains("application/json", StringComparison.OrdinalIgnoreCase);
 
-        var events = AccessibleEvents(userId).Where(e => e.EventId == eventId);
+        var events = CheckInEvents(userId).Where(e => e.EventId == eventId);
         var evt = await events
             .Select(e => new { e.StartDateUtc, e.EndDateUtc })
             .SingleOrDefaultAsync(cancellationToken);
@@ -131,10 +182,8 @@ public sealed class AttendanceController(
             return NotFound();
         }
 
-        token = token?.Trim().ToUpperInvariant();
-        if (string.IsNullOrEmpty(token) || token.Length > 64)
+        async Task<IActionResult> RejectAsync(string reason, string message)
         {
-            const string message = "Enter a valid check-in token.";
             if (wantsJson)
             {
                 return await CheckInJsonResultAsync(
@@ -144,85 +193,127 @@ public sealed class AttendanceController(
                     token,
                     attendeeName: null,
                     studentNumber: null,
+                    checkedInAtLabel: null,
+                    reason,
                     cancellationToken
                 );
             }
 
             TempData["ErrorMessage"] = message;
             return RedirectToAction(nameof(Scan), new { eventId });
+        }
+
+        token = token?.Trim().ToUpperInvariant();
+        if (!IsValidCheckInToken(token))
+        {
+            return await RejectAsync("invalid", "Enter a valid check-in token.");
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
         if (AttendanceWindow.IsClosed(evt.EndDateUtc, now))
         {
-            const string message = "Attendance check-in is closed because this event has ended.";
-            if (wantsJson)
-            {
-                return await CheckInJsonResultAsync(
-                    events,
-                    "error",
-                    message,
-                    token,
-                    attendeeName: null,
-                    studentNumber: null,
-                    cancellationToken
-                );
-            }
-
-            TempData["ErrorMessage"] = message;
-            return RedirectToAction(nameof(Scan), new { eventId });
+            return await RejectAsync("window-closed", "Attendance check-in is closed because this event has ended.");
         }
 
         if (AttendanceWindow.IsNotYetOpen(evt.StartDateUtc, now))
         {
             var opensLocal = PhilippineTime.ToLocal(AttendanceWindow.OpensAtUtc(evt.StartDateUtc));
-            var message =
-                $"Attendance check-in is not open yet. Check-in opens on {opensLocal.ToString("MMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)} PHT.";
-            if (wantsJson)
-            {
-                return await CheckInJsonResultAsync(
-                    events,
-                    "error",
-                    message,
-                    token,
-                    attendeeName: null,
-                    studentNumber: null,
-                    cancellationToken
-                );
-            }
-
-            TempData["ErrorMessage"] = message;
-            return RedirectToAction(nameof(Scan), new { eventId });
+            return await RejectAsync(
+                "window-not-open",
+                $"Attendance check-in is not open yet. Check-in opens on {opensLocal.ToString("MMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)} PHT."
+            );
         }
 
-        var registrations = db.Registrations.Where(r =>
-            r.EventId == eventId
-            && r.Status == RegistrationStatus.Confirmed
-            && r.CheckInToken == token
-            && events.Any(e => e.EventId == r.EventId)
-        );
-        var target = await registrations
-            .AsNoTracking()
+        if (checkInControl.IsManuallyClosed(eventId))
+        {
+            return await RejectAsync(
+                "manually-closed",
+                "Attendance check-in has been manually closed by the organizer."
+            );
+        }
+
+        var target = await db
+            .Registrations.AsNoTracking()
+            .Where(r => r.EventId == eventId && r.CheckInToken == token)
             .Select(r => new
             {
                 r.UserId,
+                r.Status,
                 r.AttendanceStatus,
+                r.CheckedInAtUtc,
                 AttendeeName = r.User.FullName,
                 StudentNumber = r.User.StudentNumber,
             })
             .SingleOrDefaultAsync(cancellationToken);
 
+        if (target is null)
+        {
+            var belongsToAnotherEvent = await db
+                .Registrations.AsNoTracking()
+                .AnyAsync(r => r.CheckInToken == token && r.EventId != eventId, cancellationToken);
+            return belongsToAnotherEvent
+                ? await RejectAsync("wrong-event", "This ticket belongs to a different event.")
+                : await RejectAsync("unknown", "This code does not match a confirmed registration for this event.");
+        }
+
+        if (target.Status != RegistrationStatus.Confirmed)
+        {
+            return await RejectAsync("cancelled", "This registration has been cancelled.");
+        }
+
+        string jsonStatus;
+        string resultMessage;
+        string? attendeeName = null;
+        string? studentNumber = null;
+        string? checkedInAtLabel = null;
+
+        if (target.AttendanceStatus == AttendanceStatus.Present)
+        {
+            jsonStatus = "duplicate";
+            checkedInAtLabel = FormatCheckedInAtLabel(target.CheckedInAtUtc);
+            resultMessage = checkedInAtLabel is null
+                ? "This registration is already checked in."
+                : $"This registration is already checked in at {checkedInAtLabel}.";
+            attendeeName = target.AttendeeName;
+            studentNumber = target.StudentNumber;
+            if (!wantsJson)
+            {
+                TempData["InfoMessage"] = resultMessage;
+            }
+
+            return wantsJson
+                ? await CheckInJsonResultAsync(
+                    events,
+                    jsonStatus,
+                    resultMessage,
+                    token,
+                    attendeeName,
+                    studentNumber,
+                    checkedInAtLabel,
+                    reason: null,
+                    cancellationToken
+                )
+                : RedirectToAction(nameof(Scan), new { eventId });
+        }
+
         var maxStartUtc =
             now <= DateTime.MaxValue - AttendanceWindow.EarlyCheckInLeadTime
                 ? now + AttendanceWindow.EarlyCheckInLeadTime
                 : DateTime.MaxValue;
+        var minEndUtc =
+            now >= DateTime.MinValue + AttendanceWindow.PostEndGracePeriod
+                ? now - AttendanceWindow.PostEndGracePeriod
+                : DateTime.MinValue;
 
         // Make the eligibility check and write one database operation, including on simultaneous scans.
-        var updated = await registrations
-            .Where(r =>
-                r.AttendanceStatus != AttendanceStatus.Present
+        var updated = await db
+            .Registrations.Where(r =>
+                r.EventId == eventId
+                && r.CheckInToken == token
+                && r.Status == RegistrationStatus.Confirmed
+                && r.AttendanceStatus != AttendanceStatus.Present
                 && r.Event.StartDateUtc <= maxStartUtc
-                && r.Event.EndDateUtc > now
+                && r.Event.EndDateUtc > minEndUtc
             )
             .ExecuteUpdateAsync(
                 setters =>
@@ -232,69 +323,67 @@ public sealed class AttendanceController(
                 cancellationToken
             );
 
-        string jsonStatus;
-        string resultMessage;
-        string? attendeeName = null;
-        string? studentNumber = null;
-
         if (updated > 0)
         {
             liveUpdates.NotifyOrganizationsChanged();
             liveUpdates.NotifyAdminChanged();
-            if (target is not null)
-            {
-                liveUpdates.NotifyUserChanged(target.UserId);
-            }
+            liveUpdates.NotifyUserChanged(target.UserId);
 
             jsonStatus = "success";
             resultMessage = "Attendance recorded.";
-            attendeeName = target?.AttendeeName;
-            studentNumber = target?.StudentNumber;
+            attendeeName = target.AttendeeName;
+            studentNumber = target.StudentNumber;
             if (!wantsJson)
             {
                 TempData["SuccessMessage"] = resultMessage;
             }
         }
-        else if (
-            target?.AttendanceStatus == AttendanceStatus.Present
-            || await registrations
-                .AsNoTracking()
-                .AnyAsync(r => r.AttendanceStatus == AttendanceStatus.Present, cancellationToken)
-        )
+        else
         {
+            var nowPresent = await db
+                .Registrations.AsNoTracking()
+                .Where(r =>
+                    r.EventId == eventId
+                    && r.CheckInToken == token
+                    && r.Status == RegistrationStatus.Confirmed
+                    && r.AttendanceStatus == AttendanceStatus.Present
+                )
+                .Select(r => new { r.CheckedInAtUtc })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (nowPresent is null)
+            {
+                return await RejectAsync(
+                    "unknown",
+                    "This code does not match a confirmed registration for this event."
+                );
+            }
+
             jsonStatus = "duplicate";
-            resultMessage = "This registration is already checked in.";
-            attendeeName = target?.AttendeeName;
-            studentNumber = target?.StudentNumber;
+            checkedInAtLabel = FormatCheckedInAtLabel(nowPresent.CheckedInAtUtc);
+            resultMessage = checkedInAtLabel is null
+                ? "This registration is already checked in."
+                : $"This registration is already checked in at {checkedInAtLabel}.";
+            attendeeName = target.AttendeeName;
+            studentNumber = target.StudentNumber;
             if (!wantsJson)
             {
                 TempData["InfoMessage"] = resultMessage;
             }
         }
-        else
-        {
-            jsonStatus = "error";
-            resultMessage = "This token does not match a confirmed registration for this event.";
-            if (!wantsJson)
-            {
-                TempData["ErrorMessage"] = resultMessage;
-            }
-        }
 
-        if (wantsJson)
-        {
-            return await CheckInJsonResultAsync(
+        return wantsJson
+            ? await CheckInJsonResultAsync(
                 events,
                 jsonStatus,
                 resultMessage,
                 token,
                 attendeeName,
                 studentNumber,
+                checkedInAtLabel,
+                reason: null,
                 cancellationToken
-            );
-        }
-
-        return RedirectToAction(nameof(Scan), new { eventId });
+            )
+            : RedirectToAction(nameof(Scan), new { eventId });
     }
 
     private async Task<JsonResult> CheckInJsonResultAsync(
@@ -304,6 +393,8 @@ public sealed class AttendanceController(
         string? token,
         string? attendeeName,
         string? studentNumber,
+        string? checkedInAtLabel,
+        string? reason,
         CancellationToken cancellationToken
     )
     {
@@ -331,6 +422,8 @@ public sealed class AttendanceController(
                 token,
                 attendeeName,
                 studentNumber,
+                checkedInAtLabel,
+                reason,
                 confirmedCount,
                 presentCount,
                 remainingCount,
@@ -342,6 +435,22 @@ public sealed class AttendanceController(
     private bool TryGetUserId(out int userId) =>
         int.TryParse(users.GetUserId(User), NumberStyles.Integer, CultureInfo.InvariantCulture, out userId);
 
+    private static bool IsValidCheckInToken(string? token) =>
+        !string.IsNullOrEmpty(token)
+        && token.Length <= 64
+        && token.All(character => character is >= 'A' and <= 'Z' or >= '0' and <= '9');
+
+    private static string? FormatCheckedInAtLabel(DateTime? checkedInAtUtc)
+    {
+        if (checkedInAtUtc is not { } utc)
+        {
+            return null;
+        }
+
+        var local = PhilippineTime.ToLocal(utc);
+        return $"{local.ToString("h:mm tt", CultureInfo.InvariantCulture)} PHT";
+    }
+
     private IQueryable<Event> AccessibleEvents(int userId) =>
         db
             .Events.AsNoTracking()
@@ -350,6 +459,10 @@ public sealed class AttendanceController(
                 && e.Organization.Status == OrganizationStatus.Verified
                 && db.Users.Any(u => u.Id == userId && u.OrganizationId == e.OrganizationId)
             );
+
+    /// <summary>Approved, verified, organizer-owned events that support camera/code check-in (not online).</summary>
+    private IQueryable<Event> CheckInEvents(int userId) =>
+        AccessibleEvents(userId).Where(e => e.EventType != EventType.Online);
 
     // The fixed Version 4-L symbol fits all issued ASCII tokens, including the longer seeded tokens.
     private static class TicketQr

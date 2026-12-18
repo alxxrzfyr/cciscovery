@@ -8,6 +8,9 @@ using CCIScovery.Web.Models.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace CCIScovery.Tests.Integration;
 
@@ -31,7 +34,7 @@ public sealed partial class DemoSeederTests : IDisposable
         }
     }
 
-    [GeneratedRegex("^[A-HJ-NP-Z2-9]{6}$")]
+    [GeneratedRegex("^[A-HJKM-NP-Z2-9]{6}$")]
     private static partial Regex CheckInTokenPattern();
 
     [TestCase("AWSCC", DemoDataSeeder.OrganizerEmail)]
@@ -176,6 +179,136 @@ public sealed partial class DemoSeederTests : IDisposable
     }
 
     [Test]
+    public async Task Reseeding_redates_only_the_two_today_events_without_duplicating_or_touching_other_events()
+    {
+        using var factory = new CCIScoveryWebApplicationFactory();
+        int initialRegistrationCount;
+        string originalToken;
+        int todayEventId;
+        int decoyEventId;
+        DateTime decoyStartUtc;
+        DateTime decoyEndUtc;
+        var weeklyStartUtc = new DateTime(2030, 1, 15, 1, 0, 0, DateTimeKind.Utc);
+        var weeklyEndUtc = new DateTime(2030, 1, 15, 3, 0, 0, DateTimeKind.Utc);
+        var weeklyDeadlineUtc = new DateTime(2030, 1, 14, 23, 30, 0, DateTimeKind.Utc);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var stale = await db
+                .Events.Where(e => e.Title == "AWS Cloud Live Check-In Jam" || e.Title == "GDG Evening Dev Mixer")
+                .ToListAsync();
+            Assert.That(stale.Count, Is.EqualTo(2));
+            var staleOrgId = stale.Single(s => s.Title == "AWS Cloud Live Check-In Jam").OrganizationId;
+            foreach (var evt in stale)
+            {
+                evt.StartDateUtc = DateTime.UtcNow.AddDays(-9);
+                evt.EndDateUtc = DateTime.UtcNow.AddDays(-8);
+                evt.RegistrationDeadlineUtc = DateTime.UtcNow.AddDays(-10);
+            }
+
+            var weekly = await db.Events.SingleAsync(e => e.Title == "Build with AI Workshop");
+            weekly.StartDateUtc = weeklyStartUtc;
+            weekly.EndDateUtc = weeklyEndUtc;
+            weekly.RegistrationDeadlineUtc = weeklyDeadlineUtc;
+
+            var gdgOrg = await db.Organizations.SingleAsync(o => o.ShortCode == "GDG");
+            var gdgOrganizer = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.GdgOrganizerEmail);
+            var decoy = new Event
+            {
+                OrganizationId = gdgOrg.OrganizationId,
+                CreatedByUserId = gdgOrganizer.Id,
+                Title = "AWS Cloud Live Check-In Jam",
+                Description = "A separate event that merely shares the demo event title.",
+                Category = EventCategory.Workshop,
+                EventType = EventType.OnSite,
+                StartDateUtc = new DateTime(2020, 1, 1, 1, 0, 0, DateTimeKind.Utc),
+                EndDateUtc = new DateTime(2020, 1, 1, 3, 0, 0, DateTimeKind.Utc),
+                RegistrationDeadlineUtc = new DateTime(2019, 12, 31, 23, 0, 0, DateTimeKind.Utc),
+                Venue = "Separate Decoy Venue",
+                Capacity = 10,
+                Status = EventStatus.Approved,
+            };
+            db.Events.Add(decoy);
+            await db.SaveChangesAsync();
+            decoyEventId = decoy.EventId;
+            decoyStartUtc = decoy.StartDateUtc;
+            decoyEndUtc = decoy.EndDateUtc;
+            initialRegistrationCount = await db.Registrations.CountAsync();
+            originalToken = await db
+                .Registrations.Where(r => r.Event.Title == "AWS Cloud Live Check-In Jam")
+                .Select(r => r.CheckInToken)
+                .SingleAsync();
+            todayEventId = await db
+                .Events.Where(e =>
+                    e.Title == "AWS Cloud Live Check-In Jam"
+                    && e.OrganizationId == staleOrgId
+                    && e.EventId != decoyEventId
+                )
+                .Select(e => e.EventId)
+                .SingleAsync();
+        }
+
+        await DemoDataSeeder.SeedAsync(factory.Services);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.That(await db.Events.CountAsync(), Is.EqualTo(9));
+            Assert.That(await db.Registrations.CountAsync(), Is.EqualTo(initialRegistrationCount));
+            Assert.That(
+                await db
+                    .Registrations.Where(r => r.Event.Title == "AWS Cloud Live Check-In Jam")
+                    .Select(r => r.CheckInToken)
+                    .SingleAsync(),
+                Is.EqualTo(originalToken)
+            );
+            var evt = await db.Events.AsNoTracking().SingleAsync(e => e.EventId == todayEventId);
+            var now = DateTime.UtcNow;
+            Assert.That(AttendanceWindow.IsOpen(evt.StartDateUtc, evt.EndDateUtc, now), Is.True);
+            Assert.That(
+                PhilippineTime.ToLocal(DateTime.SpecifyKind(evt.StartDateUtc, DateTimeKind.Utc)).Date,
+                Is.EqualTo(PhilippineTime.ToLocal(now).Date)
+            );
+
+            var decoy = await db.Events.AsNoTracking().SingleAsync(e => e.EventId == decoyEventId);
+            Assert.That(decoy.StartDateUtc, Is.EqualTo(decoyStartUtc));
+            Assert.That(decoy.EndDateUtc, Is.EqualTo(decoyEndUtc));
+
+            var weekly = await db.Events.AsNoTracking().SingleAsync(e => e.Title == "Build with AI Workshop");
+            Assert.That(weekly.StartDateUtc, Is.EqualTo(weeklyStartUtc));
+            Assert.That(weekly.EndDateUtc, Is.EqualTo(weeklyEndUtc));
+            Assert.That(weekly.RegistrationDeadlineUtc, Is.EqualTo(weeklyDeadlineUtc));
+        }
+    }
+
+    [Test]
+    public async Task Disabled_demo_seeding_leaves_database_empty()
+    {
+        using var unseeded = CCIScoveryWebApplicationFactory.CreateUnseeded();
+        await using (var scope = unseeded.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.That(await db.Events.CountAsync(), Is.EqualTo(0));
+            Assert.That(await db.Registrations.CountAsync(), Is.EqualTo(0));
+        }
+
+        var initializer = new DatabaseInitializer(
+            unseeded.Services,
+            Options.Create(new DatabaseOptions { SeedDemoData = false }),
+            unseeded.Services.GetRequiredService<IHostEnvironment>(),
+            NullLogger<DatabaseInitializer>.Instance
+        );
+        await initializer.StartAsync(CancellationToken.None);
+
+        using (var scope = unseeded.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.That(await db.Events.CountAsync(), Is.EqualTo(0));
+            Assert.That(await db.Registrations.CountAsync(), Is.EqualTo(0));
+        }
+    }
+
+    [Test]
     public async Task Sample_events_seeder_schedules_weekly_showcase_without_demo_accounts()
     {
         using var unseeded = CCIScoveryWebApplicationFactory.CreateUnseeded();
@@ -195,8 +328,8 @@ public sealed partial class DemoSeederTests : IDisposable
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var events = await db.Events.AsNoTracking().Include(e => e.Organization).ToListAsync();
 
-        Assert.That(events.Count, Is.EqualTo(6));
-        Assert.That(events.Count(e => e.Status == EventStatus.Approved), Is.EqualTo(5));
+        Assert.That(events.Count, Is.EqualTo(8));
+        Assert.That(events.Count(e => e.Status == EventStatus.Approved), Is.EqualTo(7));
         Assert.That(events.Count(e => e.Status == EventStatus.PendingApproval), Is.EqualTo(1));
 
         foreach (var evt in events)

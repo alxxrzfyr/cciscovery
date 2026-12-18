@@ -278,7 +278,8 @@ public sealed class OrganizationsController(
                         e.StartDateUtc,
                         e.Capacity,
                         e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
-                        e.ReturnReason
+                        e.ReturnReason,
+                        e.EventType
                     ))
                     .ToListAsync(cancellationToken);
 
@@ -713,6 +714,7 @@ public sealed class OrganizationsController(
                 e.Status,
                 OrganizationStatus = e.Organization.Status,
                 e.Capacity,
+                e.EventType,
                 ConfirmedCount = e.Registrations.Count(r => r.Status == RegistrationStatus.Confirmed),
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -757,7 +759,8 @@ public sealed class OrganizationsController(
                 page,
                 totalPages,
                 row.Status,
-                row.OrganizationStatus
+                row.OrganizationStatus,
+                row.EventType
             )
         );
     }

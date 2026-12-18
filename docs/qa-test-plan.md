@@ -4,7 +4,7 @@
 >
 > | Area | Coverage & Status | Owner / Reference |
 > | --- | --- | --- |
-> | **Automated NUnit 4 Suite** | **288 tests total** (`58` Unit across 7 files + `230` Integration across 17 files) | [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md) |
+> | **Automated NUnit 4 Suite** | **311 tests total** (`62` Unit across 7 files + `249` Integration across 18 files) | [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md) |
 > | **Manual QA Verification (Inside Docs)** | Live Azure deployment walkthrough across Guest, Student, Organization, and Administrator flows (17 Dec 2026) | Charlotte Almieda (QA) / Xander Rodriguez (Docs Lead) |
 > | **Student Usability Testing** | 5+ CCIS student participants completing the end-to-end journey | Charlotte Almieda (QA) / Xander Rodriguez (Docs Lead) |
 >
@@ -32,7 +32,7 @@ This test plan tracks the **Criteria for Finals** from the CCIScovery project br
 | **Security baseline** | Antiforgery enforced on POST forms, open redirects blocked on login, `https://` validated on venue map links, security headers (`nosniff`, CSP, etc.) present | `AuthAndRbacTests`, `HealthEndpointTests`, `SecurityAndRemediationTests` | Automated (NUnit 4); manual QA (`QA-CH1`) |
 | **Registration lifecycle** | Registering decrements seats left; cancelling frees a seat; students cannot cancel others' registrations or checked-in/ended registrations | `RegistrationsTests`, `EventLifecycleIntegrationTests` | Automated (NUnit 4); manual QA (`QA-CH1`) |
 | **Bookmarks & schedule** | Students toggle bookmarks on approved upcoming events and see overlap conflict warnings on `/Schedule` | `BookmarksTests`, `ScheduleConflictDetectorTests` | Automated (NUnit 4); manual QA (`QA-CH1`) |
-| **QR attendance** | Valid check-in token records `Present` and timestamp; duplicate scans report already checked in; wrong-event, closed-event, or cancelled tokens fail | `AttendanceTests` | Automated (NUnit 4); manual QA (`QA-CH1`) |
+| **QR attendance** | Organizer camera scanner and 6-character code fallback accept confirmed tokens within the check-in window (`2 hours` before start through `EndDateUtc` plus a `5 minute` post-end grace period), record `Present` once, report duplicates with the first check-in time in PHT, and distinguish invalid, wrong-event, cancelled, unknown, early, closed, and manually closed states; organizers can manually close/reopen; online events have no QR/code or scan page | `AttendanceTests`, `AttendanceWindowTests`, `DemoSeederTests` | Automated (NUnit 4); manual QA (`QA-CH1`); real-device camera QA pending |
 | **Approval workflow** | Organization self-registers `Pending` and sees the Pending Administrator Approval screen on `/Organizations/Manage`; Admin verifies (unlocking the full organizer workspace and public org feed) or rejects (`Suspended`); Organizer creates `Draft` and submits `PendingApproval`; Admin approves to `Approved` or returns (`Rejected`) | `OrganizationsTests`, `AdminTests`, `EventLifecycleIntegrationTests`, `OrganizationRegistrationAndFeedTests` | Automated (NUnit 4); manual QA (`QA-CH1`) |
 | **Realtime notifications & live sync** | SSE `/live/stream` pushes live version changes across roles; `/live/notifications` rejects anonymous access and delivers role-scoped, PII-free notifications for Admin, Organization, and Student | `LiveUpdatesTests`, `LiveUpdateTrackerTests` | Automated (NUnit 4) |
 | **Runtime uploads & cloud readiness** | Event posters, organization logos, and student photos validate magic bytes/size, persist via `BlobUploadStore` in Azure Blob Storage (with automatic local disk fallback when unset), and pass cloud startup/configuration checks | `BlobUploadStoreTests`, `PosterUploadTests`, `ProfileTests`, `CloudReadinessTests` | Automated (NUnit 4) |
@@ -72,9 +72,11 @@ Record completion time, friction points, and any failed steps inside this docume
 
 ## Automated suite breakdown & verification commands
 
-The NUnit 4 suite in [`tests/CCIScovery.Tests/`](../tests/CCIScovery.Tests/README.md) contains **288 tests**:
-- **Unit (`58` tests across 7 files):** `AttendanceWindowTests`, `BlobUploadStoreTests`, `EventCapacityCalculatorTests`, `LiveUpdateTrackerTests`, `ModelAndHelperTests`, `PhilippineTimeTests`, `ScheduleConflictDetectorTests`.
-- **Integration (`230` tests across 17 files):** `AdminTests`, `AttendanceTests`, `AuthAndRbacTests`, `BookmarksTests`, `CloudReadinessTests`, `DatabaseConstraintsTests`, `EventDiscoveryTests`, `EventLifecycleIntegrationTests`, `HealthEndpointTests`, `InfoPagesTests`, `LiveUpdatesTests`, `OrganizationRegistrationAndFeedTests`, `OrganizationsTests`, `PosterUploadTests`, `ProfileTests`, `RegistrationsTests`, `SecurityAndRemediationTests`.
+The NUnit 4 suite in [`tests/CCIScovery.Tests/`](../tests/CCIScovery.Tests/README.md) contains **311 tests**:
+- **Unit (`62` tests across 7 files):** `AttendanceWindowTests`, `BlobUploadStoreTests`, `EventCapacityCalculatorTests`, `LiveUpdateTrackerTests`, `ModelAndHelperTests`, `PhilippineTimeTests`, `ScheduleConflictDetectorTests`.
+- **Integration (`249` tests across 18 files):** `AdminTests`, `AttendanceTests`, `AuthAndRbacTests`, `BookmarksTests`, `CloudReadinessTests`, `DatabaseConstraintsTests`, `DemoSeederTests`, `EventDiscoveryTests`, `EventLifecycleIntegrationTests`, `HealthEndpointTests`, `InfoPagesTests`, `LiveUpdatesTests`, `OrganizationRegistrationAndFeedTests`, `OrganizationsTests`, `PosterUploadTests`, `ProfileTests`, `RegistrationsTests`, `SecurityAndRemediationTests`.
+
+> **Real-device scanner QA pending:** NUnit verifies the rendered scanner markup, check-in state transitions, manual close/reopen, token handling, and role isolation, but not browser camera permissions, multi-camera switching, HTTPS tunnel behavior on physical phones/tablets, or touch ergonomics. Perform manual HTTPS camera QA on real phone/tablet/laptop browsers before marking the camera scanner device-verified.
 
 Run all 5 standing checks before marking any QA or polish task ready for review:
 

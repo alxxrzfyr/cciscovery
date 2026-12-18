@@ -88,20 +88,28 @@
         <div class="cci-evpass-perf" aria-hidden="true"></div>
 
         <section class="cci-evpass-stub" aria-labelledby="evpass-code-title">
-            <h3 id="evpass-code-title" class="cci-evpass-stub-title">Show at check-in</h3>
-            @if (Model.QrSvgOrDataUri is { } qr)
+            @if (Model.SupportsCheckIn)
             {
-                <div class="cci-evpass-qr">
-                    <img src="@qr" width="220" height="220" alt="QR code for your check-in code" class="cci-evpass-qr-image" />
+                <h3 id="evpass-code-title" class="cci-evpass-stub-title">Show at check-in</h3>
+                @if (Model.QrSvgOrDataUri is { } qr)
+                {
+                    <div class="cci-evpass-qr">
+                        <img src="@qr" width="220" height="220" alt="QR code for your check-in code" class="cci-evpass-qr-image" />
+                    </div>
+                }
+
+                <div class="cci-evpass-code">
+                    <span class="cci-evpass-code-label">Manual entry code</span>
+                    <div class="cci-evpass-code-value" data-token-length="@(Model.CheckInToken.Length <= 8 ? "short" : "long")"><code>@Model.CheckInToken</code></div>
+                    <button type="button" class="btn btn-cci-gold cci-evpass-copy" data-copy-token="@Model.CheckInToken" aria-describedby="evpass-code-title">Copy code</button>
+                    <span class="visually-hidden" aria-live="polite" data-copy-status></span>
                 </div>
             }
-
-            <div class="cci-evpass-code">
-                <span class="cci-evpass-code-label">Manual entry code</span>
-                <div class="cci-evpass-code-value" data-token-length="@(Model.CheckInToken.Length <= 8 ? "short" : "long")"><code>@Model.CheckInToken</code></div>
-                <button type="button" class="btn btn-cci-gold cci-evpass-copy" data-copy-token="@Model.CheckInToken" aria-describedby="evpass-code-title">Copy code</button>
-                <span class="visually-hidden" aria-live="polite" data-copy-status></span>
-            </div>
+            else
+            {
+                <h3 id="evpass-code-title" class="cci-evpass-stub-title">Online event</h3>
+                <p class="cci-evpass-online-note">No check-in QR code or code is needed for online events.</p>
+            }
         </section>
     </article>
 </div>

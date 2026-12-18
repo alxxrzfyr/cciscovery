@@ -337,7 +337,7 @@ else
                                         <button type="submit" class="btn btn-cci-gold">@(item.Status == EventStatus.Rejected ? "Resubmit for approval" : "Submit for approval")</button>
                                     </form>
                                 }
-                                @if (item.Status == EventStatus.Approved && isVerified)
+                                @if (item.Status == EventStatus.Approved && isVerified && AttendanceWindow.SupportsCheckIn(item.EventType))
                                 {
                                     <a class="btn btn-cci-gold" asp-controller="Attendance" asp-action="Scan" asp-route-eventId="@item.EventId">Check in attendees</a>
                                 }

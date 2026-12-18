@@ -12,7 +12,7 @@
 > **Core App Service Variables (Linux uses `__`):**
 > - **Connection string (`SQLAzure`):** `DefaultConnection` (`ConnectionStrings__DefaultConnection`)
 > - **Startup & Bootstrap:** `Database__AutoMigrate=true`, `Database__SeedOrganizations=true`, `Database__BootstrapAdminEmail`, `Database__BootstrapAdminPassword`, `Database__BootstrapAdminFullName`
-> - **Optional Showcase Events:** `Database__SeedSampleEvents=true` (seeds 6 sample events on empty DB using bootstrap admin)
+> - **Optional Showcase Events:** `Database__SeedSampleEvents=true` (seeds 8 sample events (including 2 re-dated today check-in events) using bootstrap admin)
 > - **Uploads & Hosting:** `Uploads__BlobConnectionString`, `Uploads__BlobContainer=uploads`, `Logging__DisableFileSink=true`, `AllowedHosts=<your-app-name>.azurewebsites.net`
 > - **Never set in Production:** Keep `Database__SeedDemoData` unset/`false` (`DatabaseInitializer` refuses demo passwords outside `Development`/`Testing`).
 >
@@ -118,7 +118,7 @@ Under **Azure for Students**, Blob Storage includes a **12-month Free Tier**: **
 | --- | --- | --- |
 | `Database__AutoMigrate` | `true` | Automatically applies EF Core migrations to Azure SQL on startup |
 | `Database__SeedOrganizations` | `true` | Populates the 8 canonical PUP CCIS organizations (`AWSCC`, `GDG`, `ASCII`, `IBITS`, `TPG`, `MCC`, `JBECP`, `CNCP`) without demo passwords |
-| `Database__SeedSampleEvents` | `true` *(optional)* | Seeds 6 PUP CCIS showcase events (5 approved + 1 pending review) on an empty database using your bootstrap Administrator account (no demo credentials) |
+| `Database__SeedSampleEvents` | `true` *(optional)* | Seeds 8 PUP CCIS showcase events (7 approved including 2 today check-in events that re-date on startup + 1 pending review) using your bootstrap Administrator account (no demo credentials) |
 | `Database__BootstrapAdminEmail` | `<your-admin-email>` | Creates your initial `Administrator` account on first boot |
 | `Database__BootstrapAdminPassword` | `<strong-password>` | Initial password (min 8 chars, upper, lower, digit, symbol) |
 | `Database__BootstrapAdminFullName` | `CCIScovery Administrator` | Display name for the initial Administrator account |

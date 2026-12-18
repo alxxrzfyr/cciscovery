@@ -83,7 +83,8 @@ public sealed record EventParticipantsViewModel(
     int Page = 1,
     int TotalPages = 1,
     EventStatus EventStatus = EventStatus.Draft,
-    OrganizationStatus OrganizationStatus = OrganizationStatus.Pending
+    OrganizationStatus OrganizationStatus = OrganizationStatus.Pending,
+    EventType EventType = EventType.OnSite
 );
 
 public sealed class OrganizationProfileInputModel

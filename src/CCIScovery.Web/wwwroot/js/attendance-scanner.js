@@ -3,11 +3,13 @@
 
   const FRAME_INTERVAL_MS = 85;
   const COOLDOWN_MS = 3000;
+  const RESULT_PAUSE_MS = 1200;
   const FLASH_DURATION_MS = 900;
   const ROI_SCALE = 0.75;
   const ROI_CANVAS_SIZE = 440;
   const MAX_FEED_ITEMS = 10;
   const MAX_COOLDOWN_ENTRIES = 64;
+  const CAMERA_STORAGE_KEY = "cciscovery.scanner.cameraId";
 
   const init = () => {
     const root = document.querySelector("[data-qr-scanner]");
@@ -23,11 +25,12 @@
     const toggleBtn = root.querySelector("[data-scanner-toggle]");
     const toggleLabel = root.querySelector("[data-scanner-toggle-label]");
     const statusBadge = root.querySelector("[data-scanner-status]");
-    const cameraSelect = root.querySelector("[data-scanner-camera]");
+    const switchCameraBtn = root.querySelector("[data-scanner-switch-camera]");
     const mirrorBtn = root.querySelector("[data-scanner-mirror]");
     const torchBtn = root.querySelector("[data-scanner-torch]");
     const soundBtn = root.querySelector("[data-scanner-sound]");
     const feedback = root.querySelector("[data-scanner-feedback]");
+    const tokenInput = document.querySelector("[data-code-input]");
 
     const form = document.querySelector(".cci-scan-form");
     const summaryEl = document.querySelector("[data-scan-summary]");
@@ -44,6 +47,10 @@
       !(toggleBtn instanceof HTMLButtonElement) ||
       !(form instanceof HTMLFormElement)
     ) {
+      return;
+    }
+
+    if (root.dataset.scannerDisabled === "true" || toggleBtn.disabled) {
       return;
     }
 
@@ -69,10 +76,30 @@
     let frameCounter = 0;
     let flashTimer = 0;
     let selectedDeviceId = "";
+    try {
+      selectedDeviceId = window.sessionStorage.getItem(CAMERA_STORAGE_KEY) || "";
+    } catch {
+      selectedDeviceId = "";
+    }
+    let availableCameras = [];
+    let resumeScanAt = 0;
     let isMirrored = false;
     let torchEnabled = false;
     let soundEnabled = true;
     let audioCtx = null;
+
+    const rememberCameraId = (deviceId) => {
+      selectedDeviceId = deviceId || "";
+      try {
+        if (selectedDeviceId) {
+          window.sessionStorage.setItem(CAMERA_STORAGE_KEY, selectedDeviceId);
+        } else {
+          window.sessionStorage.removeItem(CAMERA_STORAGE_KEY);
+        }
+      } catch {
+        // Session storage may be unavailable in private browsing; keep the in-memory choice.
+      }
+    };
 
     const recentCodes = new Map();
 
@@ -408,7 +435,29 @@
       }
     };
 
-    const submitScannedToken = async (rawToken) => {
+    const rejectionHeadline = (reason) => {
+      switch (reason) {
+        case "invalid":
+          return "Invalid check-in code";
+        case "wrong-event":
+          return "Wrong event ticket";
+        case "cancelled":
+          return "Registration cancelled";
+        case "unknown":
+          return "Unknown check-in code";
+        case "window-closed":
+          return "Check-in closed";
+        case "window-not-open":
+          return "Check-in not open yet";
+        case "manually-closed":
+          return "Check-in closed by organizer";
+        default:
+          return "Ticket not accepted";
+      }
+    };
+
+    const submitScannedToken = async (rawToken, options = {}) => {
+      const isManual = options.manual === true;
       const token = rawToken.trim().toUpperCase();
       if (!token) {
         return;
@@ -417,6 +466,7 @@
       const nowMs = Date.now();
       const cooldownKey = token.slice(0, 64);
       const previousScan = recentCodes.get(cooldownKey);
+      // Camera scans and typed codes share the same cooldown so rapid double input cannot double-submit.
       if (previousScan !== undefined && nowMs - previousScan < COOLDOWN_MS) {
         return;
       }
@@ -528,6 +578,7 @@
         playChime(status);
         updateProgress(payload);
         appendFeedItem(status, payload, token);
+        resumeScanAt = Date.now() + (status === "error" ? 600 : RESULT_PAUSE_MS);
 
         const headline =
           status === "success"
@@ -538,15 +589,35 @@
               ? payload.attendeeName
                 ? `Already checked in: ${payload.attendeeName}`
                 : "Already checked in"
-              : "Ticket not accepted";
+              : rejectionHeadline(payload.reason);
 
         const detail =
           status === "error"
             ? payload.message || "This token does not match a confirmed registration for this event."
-            : [payload.studentNumber, payload.token || token, payload.message].filter(Boolean).join(" · ");
+            : status === "duplicate"
+              ? [
+                  payload.checkedInAtLabel
+                    ? `Already checked in at ${payload.checkedInAtLabel}`
+                    : payload.message,
+                  payload.studentNumber,
+                  payload.token || token,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : [payload.studentNumber, payload.token || token, payload.message].filter(Boolean).join(" · ");
+
+        if (isManual && tokenInput instanceof HTMLInputElement) {
+          if (status === "error") {
+            tokenInput.select();
+          } else {
+            tokenInput.value = "";
+            tokenInput.focus();
+          }
+        }
 
         showFeedback(status, headline, detail);
       } catch {
+        resumeScanAt = Date.now() + 600;
         flashStage("error");
         playChime("error");
         showFeedback(
@@ -566,6 +637,7 @@
 
       if (
         !document.hidden &&
+        Date.now() >= resumeScanAt &&
         !isSubmitting &&
         !isDecoding &&
         video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
@@ -604,35 +676,41 @@
     };
 
     const populateCameras = async () => {
-      if (!(cameraSelect instanceof HTMLSelectElement) || !navigator.mediaDevices?.enumerateDevices) {
+      if (!navigator.mediaDevices?.enumerateDevices) {
+        availableCameras = [];
+        if (switchCameraBtn instanceof HTMLButtonElement) {
+          switchCameraBtn.hidden = true;
+        }
         return;
       }
 
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
-        const cameras = devices.filter((d) => d.kind === "videoinput");
-        cameraSelect.replaceChildren();
-
-        if (cameras.length <= 1) {
-          cameraSelect.hidden = true;
+        availableCameras = devices.filter((device) => device.kind === "videoinput");
+        if (availableCameras.length <= 1) {
+          availableCameras = [];
+          if (switchCameraBtn instanceof HTMLButtonElement) {
+            switchCameraBtn.hidden = true;
+          }
           return;
         }
 
-        const activeDeviceId = activeStream?.getVideoTracks?.()[0]?.getSettings?.()?.deviceId || selectedDeviceId;
+        const activeDeviceId =
+          activeStream?.getVideoTracks?.()[0]?.getSettings?.()?.deviceId || selectedDeviceId;
+        if (selectedDeviceId && !availableCameras.some((camera) => camera.deviceId === selectedDeviceId)) {
+          rememberCameraId(activeDeviceId);
+        } else if (!selectedDeviceId && activeDeviceId) {
+          rememberCameraId(activeDeviceId);
+        }
 
-        cameras.forEach((cam, index) => {
-          const option = document.createElement("option");
-          option.value = cam.deviceId;
-          option.textContent = cam.label || `Camera ${index + 1}`;
-          if (activeDeviceId && cam.deviceId === activeDeviceId) {
-            option.selected = true;
-          }
-          cameraSelect.appendChild(option);
-        });
-
-        cameraSelect.hidden = false;
+        if (switchCameraBtn instanceof HTMLButtonElement) {
+          switchCameraBtn.hidden = false;
+        }
       } catch {
-        cameraSelect.hidden = true;
+        availableCameras = [];
+        if (switchCameraBtn instanceof HTMLButtonElement) {
+          switchCameraBtn.hidden = true;
+        }
       }
     };
 
@@ -677,10 +755,6 @@
         torchBtn.hidden = true;
         torchBtn.setAttribute("aria-pressed", "false");
       }
-      if (cameraSelect instanceof HTMLSelectElement) {
-        cameraSelect.disabled = false;
-        cameraSelect.hidden = true;
-      }
       setStatus("Ready", "idle");
       setOverlay(
         true,
@@ -690,32 +764,52 @@
     };
 
     const openMediaStream = async () => {
-      const preferredVideo = selectedDeviceId
-        ? {
-            deviceId: { exact: selectedDeviceId },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          }
-        : {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          };
+      const resolution = { width: { ideal: 1280 }, height: { ideal: 720 } };
+      const open = (video) =>
+        navigator.mediaDevices.getUserMedia({
+          video,
+          audio: false,
+        });
+      const errorName = (err) =>
+        err && typeof err === "object" && "name" in err ? String(err.name) : "";
+      const mustStop = (name) =>
+        name === "NotAllowedError" ||
+        name === "PermissionDeniedError" ||
+        name === "SecurityError" ||
+        name === "NotReadableError" ||
+        name === "TrackStartError";
 
       try {
-        return await navigator.mediaDevices.getUserMedia({
-          video: preferredVideo,
-          audio: false,
+        // Prefer the rear camera as a preference, never as an exact constraint.
+        return await open({
+          ...(selectedDeviceId
+            ? { deviceId: { exact: selectedDeviceId } }
+            : { facingMode: { ideal: "environment" } }),
+          ...resolution,
         });
       } catch (err) {
-        const name = err && typeof err === "object" && "name" in err ? String(err.name) : "";
-        if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+        const name = errorName(err);
+        if (mustStop(name)) {
           throw err;
         }
-        return navigator.mediaDevices.getUserMedia({
-          video: true,
-          audio: false,
-        });
+
+        if (selectedDeviceId) {
+          // The remembered device may have been unplugged; forget it and retry.
+          rememberCameraId("");
+          try {
+            return await open({ facingMode: { ideal: "environment" }, ...resolution });
+          } catch (retryErr) {
+            if (mustStop(errorName(retryErr))) {
+              throw retryErr;
+            }
+          }
+        }
+
+        try {
+          return await open(true);
+        } catch (fallbackErr) {
+          throw fallbackErr;
+        }
       }
     };
 
@@ -748,7 +842,7 @@
 
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
         const msg =
-          "This browser does not support camera capture. Use a handheld QR reader or enter the code manually below.";
+          "This browser does not support camera capture. Enter the 6-character code instead.";
         setStatus("Unsupported", "error");
         setOverlay(true, msg, false);
         showFeedback("error", "Camera unavailable", msg);
@@ -770,9 +864,6 @@
       setStatus("Starting…", "idle");
       setOverlay(true, "Requesting camera access…", false);
       toggleBtn.disabled = true;
-      if (cameraSelect instanceof HTMLSelectElement) {
-        cameraSelect.disabled = true;
-      }
 
       try {
         const resolvedEngine = await resolveEngine();
@@ -806,6 +897,10 @@
 
         const videoTrack = activeStream.getVideoTracks()[0];
         if (videoTrack) {
+          const activeDeviceId = videoTrack.getSettings?.().deviceId;
+          if (activeDeviceId) {
+            rememberCameraId(activeDeviceId);
+          }
           const boundStream = activeStream;
           videoTrack.addEventListener(
             "ended",
@@ -853,9 +948,6 @@
         if (myGen === startGeneration) {
           isStarting = false;
           toggleBtn.disabled = false;
-          if (cameraSelect instanceof HTMLSelectElement) {
-            cameraSelect.disabled = false;
-          }
         }
       }
     };
@@ -876,9 +968,23 @@
       });
     }
 
-    if (cameraSelect instanceof HTMLSelectElement) {
-      cameraSelect.addEventListener("change", () => {
-        selectedDeviceId = cameraSelect.value;
+    if (switchCameraBtn instanceof HTMLButtonElement) {
+      switchCameraBtn.addEventListener("click", () => {
+        if (isStarting) {
+          return;
+        }
+        if (availableCameras.length <= 1) {
+          void populateCameras();
+          return;
+        }
+        const activeDeviceId =
+          activeStream?.getVideoTracks?.()[0]?.getSettings?.()?.deviceId || selectedDeviceId;
+        const currentIndex = availableCameras.findIndex((camera) => camera.deviceId === activeDeviceId);
+        const nextCamera =
+          currentIndex >= 0
+            ? availableCameras[(currentIndex + 1) % availableCameras.length]
+            : availableCameras[0];
+        rememberCameraId(nextCamera.deviceId);
         if (isScanning) {
           void startCamera();
         }
@@ -924,6 +1030,46 @@
       });
     }
 
+    if (tokenInput instanceof HTMLInputElement) {
+      tokenInput.addEventListener("input", () => {
+        const cleaned = tokenInput.value
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "")
+          .slice(0, 6);
+        if (tokenInput.value !== cleaned) {
+          tokenInput.value = cleaned;
+        }
+      });
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (isSubmitting) {
+        return;
+      }
+      const rawCode = tokenInput instanceof HTMLInputElement ? tokenInput.value.trim().toUpperCase() : "";
+      if (rawCode.length !== 6) {
+        flashStage("error");
+        playChime("error");
+        showFeedback(
+          "error",
+          "Enter a 6-character code",
+          "Type the 6-character code printed on the student's pass (letters and numbers only)."
+        );
+        if (tokenInput instanceof HTMLInputElement) {
+          tokenInput.focus();
+        }
+        return;
+      }
+      void submitScannedToken(rawCode, { manual: true });
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && (activeStream || isScanning || isStarting)) {
+        stopCamera("Camera stopped while this page was hidden. Tap Start camera to resume scanning.");
+      }
+    });
+
     window.addEventListener("pagehide", () => {
       if (activeStream || isScanning || isStarting) {
         stopCamera();
@@ -935,6 +1081,13 @@
         stopCamera();
       }
     });
+
+    if (navigator.mediaDevices?.addEventListener) {
+      navigator.mediaDevices.addEventListener("devicechange", () => {
+        void populateCameras();
+      });
+    }
+    void populateCameras();
   };
 
   if (document.readyState === "loading") {

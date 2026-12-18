@@ -1854,6 +1854,15 @@ h4,
   border-color: rgb(255 204 0 / 42%);
 }
 
+.cci-qr-stage.is-dormant {
+  background: var(--cci-sunken);
+}
+
+.cci-qr-stage.is-dormant .cci-qr-reticle,
+.cci-qr-stage.is-dormant .cci-qr-video {
+  display: none;
+}
+
 .cci-qr-stage.is-success {
   border-color: var(--cci-success-text);
   box-shadow: 0 0 0 3px rgb(143 214 166 / 28%);
