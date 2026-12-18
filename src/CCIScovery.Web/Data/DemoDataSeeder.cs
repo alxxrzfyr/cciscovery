@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
 using Microsoft.AspNetCore.Identity;
@@ -8,19 +8,27 @@ namespace CCIScovery.Web.Data;
 
 /// <summary>
 /// Ensures required RBAC roles always exist and optionally seeds idempotent local-development data
-/// (sample organizations, three demo accounts, and sample events). Demo data is never enabled in Production.
+/// (sample organizations, demo accounts, and weekly sample events). Demo data is never enabled in Production.
 /// </summary>
 public static partial class DemoDataSeeder
 {
     public const string AdminEmail = "admin@cciscovery.local";
     public const string AdminPassword = "Admin@123!";
     public const string OrganizerEmail = "org.awscc@cciscovery.local";
+    public const string GdgOrganizerEmail = "org.gdg@cciscovery.local";
+    public const string AsciiOrganizerEmail = "org.ascii@cciscovery.local";
+    public const string TpgOrganizerEmail = "org.tpg@cciscovery.local";
+    public const string IbitsOrganizerEmail = "org.ibits@cciscovery.local";
+    public const string MccOrganizerEmail = "org.mcc@cciscovery.local";
     public const string OrganizerPassword = "OrgRep@123!";
     public const string StudentEmail = "student@cciscovery.local";
     public const string StudentPassword = "Student@123!";
 
     public const string PendingEventTitle = "MCC Game Dev Night (Pending Review)";
     public const string FullEventTitle = "Code for Campus Mini Hackathon";
+
+    private const string ShowcaseMapUrl =
+        "https://www.google.com/maps/search/?api=1&query=Polytechnic+University+of+the+Philippines+Sta.+Mesa";
 
     /// <summary>Idempotently ensures Student, Organization, and Administrator roles exist in every environment.</summary>
     public static async Task EnsureRolesAsync(IServiceProvider services, CancellationToken cancellationToken = default)
@@ -160,101 +168,19 @@ public static partial class DemoDataSeeder
             cancellationToken
         );
         if (
-            !byCode.TryGetValue("AWSCC", out var awscc)
-            || !byCode.TryGetValue("GDG", out var gdg)
-            || !byCode.TryGetValue("ASCII", out var ascii)
-            || !byCode.TryGetValue("TPG", out var tpg)
-            || !byCode.TryGetValue("IBITS", out var ibits)
-            || !byCode.TryGetValue("MCC", out var mcc)
+            !byCode.ContainsKey("AWSCC")
+            || !byCode.ContainsKey("GDG")
+            || !byCode.ContainsKey("ASCII")
+            || !byCode.ContainsKey("TPG")
+            || !byCode.ContainsKey("IBITS")
+            || !byCode.ContainsKey("MCC")
         )
         {
             return;
         }
 
-        var now = DateTime.UtcNow;
-        const string map =
-            "https://www.google.com/maps/search/?api=1&query=Polytechnic+University+of+the+Philippines+Sta.+Mesa";
-
-        db.Events.AddRange(
-            Evt(
-                awscc,
-                creator,
-                "AWS Cloud Practitioner Study Jam",
-                "Hands-on review session for the AWS Cloud Practitioner exam, with practice questions and a guided console lab.",
-                EventCategory.Workshop,
-                EventType.OnSite,
-                now.AddDays(5),
-                "PUP Main Campus, CCIS Computer Laboratory 1",
-                map,
-                40,
-                EventStatus.Approved
-            ),
-            Evt(
-                gdg,
-                creator,
-                "Build with AI Workshop",
-                "Learn to prototype a small assistant with Google's AI tooling. Bring a laptop and a Google account.",
-                EventCategory.Workshop,
-                EventType.Hybrid,
-                now.AddDays(9),
-                "CCIS Audio-Visual Room and Google Meet",
-                map,
-                60,
-                EventStatus.Approved
-            ),
-            Evt(
-                ascii,
-                creator,
-                "Intro to Competitive Programming",
-                "A beginner seminar covering contest formats, common patterns and how to practice effectively.",
-                EventCategory.Seminar,
-                EventType.OnSite,
-                now.AddDays(12),
-                "PUP Main Campus, CCIS Seminar Room",
-                map,
-                50,
-                EventStatus.Approved
-            ),
-            Evt(
-                tpg,
-                creator,
-                FullEventTitle,
-                "A short build-a-thon where teams ship a campus-themed web app in one afternoon.",
-                EventCategory.Hackathon,
-                EventType.OnSite,
-                now.AddDays(14),
-                "PUP Main Campus, CCIS Innovation Hub",
-                map,
-                50,
-                EventStatus.Approved
-            ),
-            Evt(
-                ibits,
-                creator,
-                "Web Security Tech Talk",
-                "An online talk on the most common web vulnerabilities and how students can avoid them.",
-                EventCategory.TechTalk,
-                EventType.Online,
-                now.AddDays(20),
-                "Google Meet (link sent after registration)",
-                null,
-                100,
-                EventStatus.Approved
-            ),
-            Evt(
-                mcc,
-                creator,
-                PendingEventTitle,
-                "Submitted by the organization and waiting for administrator approval; it must not appear in discovery.",
-                EventCategory.CommunityEvent,
-                EventType.OnSite,
-                now.AddDays(25),
-                "PUP Main Campus, CCIS Lounge",
-                map,
-                30,
-                EventStatus.PendingApproval
-            )
-        );
+        var todayLocal = PhilippineTime.ToLocal(DateTime.UtcNow).Date;
+        db.Events.AddRange(BuildWeeklyShowcaseEvents(todayLocal, byCode, _ => creator, fullEventCapacity: 50));
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -275,22 +201,60 @@ public static partial class DemoDataSeeder
         var organizations = await db.Organizations.ToListAsync(cancellationToken);
         var byCode = organizations.ToDictionary(o => o.ShortCode, StringComparer.OrdinalIgnoreCase);
 
-        var admin = await CreateUserAsync(
-            users,
-            AdminEmail,
-            AdminPassword,
-            "Demo Administrator",
-            AppRoles.Administrator,
-            null
-        );
-        var organizer = await CreateUserAsync(
-            users,
-            OrganizerEmail,
-            OrganizerPassword,
-            "Demo AWSCC Representative",
-            AppRoles.Organization,
-            byCode["AWSCC"].OrganizationId
-        );
+        await CreateUserAsync(users, AdminEmail, AdminPassword, "Demo Administrator", AppRoles.Administrator, null);
+
+        var orgCreators = new Dictionary<string, ApplicationUser>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["AWSCC"] = await CreateUserAsync(
+                users,
+                OrganizerEmail,
+                OrganizerPassword,
+                "Demo AWSCC Representative",
+                AppRoles.Organization,
+                byCode["AWSCC"].OrganizationId
+            ),
+            ["GDG"] = await CreateUserAsync(
+                users,
+                GdgOrganizerEmail,
+                OrganizerPassword,
+                "Demo GDG Representative",
+                AppRoles.Organization,
+                byCode["GDG"].OrganizationId
+            ),
+            ["ASCII"] = await CreateUserAsync(
+                users,
+                AsciiOrganizerEmail,
+                OrganizerPassword,
+                "Demo ASCII Representative",
+                AppRoles.Organization,
+                byCode["ASCII"].OrganizationId
+            ),
+            ["TPG"] = await CreateUserAsync(
+                users,
+                TpgOrganizerEmail,
+                OrganizerPassword,
+                "Demo TPG Representative",
+                AppRoles.Organization,
+                byCode["TPG"].OrganizationId
+            ),
+            ["IBITS"] = await CreateUserAsync(
+                users,
+                IbitsOrganizerEmail,
+                OrganizerPassword,
+                "Demo IBITS Representative",
+                AppRoles.Organization,
+                byCode["IBITS"].OrganizationId
+            ),
+            ["MCC"] = await CreateUserAsync(
+                users,
+                MccOrganizerEmail,
+                OrganizerPassword,
+                "Demo MCC Representative",
+                AppRoles.Organization,
+                byCode["MCC"].OrganizationId
+            ),
+        };
+
         var student = await CreateUserAsync(
             users,
             StudentEmail,
@@ -300,72 +264,161 @@ public static partial class DemoDataSeeder
             null
         );
 
-        var now = DateTime.UtcNow;
-        const string map =
-            "https://www.google.com/maps/search/?api=1&query=Polytechnic+University+of+the+Philippines+Sta.+Mesa";
+        var nowUtc = DateTime.UtcNow;
+        var todayLocal = PhilippineTime.ToLocal(nowUtc).Date;
+        var todayStartUtc = PhtToUtc(todayLocal.AddHours(17));
+        var todayEndUtc = PhtToUtc(todayLocal.AddHours(20));
+        if (todayEndUtc <= nowUtc.AddMinutes(30))
+        {
+            todayStartUtc = nowUtc.AddMinutes(15);
+            todayEndUtc = todayStartUtc.AddHours(3);
+        }
 
-        var events = new[]
+        var events = new List<Event>
         {
             Evt(
                 byCode["AWSCC"],
-                organizer,
-                "AWS Cloud Practitioner Study Jam",
-                "Hands-on review session for the AWS Cloud Practitioner exam, with practice questions and a guided console lab.",
+                orgCreators["AWSCC"],
+                "AWS Cloud Live Check-In Jam",
+                "Live hands-on AWS Cloud check-in session and interactive campus demo for CCIS students.",
                 EventCategory.Workshop,
                 EventType.OnSite,
-                now.AddDays(5),
-                "PUP Main Campus, CCIS Computer Laboratory 1",
-                map,
+                todayStartUtc,
+                todayEndUtc,
+                todayStartUtc,
+                "PUP Main Campus, CCIS Computer Laboratory 2",
+                ShowcaseMapUrl,
                 40,
                 EventStatus.Approved
             ),
             Evt(
                 byCode["GDG"],
-                admin,
+                orgCreators["GDG"],
+                "GDG Evening Dev Mixer",
+                "Evening developer mixer and lightning tech talks hosted by Google Developer Group PUP.",
+                EventCategory.TechTalk,
+                EventType.Hybrid,
+                todayStartUtc,
+                todayEndUtc,
+                todayStartUtc,
+                "CCIS Audio-Visual Room and Google Meet",
+                ShowcaseMapUrl,
+                50,
+                EventStatus.Approved
+            ),
+        };
+        events.AddRange(BuildWeeklyShowcaseEvents(todayLocal, byCode, code => orgCreators[code], fullEventCapacity: 1));
+        db.Events.AddRange(events);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var usedTokens = new HashSet<string>(StringComparer.Ordinal);
+        db.Registrations.AddRange(
+            Reg(student, events.Single(e => e.Title == "AWS Cloud Live Check-In Jam"), usedTokens),
+            Reg(student, events.Single(e => e.Title == "GDG Evening Dev Mixer"), usedTokens),
+            Reg(student, events.Single(e => e.Title == "AWS Cloud Practitioner Study Jam"), usedTokens),
+            Reg(student, events.Single(e => e.Title == FullEventTitle), usedTokens)
+        );
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static DateTime PhtToUtc(DateTime localPht) =>
+        DateTime.SpecifyKind(localPht - PhilippineTime.Offset, DateTimeKind.Utc);
+
+    private static Event[] BuildWeeklyShowcaseEvents(
+        DateTime todayLocal,
+        Dictionary<string, Organization> byCode,
+        Func<string, ApplicationUser> creatorFor,
+        int fullEventCapacity
+    )
+    {
+        var tomorrowStartUtc = PhtToUtc(todayLocal.AddDays(1).AddHours(9));
+        var tomorrowEndUtc = PhtToUtc(todayLocal.AddDays(1).AddHours(11));
+        var tomorrowDeadlineUtc = PhtToUtc(todayLocal.AddDays(1).AddHours(8).AddMinutes(30));
+
+        var day2StartUtc = PhtToUtc(todayLocal.AddDays(2).AddHours(13));
+        var day2EndUtc = PhtToUtc(todayLocal.AddDays(2).AddHours(16));
+
+        var day3StartUtc = PhtToUtc(todayLocal.AddDays(3).AddHours(13));
+        var day3EndUtc = PhtToUtc(todayLocal.AddDays(3).AddHours(17));
+
+        var day4StartUtc = PhtToUtc(todayLocal.AddDays(4).AddHours(18));
+        var day4EndUtc = PhtToUtc(todayLocal.AddDays(4).AddHours(20));
+
+        var day5StartUtc = PhtToUtc(todayLocal.AddDays(5).AddHours(17));
+        var day5EndUtc = PhtToUtc(todayLocal.AddDays(5).AddHours(20));
+
+        return
+        [
+            Evt(
+                byCode["AWSCC"],
+                creatorFor("AWSCC"),
+                "AWS Cloud Practitioner Study Jam",
+                "Hands-on review session for the AWS Cloud Practitioner exam, with practice questions and a guided console lab.",
+                EventCategory.Workshop,
+                EventType.OnSite,
+                tomorrowStartUtc,
+                tomorrowEndUtc,
+                tomorrowDeadlineUtc,
+                "PUP Main Campus, CCIS Computer Laboratory 1",
+                ShowcaseMapUrl,
+                40,
+                EventStatus.Approved
+            ),
+            Evt(
+                byCode["GDG"],
+                creatorFor("GDG"),
                 "Build with AI Workshop",
                 "Learn to prototype a small assistant with Google's AI tooling. Bring a laptop and a Google account.",
                 EventCategory.Workshop,
                 EventType.Hybrid,
-                now.AddDays(9),
+                tomorrowStartUtc,
+                tomorrowEndUtc,
+                tomorrowDeadlineUtc,
                 "CCIS Audio-Visual Room and Google Meet",
-                map,
+                ShowcaseMapUrl,
                 60,
                 EventStatus.Approved
             ),
             Evt(
                 byCode["ASCII"],
-                admin,
+                creatorFor("ASCII"),
                 "Intro to Competitive Programming",
                 "A beginner seminar covering contest formats, common patterns and how to practice effectively.",
                 EventCategory.Seminar,
                 EventType.OnSite,
-                now.AddDays(12),
+                day2StartUtc,
+                day2EndUtc,
+                day2StartUtc.AddHours(-1),
                 "PUP Main Campus, CCIS Seminar Room",
-                map,
+                ShowcaseMapUrl,
                 50,
                 EventStatus.Approved
             ),
             Evt(
                 byCode["TPG"],
-                admin,
+                creatorFor("TPG"),
                 FullEventTitle,
                 "A short build-a-thon where teams ship a campus-themed web app in one afternoon.",
                 EventCategory.Hackathon,
                 EventType.OnSite,
-                now.AddDays(14),
+                day3StartUtc,
+                day3EndUtc,
+                day3StartUtc.AddHours(-1),
                 "PUP Main Campus, CCIS Innovation Hub",
-                map,
-                1,
+                ShowcaseMapUrl,
+                fullEventCapacity,
                 EventStatus.Approved
             ),
             Evt(
                 byCode["IBITS"],
-                admin,
+                creatorFor("IBITS"),
                 "Web Security Tech Talk",
                 "An online talk on the most common web vulnerabilities and how students can avoid them.",
                 EventCategory.TechTalk,
                 EventType.Online,
-                now.AddDays(20),
+                day4StartUtc,
+                day4EndUtc,
+                day4StartUtc.AddHours(-1),
                 "Google Meet (link sent after registration)",
                 null,
                 100,
@@ -373,26 +426,20 @@ public static partial class DemoDataSeeder
             ),
             Evt(
                 byCode["MCC"],
-                admin,
+                creatorFor("MCC"),
                 PendingEventTitle,
                 "Submitted by the organization and waiting for administrator approval; it must not appear in discovery.",
                 EventCategory.CommunityEvent,
                 EventType.OnSite,
-                now.AddDays(25),
+                day5StartUtc,
+                day5EndUtc,
+                day5StartUtc.AddHours(-1),
                 "PUP Main Campus, CCIS Lounge",
-                map,
+                ShowcaseMapUrl,
                 30,
                 EventStatus.PendingApproval
             ),
-        };
-        db.Events.AddRange(events);
-        await db.SaveChangesAsync(cancellationToken);
-
-        db.Registrations.AddRange(
-            Reg(student, events.Single(e => e.Title == "AWS Cloud Practitioner Study Jam")),
-            Reg(student, events.Single(e => e.Title == FullEventTitle))
-        );
-        await db.SaveChangesAsync(cancellationToken);
+        ];
     }
 
     private static Organization Org(string code, string name, OrganizationStatus status) =>
@@ -412,6 +459,8 @@ public static partial class DemoDataSeeder
         EventCategory category,
         EventType type,
         DateTime startUtc,
+        DateTime endUtc,
+        DateTime registrationDeadlineUtc,
         string venue,
         string? mapUrl,
         int capacity,
@@ -426,22 +475,30 @@ public static partial class DemoDataSeeder
             Category = category,
             EventType = type,
             StartDateUtc = startUtc,
-            EndDateUtc = startUtc.AddHours(3),
-            RegistrationDeadlineUtc = startUtc.AddDays(-1),
+            EndDateUtc = endUtc,
+            RegistrationDeadlineUtc = registrationDeadlineUtc,
             Venue = venue,
             VenueMapUrl = type == EventType.Online ? null : mapUrl,
             Capacity = capacity,
             Status = status,
         };
 
-    private static Registration Reg(ApplicationUser user, Event evt) =>
-        new()
+    private static Registration Reg(ApplicationUser user, Event evt, HashSet<string> usedTokens)
+    {
+        string token;
+        do
+        {
+            token = CheckInTokenGenerator.Generate();
+        } while (!usedTokens.Add(token));
+
+        return new Registration
         {
             UserId = user.Id,
             EventId = evt.EventId,
             Status = RegistrationStatus.Confirmed,
-            CheckInToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)),
+            CheckInToken = token,
         };
+    }
 
     private static async Task<ApplicationUser> CreateUserAsync(
         UserManager<ApplicationUser> users,
