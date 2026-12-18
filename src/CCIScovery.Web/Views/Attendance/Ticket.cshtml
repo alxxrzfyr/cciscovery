@@ -98,7 +98,7 @@
 
             <div class="cci-evpass-code">
                 <span class="cci-evpass-code-label">Manual entry code</span>
-                <div class="cci-evpass-code-value"><code>@Model.CheckInToken</code></div>
+                <div class="cci-evpass-code-value" data-token-length="@(Model.CheckInToken.Length <= 8 ? "short" : "long")"><code>@Model.CheckInToken</code></div>
                 <button type="button" class="btn btn-cci-gold cci-evpass-copy" data-copy-token="@Model.CheckInToken" aria-describedby="evpass-code-title">Copy code</button>
                 <span class="visually-hidden" aria-live="polite" data-copy-status></span>
             </div>

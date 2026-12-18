@@ -1,6 +1,5 @@
 using System.Data;
 using System.Globalization;
-using System.Security.Cryptography;
 using CCIScovery.Web.Data;
 using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
@@ -152,7 +151,7 @@ public sealed class RegistrationsController(
                     registration.AttendanceStatus = AttendanceStatus.Pending;
                     registration.CheckedInAtUtc = null;
                     registration.RegisteredAtUtc = now;
-                    registration.CheckInToken = RandomNumberGenerator.GetHexString(32);
+                    registration.CheckInToken = await GenerateUniqueCheckInTokenAsync(cancellationToken);
                     await db.SaveChangesAsync(cancellationToken);
                     await transaction.CommitAsync(cancellationToken);
                     return CreateOutcome.Confirmed;
@@ -278,6 +277,21 @@ public sealed class RegistrationsController(
         }
 
         return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction("Mine", "Registrations");
+    }
+
+    private async Task<string> GenerateUniqueCheckInTokenAsync(CancellationToken cancellationToken)
+    {
+        const int maxAttempts = 8;
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
+        {
+            var token = CheckInTokenGenerator.Generate();
+            if (!await db.Registrations.AsNoTracking().AnyAsync(r => r.CheckInToken == token, cancellationToken))
+            {
+                return token;
+            }
+        }
+
+        throw new InvalidOperationException("Unable to generate a unique check-in token.");
     }
 
     private IActionResult CreateRedirect(int eventId, string? returnUrl) =>
