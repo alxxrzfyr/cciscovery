@@ -1,6 +1,6 @@
 # CCIScovery Documentation
 
-> **At a Glance:** CCIScovery is an ASP.NET Core MVC (`.NET 10 LTS / C# 14`) event discovery and management hub for **PUP CCIS (Sta. Mesa)**. All core features (`DB-C0`, `BE-L1..L5`, `BE-C1..C5`, `FE-A1..A6`) are **complete and merged into `dev`** with **288 passing NUnit 4 tests**. QA results live inside [`qa-test-plan.md`](qa-test-plan.md) with **Xander Rodriguez** as Documentation Lead.
+> **At a Glance:** CCIScovery is an ASP.NET Core MVC (`.NET 10 LTS / C# 14`) event discovery and management hub for **PUP CCIS (Sta. Mesa)**. All core features (`DB-C0`, `BE-L1..L5`, `BE-C1..C5`, `FE-A1..A6`) are **complete and merged into `dev`** with **311 passing NUnit 4 tests**. QA results live inside [`qa-test-plan.md`](qa-test-plan.md) with **Xander Rodriguez** as Documentation Lead.
 
 ---
 
@@ -41,7 +41,7 @@
 ### 4. QA, Testing & Course Mapping
 
 - **[QA Test Plan](qa-test-plan.md):** Criteria for Finals verification matrix, 5-participant student usability test protocol, and automated NUnit 4 test execution.
-- **[Test Suite Guide (`tests/CCIScovery.Tests/README.md`)](../tests/CCIScovery.Tests/README.md):** NUnit 4 conventions (`[TestFixture]`, `[Test]`, `[TestCase]`, `[OneTimeSetUp]`/`[OneTimeTearDown]`), Arrange-Act-Assert unit tests, and SQLite `WebApplicationFactory` integration tests (288 total tests).
+- **[Test Suite Guide (`tests/CCIScovery.Tests/README.md`)](../tests/CCIScovery.Tests/README.md):** NUnit 4 conventions (`[TestFixture]`, `[Test]`, `[TestCase]`, `[OneTimeSetUp]`/`[OneTimeTearDown]`), Arrange-Act-Assert unit tests, and SQLite `WebApplicationFactory` integration tests (311 total tests).
 - **[COMP 019 Concept Mapping](comp019-mapping.md):** Explicit mapping of COMP 019 course concepts (SDLC, MVC, SOLID Principles, Git, QA & NUnit 4 Testing) to concrete repository files and types.
 
 ### 5. Architecture Decision Records (`docs/decisions/`)

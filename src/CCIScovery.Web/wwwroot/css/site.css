@@ -88,6 +88,32 @@ html {
   scroll-padding-top: 5.5rem;
 }
 
+/* Desktop scale: keep the interface balanced on large 100% displays (1440px and up).
+   Browser zoom changes the CSS viewport width, so these steps scale smoothly with zoom. */
+@media (min-width: 1440px) {
+  html {
+    font-size: 100%;
+  }
+}
+
+@media (min-width: 1680px) {
+  html {
+    font-size: 106.25%;
+  }
+}
+
+@media (min-width: 2000px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+
+@media (min-width: 2400px) {
+  html {
+    font-size: 118.75%;
+  }
+}
+
 @media (max-width: 767.98px) {
   html {
     font-size: 80%;
@@ -2056,21 +2082,8 @@ h4,
   gap: 0.25rem;
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--cci-border);
-  border-left-width: 3px;
   border-radius: 0.75rem;
   background: var(--cci-sunken);
-}
-
-.cci-scan-feed-item.is-success {
-  border-left-color: var(--cci-success-text);
-}
-
-.cci-scan-feed-item.is-duplicate {
-  border-left-color: var(--cci-warning-text);
-}
-
-.cci-scan-feed-item.is-error {
-  border-left-color: var(--cci-danger-text);
 }
 
 .cci-scan-feed-top {
@@ -2171,5 +2184,118 @@ h4,
     inset-block-start: 50%;
     transform: translateY(-50%);
     opacity: 0.65;
+  }
+}
+
+/* ---------- Attendance scanner: formal, structured presentation (visual only) ---------- */
+.cci-scan-head h1 {
+  letter-spacing: -0.03em;
+}
+
+.cci-qr-scanner,
+.cci-scan-head ~ .row .cci-card {
+  border-color: rgb(255 255 255 / 10%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 3%) inset, 0 12px 32px rgb(0 0 0 / 22%);
+}
+
+.cci-qr-scanner .cci-qr-head {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--cci-border);
+}
+
+.cci-qr-scanner h2,
+.cci-scan-head ~ .row .cci-card > h2 {
+  letter-spacing: -0.015em;
+}
+
+.cci-qr-status {
+  padding: 0.25rem 0.65rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cci-qr-status::before {
+  content: "";
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cci-qr-stage {
+  border-radius: 0.875rem;
+  border-color: rgb(255 255 255 / 12%);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / 4%), transparent 60%),
+    #0b0b0c;
+}
+
+.cci-qr-overlay {
+  gap: 0.875rem;
+}
+
+.cci-qr-overlay-icon {
+  padding: 0.625rem;
+  box-sizing: content-box;
+  border: 1px solid rgb(255 204 0 / 28%);
+  border-radius: 0.875rem;
+  background: rgb(255 204 0 / 8%);
+}
+
+.cci-qr-toolbar {
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--cci-border);
+}
+
+.cci-qr-toolbar .cci-qr-tool {
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
+
+.cci-token-input {
+  letter-spacing: 0.18em;
+  font-weight: 600;
+}
+
+.cci-scan-stat {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.cci-scan-stat-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Very wide desktops and zoomed-out views: let page content use more of the width. */
+@media (min-width: 2000px) {
+  .cci-discover,
+  .cci-shell-app .cci-discover,
+  .cci-app-content {
+    max-inline-size: 104rem;
+  }
+
+  .cci-home-main > .cci-discover {
+    inline-size: min(100% - 2rem, 104rem);
+  }
+
+  .cci-student-shell:has(.cci-board-page) .cci-app-content {
+    max-inline-size: 108rem;
+  }
+}
+/* Public pages sit in Bootstrap's .container, which stops at 1320px. Let it follow the wider content caps on large desktops. */
+@media (min-width: 1440px) {
+  .cci-shell-public main.container {
+    max-width: min(100% - 3rem, 88rem);
+  }
+}
+
+@media (min-width: 2000px) {
+  .cci-shell-public main.container {
+    max-width: min(100% - 3rem, 104rem);
   }
 }

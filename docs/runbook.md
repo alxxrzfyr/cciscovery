@@ -7,7 +7,7 @@
 > | **Local URLs** | `http://localhost:5233` (HTTP) · `https://localhost:7240` (HTTPS) · `http://localhost:5233/health` (Health) |
 > | **Database** | `MSSQLLocalDB` (`CCIScoveryDb`) locally; relational SQLite in `Testing` |
 > | **Uploads (Local)** | `wwwroot/uploads/posters` & `App_Data/profiles` (auto-used when `Uploads:BlobConnectionString` is empty) |
-> | **Test Suite** | **288 NUnit 4 tests** (`58` Unit across 7 files + `230` Integration across 17 files) |
+> | **Test Suite** | **311 NUnit 4 tests** (`62` Unit across 7 files + `249` Integration across 18 files) |
 > | **Cloud Hosting** | Azure App Service + Azure SQL + Azure Blob Storage (Free Tier LRS Hot) → [`azure-deployment.md`](azure-deployment.md) |
 >
 > **Quick-Start Commands (PowerShell from `cciscovery/`):**
@@ -97,7 +97,7 @@ dotnet csharpier check .
 # 3. Strict Release build (warnings treated as errors + .NET analyzers)
 dotnet build CCIScovery.sln --configuration Release /warnaserror
 
-# 4. Full NUnit 4 suite (58 Unit + 230 Integration = 288 tests; relational SQLite with FK & UNIQUE enforcement)
+# 4. Full NUnit 4 suite (62 Unit + 249 Integration = 311 tests; relational SQLite with FK & UNIQUE enforcement)
 dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal
 
 # 5. Documentation, link, stub, and CI hygiene check
@@ -107,9 +107,9 @@ node scripts/verify-docs.mjs
 A pass means:
 - `csharpier check` exits `0` with zero unformatted `.cs` files.
 - `dotnet build` reports `0 Warning(s)` and `0 Error(s)`.
-- `dotnet test` passes all **288** tests:
-  - **7 Unit suites (58 tests):** `AttendanceWindowTests`, `BlobUploadStoreTests`, `EventCapacityCalculatorTests`, `LiveUpdateTrackerTests`, `ModelAndHelperTests`, `PhilippineTimeTests`, `ScheduleConflictDetectorTests`.
-  - **17 Integration suites (220 tests):** `AdminTests`, `AttendanceTests`, `AuthAndRbacTests`, `BookmarksTests`, `CloudReadinessTests`, `DatabaseConstraintsTests`, `EventDiscoveryTests`, `EventLifecycleIntegrationTests`, `HealthEndpointTests`, `InfoPagesTests`, `LiveUpdatesTests`, `OrganizationRegistrationAndFeedTests`, `OrganizationsTests`, `PosterUploadTests`, `ProfileTests`, `RegistrationsTests`, `SecurityAndRemediationTests`.
+- `dotnet test` passes all **311** tests:
+  - **7 Unit suites (62 tests):** `AttendanceWindowTests`, `BlobUploadStoreTests`, `EventCapacityCalculatorTests`, `LiveUpdateTrackerTests`, `ModelAndHelperTests`, `PhilippineTimeTests`, `ScheduleConflictDetectorTests`.
+  - **18 Integration suites (249 tests):** `AdminTests`, `DemoSeederTests`, `AttendanceTests`, `AuthAndRbacTests`, `BookmarksTests`, `CloudReadinessTests`, `DatabaseConstraintsTests`, `EventDiscoveryTests`, `EventLifecycleIntegrationTests`, `HealthEndpointTests`, `InfoPagesTests`, `LiveUpdatesTests`, `OrganizationRegistrationAndFeedTests`, `OrganizationsTests`, `PosterUploadTests`, `ProfileTests`, `RegistrationsTests`, `SecurityAndRemediationTests`.
 - `verify-docs.mjs` exits `0` with all required files present, zero stub markers, and zero broken relative links.
 
 ---

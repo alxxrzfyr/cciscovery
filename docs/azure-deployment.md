@@ -118,7 +118,7 @@ Under **Azure for Students**, Blob Storage includes a **12-month Free Tier**: **
 | --- | --- | --- |
 | `Database__AutoMigrate` | `true` | Automatically applies EF Core migrations to Azure SQL on startup |
 | `Database__SeedOrganizations` | `true` | Populates the 8 canonical PUP CCIS organizations (`AWSCC`, `GDG`, `ASCII`, `IBITS`, `TPG`, `MCC`, `JBECP`, `CNCP`) without demo passwords |
-| `Database__SeedSampleEvents` | `true` *(optional)* | Seeds 8 PUP CCIS showcase events (7 approved including 2 today check-in events that re-date on startup + 1 pending review) using your bootstrap Administrator account (no demo credentials) |
+| `Database__SeedSampleEvents` | `true` *(optional)* | Seeds 8 PUP CCIS showcase events (7 approved including 2 today check-in events that re-date on startup and keep registration open until they end + 1 pending review) using your bootstrap Administrator account (no demo credentials) |
 | `Database__BootstrapAdminEmail` | `<your-admin-email>` | Creates your initial `Administrator` account on first boot |
 | `Database__BootstrapAdminPassword` | `<strong-password>` | Initial password (min 8 chars, upper, lower, digit, symbol) |
 | `Database__BootstrapAdminFullName` | `CCIScovery Administrator` | Display name for the initial Administrator account |
@@ -141,7 +141,7 @@ Under **Azure for Students**, Blob Storage includes a **12-month Free Tier**: **
 
 ### Option A: GitHub Actions (`deploy-azure.yml`, OIDC-first with Publish Profile fallback)
 
-The repository includes [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml), configured for pushes to `prod` and manual **Run workflow** dispatch with the `production` environment. Before deploying, it runs static verification (`dotnet csharpier check`, Release build `/warnaserror`, NuGet vulnerability scan, `verify-docs.mjs`) and all 270 NUnit tests (`dotnet test`), then runs post-deploy dynamic smoke checks (`/health`, `/`, `/Events`, `/Admin` auth redirect, security headers, and HTTPS redirection):
+The repository includes [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml), configured for pushes to `prod` and manual **Run workflow** dispatch with the `production` environment. Before deploying, it runs static verification (`dotnet csharpier check`, Release build `/warnaserror`, NuGet vulnerability scan, `verify-docs.mjs`) and all 311 NUnit tests (`dotnet test`), then runs post-deploy dynamic smoke checks (`/health`, `/`, `/Events`, `/Admin` auth redirect, security headers, and HTTPS redirection):
 
 1. **Required variable:** In GitHub → **Repository Settings → Secrets and variables → Actions → Variables**, add `AZURE_WEBAPP_NAME` = your App Service name (for example `cciscovery`). Optionally add `AZURE_WEBAPP_URL` if your App Service uses a regional or custom hostname.
 2. **Preferred auth (OIDC federated credentials):** Create a Microsoft Entra App Registration / Managed Identity with a federated credential for your GitHub repository (`environment:production`), grant it **Website Contributor** on the App Service, and add `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` under **Actions → Secrets**.
