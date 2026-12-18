@@ -307,7 +307,7 @@ public sealed class RegistrationsTests : IDisposable
             var registration = await db.Registrations.SingleAsync(r => r.EventId == eventId);
             registrationId = registration.RegistrationId;
             originalToken = registration.CheckInToken;
-            Assert.That(originalToken.Length, Is.EqualTo(32));
+            Assert.That(originalToken, Does.Match("^[A-HJ-NP-Z2-9]{6}$"));
             Assert.That(registration.Status, Is.EqualTo(RegistrationStatus.Confirmed));
         }
 
