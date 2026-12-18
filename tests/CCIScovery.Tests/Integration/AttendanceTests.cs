@@ -1,10 +1,13 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Xml.Linq;
 using CCIScovery.Tests.Infrastructure;
 using CCIScovery.Web.Data;
+using CCIScovery.Web.Helpers;
 using CCIScovery.Web.Models;
 using CCIScovery.Web.Models.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -366,6 +369,243 @@ public sealed class AttendanceTests : IDisposable
         );
     }
 
+    [Test]
+    public async Task New_registration_generates_six_character_unambiguous_token_and_renders_valid_ticket_qr()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        int workshopId;
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            workshopId = await db
+                .Events.Where(e => e.Title == "Build with AI Workshop")
+                .Select(e => e.EventId)
+                .SingleAsync();
+        }
+
+        using var student = isolated.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+
+        using var createResponse = await student.PostFormAsync(
+            "/Registrations/Create",
+            new Dictionary<string, string> { ["eventId"] = workshopId.ToString(CultureInfo.InvariantCulture) },
+            tokenFromPage: $"/Events/Details/{workshopId}"
+        );
+        Assert.That(createResponse.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+
+        Registration created;
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            created = await db
+                .Registrations.AsNoTracking()
+                .SingleAsync(r => r.EventId == workshopId && r.User.Email == DemoDataSeeder.StudentEmail);
+        }
+
+        Assert.That(created.CheckInToken, Does.Match("^[A-HJ-NP-Z2-9]{6}$"));
+
+        using var ticketResponse = await student.GetAsync($"/Attendance/Ticket/{created.RegistrationId}");
+        Assert.That(ticketResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var html = await ticketResponse.Content.ReadAsStringAsync();
+        Assert.That(html, Does.Contain($"<code>{created.CheckInToken}</code>"));
+        Assert.That(WebUtility.HtmlDecode(html), Does.Contain("data:image/svg+xml;base64,"));
+        Assert.That(TicketMatrixHash(html), Is.Not.Empty);
+    }
+
+    [Test]
+    public async Task Json_check_in_returns_structured_payload_updates_counts_and_enforces_rules()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent);
+        var registration = await RegistrationAsync(AwsEvent, isolated);
+        var otherRegistration = await RegistrationAsync(DemoDataSeeder.FullEventTitle, isolated);
+
+        using var secondStudent = isolated.CreateNoRedirectClient();
+        using var registered = await secondStudent.PostFormAsync(
+            "/Auth/Register",
+            new Dictionary<string, string>
+            {
+                ["FullName"] = "Second Student",
+                ["Email"] = "second.json.student@example.test",
+                ["Password"] = "Valid@Pass1",
+                ["ConfirmPassword"] = "Valid@Pass1",
+                ["AcceptTerms"] = "true",
+            },
+            "/Auth/Register"
+        );
+        Assert.That(registered.IssuedAuthCookie(), Is.True);
+
+        var secondToken = CheckInTokenGenerator.Generate();
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var studentUser = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.StudentEmail);
+            studentUser.StudentNumber = "2023-00001-MN-0";
+            var secondUser = await db.Users.SingleAsync(u => u.Email == "second.json.student@example.test");
+            db.Registrations.Add(
+                new Registration
+                {
+                    UserId = secondUser.Id,
+                    EventId = registration.EventId,
+                    Status = RegistrationStatus.Confirmed,
+                    CheckInToken = secondToken,
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        using var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        var scanUrl = $"/Attendance/Scan/{registration.EventId}";
+        var antiforgeryToken = await organizer.GetAntiforgeryTokenAsync(scanUrl);
+
+        using var successResponse = await PostJsonCheckInAsync(
+            organizer,
+            registration.EventId,
+            registration.CheckInToken,
+            antiforgeryToken
+        );
+        Assert.That(successResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(successResponse.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/json"));
+        using (var json = JsonDocument.Parse(await successResponse.Content.ReadAsStringAsync()))
+        {
+            var root = json.RootElement;
+            Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("success"));
+            Assert.That(root.GetProperty("message").GetString(), Is.EqualTo("Attendance recorded."));
+            Assert.That(root.GetProperty("token").GetString(), Is.EqualTo(registration.CheckInToken));
+            Assert.That(root.GetProperty("attendeeName").GetString(), Is.EqualTo("Demo Student"));
+            Assert.That(root.GetProperty("studentNumber").GetString(), Is.EqualTo("2023-00001-MN-0"));
+            Assert.That(root.GetProperty("confirmedCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(root.GetProperty("presentCount").GetInt32(), Is.EqualTo(1));
+            Assert.That(root.GetProperty("remainingCount").GetInt32(), Is.EqualTo(1));
+            Assert.That(root.GetProperty("percent").GetInt32(), Is.EqualTo(50));
+        }
+
+        Registration checkedIn;
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            checkedIn = await db
+                .Registrations.AsNoTracking()
+                .SingleAsync(r => r.RegistrationId == registration.RegistrationId);
+        }
+        Assert.That(checkedIn.AttendanceStatus, Is.EqualTo(AttendanceStatus.Present));
+        Assert.That(checkedIn.CheckedInAtUtc, Is.Not.Null);
+
+        using var duplicateResponse = await PostJsonCheckInAsync(
+            organizer,
+            registration.EventId,
+            registration.CheckInToken,
+            antiforgeryToken
+        );
+        Assert.That(duplicateResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using (var json = JsonDocument.Parse(await duplicateResponse.Content.ReadAsStringAsync()))
+        {
+            var root = json.RootElement;
+            Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("duplicate"));
+            Assert.That(
+                root.GetProperty("message").GetString(),
+                Is.EqualTo("This registration is already checked in.")
+            );
+            Assert.That(root.GetProperty("token").GetString(), Is.EqualTo(registration.CheckInToken));
+            Assert.That(root.GetProperty("attendeeName").GetString(), Is.EqualTo("Demo Student"));
+            Assert.That(root.GetProperty("studentNumber").GetString(), Is.EqualTo("2023-00001-MN-0"));
+            Assert.That(root.GetProperty("confirmedCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(root.GetProperty("presentCount").GetInt32(), Is.EqualTo(1));
+            Assert.That(root.GetProperty("remainingCount").GetInt32(), Is.EqualTo(1));
+            Assert.That(root.GetProperty("percent").GetInt32(), Is.EqualTo(50));
+        }
+
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var afterDuplicate = await db
+                .Registrations.AsNoTracking()
+                .SingleAsync(r => r.RegistrationId == registration.RegistrationId);
+            Assert.That(afterDuplicate.CheckedInAtUtc, Is.EqualTo(checkedIn.CheckedInAtUtc));
+        }
+
+        using var blankResponse = await PostJsonCheckInAsync(organizer, registration.EventId, "   ", antiforgeryToken);
+        Assert.That(blankResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using (var json = JsonDocument.Parse(await blankResponse.Content.ReadAsStringAsync()))
+        {
+            var root = json.RootElement;
+            Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("error"));
+            Assert.That(root.GetProperty("message").GetString(), Is.EqualTo("Enter a valid check-in token."));
+            Assert.That(root.GetProperty("attendeeName").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(root.GetProperty("studentNumber").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(root.GetProperty("confirmedCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(root.GetProperty("presentCount").GetInt32(), Is.EqualTo(1));
+        }
+
+        using var unknownResponse = await PostJsonCheckInAsync(
+            organizer,
+            registration.EventId,
+            "BADTOK",
+            antiforgeryToken
+        );
+        Assert.That(unknownResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using (var json = JsonDocument.Parse(await unknownResponse.Content.ReadAsStringAsync()))
+        {
+            var root = json.RootElement;
+            Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("error"));
+            Assert.That(
+                root.GetProperty("message").GetString(),
+                Does.Contain("does not match a confirmed registration")
+            );
+            Assert.That(root.GetProperty("confirmedCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(root.GetProperty("presentCount").GetInt32(), Is.EqualTo(1));
+        }
+
+        using var missingAntiforgery = await PostJsonCheckInAsync(
+            organizer,
+            registration.EventId,
+            secondToken,
+            antiforgeryToken: null
+        );
+        Assert.That(missingAntiforgery.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var wrongOrg = await PostJsonCheckInAsync(
+            organizer,
+            otherRegistration.EventId,
+            otherRegistration.CheckInToken,
+            antiforgeryToken
+        );
+        Assert.That(wrongOrg.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent, startOffset: TimeSpan.FromHours(5));
+        using var notYetOpen = await PostJsonCheckInAsync(
+            organizer,
+            registration.EventId,
+            secondToken,
+            antiforgeryToken
+        );
+        Assert.That(notYetOpen.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using (var json = JsonDocument.Parse(await notYetOpen.Content.ReadAsStringAsync()))
+        {
+            var root = json.RootElement;
+            Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("error"));
+            Assert.That(root.GetProperty("message").GetString(), Does.Contain("Attendance check-in is not open yet."));
+            Assert.That(root.GetProperty("confirmedCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(root.GetProperty("presentCount").GetInt32(), Is.EqualTo(1));
+        }
+
+        await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent, startOffset: TimeSpan.FromHours(-5));
+        using var closed = await PostJsonCheckInAsync(organizer, registration.EventId, secondToken, antiforgeryToken);
+        Assert.That(closed.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using (var json = JsonDocument.Parse(await closed.Content.ReadAsStringAsync()))
+        {
+            var root = json.RootElement;
+            Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("error"));
+            Assert.That(
+                root.GetProperty("message").GetString(),
+                Is.EqualTo("Attendance check-in is closed because this event has ended.")
+            );
+            Assert.That(root.GetProperty("confirmedCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(root.GetProperty("presentCount").GetInt32(), Is.EqualTo(1));
+        }
+    }
+
     private static async Task ShiftEventIntoCheckInWindowAsync(
         CCIScoveryWebApplicationFactory factory,
         string eventTitle,
@@ -404,6 +644,31 @@ public sealed class AttendanceTests : IDisposable
         registration.Status = status;
         await db.SaveChangesAsync();
         return registration.RegistrationId;
+    }
+
+    private static async Task<HttpResponseMessage> PostJsonCheckInAsync(
+        HttpClient client,
+        int eventId,
+        string token,
+        string? antiforgeryToken
+    )
+    {
+        var fields = new Dictionary<string, string>
+        {
+            ["eventId"] = eventId.ToString(CultureInfo.InvariantCulture),
+            ["token"] = token,
+        };
+        if (antiforgeryToken is not null)
+        {
+            fields["__RequestVerificationToken"] = antiforgeryToken;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/Attendance/CheckIn")
+        {
+            Content = new FormUrlEncodedContent(fields),
+        };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        return await client.SendAsync(request);
     }
 
     private static Dictionary<string, string> CheckInFields(Registration registration) =>

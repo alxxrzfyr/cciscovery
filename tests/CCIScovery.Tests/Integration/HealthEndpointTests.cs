@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using CCIScovery.Tests.Infrastructure;
+using CCIScovery.Web.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CCIScovery.Tests.Integration;
 
@@ -66,5 +69,53 @@ public sealed class HealthEndpointTests : IDisposable
         Assert.That(csp, Does.Contain("frame-src 'none'"));
         Assert.That(csp, Does.Contain("worker-src 'none'"));
         Assert.That(csp, Does.Contain("connect-src 'self'"));
+    }
+
+    [Test]
+    public async Task Scan_emits_camera_self_permissions_policy_while_other_routes_keep_camera_disabled()
+    {
+        int eventId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            eventId = await db
+                .Events.Where(e => e.Title == "AWS Cloud Practitioner Study Jam")
+                .Select(e => e.EventId)
+                .SingleAsync();
+        }
+
+        using var organizer = _factory.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        using var scanResponse = await organizer.GetAsync($"/Attendance/Scan/{eventId}");
+        Assert.That(scanResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var scanPolicy = scanResponse.Headers.GetValues("Permissions-Policy").Single();
+        Assert.That(scanPolicy, Does.Contain("camera=(self)"));
+        Assert.That(scanPolicy, Does.Contain("microphone=()"));
+        Assert.That(scanPolicy, Does.Contain("usb=()"));
+
+        var scanCsp = scanResponse.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.That(scanCsp, Does.Contain("script-src 'self'"));
+        Assert.That(scanCsp, Does.Contain("worker-src 'none'"));
+        Assert.That(scanCsp, Does.Contain("connect-src 'self'"));
+
+        using var healthResponse = await organizer.GetAsync("/health");
+        Assert.That(healthResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var healthPolicy = healthResponse.Headers.GetValues("Permissions-Policy").Single();
+        Assert.That(healthPolicy, Does.Contain("camera=()"));
+        Assert.That(healthPolicy, Does.Not.Contain("camera=(self)"));
+
+        using var manageResponse = await organizer.GetAsync("/Organizations/Manage");
+        Assert.That(manageResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var managePolicy = manageResponse.Headers.GetValues("Permissions-Policy").Single();
+        Assert.That(managePolicy, Does.Contain("camera=()"));
+        Assert.That(managePolicy, Does.Not.Contain("camera=(self)"));
+
+        using var anonymous = _factory.CreateNoRedirectClient();
+        using var homeResponse = await anonymous.GetAsync("/");
+        Assert.That(homeResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var homePolicy = homeResponse.Headers.GetValues("Permissions-Policy").Single();
+        Assert.That(homePolicy, Does.Contain("camera=()"));
+        Assert.That(homePolicy, Does.Not.Contain("camera=(self)"));
     }
 }

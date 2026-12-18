@@ -185,6 +185,7 @@ public sealed class BookmarksTests : IDisposable
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var studentId = await UserIdAsync(db, DemoDataSeeder.StudentEmail);
             var otherUserId = await UserIdAsync(db, DemoDataSeeder.OrganizerEmail);
+            await db.Registrations.Where(r => r.UserId == studentId).ExecuteDeleteAsync();
             var sample = await db.Events.AsNoTracking().SingleAsync(e => e.Title == AwsEvent);
             var start = DateTime.UtcNow.AddDays(2);
             var both = ScheduleEvent(sample, "Saved workshop", start);
@@ -244,6 +245,7 @@ public sealed class BookmarksTests : IDisposable
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var studentId = await UserIdAsync(db, DemoDataSeeder.StudentEmail);
+            await db.Registrations.Where(r => r.UserId == studentId).ExecuteDeleteAsync();
             var sample = await db.Events.AsNoTracking().SingleAsync(e => e.Title == AwsEvent);
             var start = DateTime.UtcNow.AddDays(2);
             for (var i = 0; i < 13; i++)
@@ -318,6 +320,7 @@ public sealed class BookmarksTests : IDisposable
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var studentId = await UserIdAsync(db, DemoDataSeeder.StudentEmail);
+            await db.Registrations.Where(r => r.UserId == studentId).ExecuteDeleteAsync();
             var sample = await db.Events.AsNoTracking().SingleAsync(e => e.Title == AwsEvent);
             var now = DateTime.UtcNow;
 
