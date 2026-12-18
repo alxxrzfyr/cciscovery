@@ -1,4 +1,5 @@
 using CCIScovery.Web.Helpers;
+using CCIScovery.Web.Models.Enums;
 
 namespace CCIScovery.Tests.Unit;
 
@@ -37,17 +38,24 @@ public sealed class AttendanceWindowTests
     }
 
     [Test]
-    public void Check_in_closes_at_exact_end_time_and_after_end()
+    public void Check_in_stays_open_through_the_last_minute_and_short_post_end_grace_period()
     {
         // Arrange
+        var oneMinuteBeforeEnd = EndUtc.AddMinutes(-1);
         var exactEnd = EndUtc;
-        var afterEnd = EndUtc.AddSeconds(1);
+        var justBeforeGraceEnds = EndUtc + AttendanceWindow.PostEndGracePeriod - TimeSpan.FromSeconds(1);
+        var graceEnded = EndUtc + AttendanceWindow.PostEndGracePeriod;
 
         // Act & Assert
-        Assert.That(AttendanceWindow.IsClosed(EndUtc, exactEnd), Is.True);
-        Assert.That(AttendanceWindow.IsOpen(StartUtc, EndUtc, exactEnd), Is.False);
-        Assert.That(AttendanceWindow.IsClosed(EndUtc, afterEnd), Is.True);
-        Assert.That(AttendanceWindow.IsOpen(StartUtc, EndUtc, afterEnd), Is.False);
+        Assert.That(AttendanceWindow.PostEndGracePeriod, Is.GreaterThanOrEqualTo(TimeSpan.FromMinutes(1)));
+        Assert.That(AttendanceWindow.IsOpen(StartUtc, EndUtc, oneMinuteBeforeEnd), Is.True);
+        Assert.That(AttendanceWindow.IsClosed(EndUtc, oneMinuteBeforeEnd), Is.False);
+        Assert.That(AttendanceWindow.IsOpen(StartUtc, EndUtc, exactEnd), Is.True);
+        Assert.That(AttendanceWindow.IsClosed(EndUtc, exactEnd), Is.False);
+        Assert.That(AttendanceWindow.IsOpen(StartUtc, EndUtc, justBeforeGraceEnds), Is.True);
+        Assert.That(AttendanceWindow.IsClosed(EndUtc, justBeforeGraceEnds), Is.False);
+        Assert.That(AttendanceWindow.IsClosed(EndUtc, graceEnded), Is.True);
+        Assert.That(AttendanceWindow.IsOpen(StartUtc, EndUtc, graceEnded), Is.False);
     }
 
     [Test]
@@ -58,5 +66,28 @@ public sealed class AttendanceWindowTests
 
         // Assert
         Assert.That(opens, Is.EqualTo(DateTime.MinValue));
+    }
+
+    [TestCase(EventType.OnSite, true)]
+    [TestCase(EventType.Hybrid, true)]
+    [TestCase(EventType.Online, false)]
+    public void Check_in_support_is_limited_to_events_with_an_on_site_component(EventType eventType, bool expected)
+    {
+        Assert.That(AttendanceWindow.SupportsCheckIn(eventType), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Token_generator_omits_ambiguous_characters_and_always_produces_six_characters()
+    {
+        var alphabet = CheckInTokenGenerator.Alphabet;
+        foreach (var ambiguous in new[] { '0', 'O', '1', 'I', 'L' })
+        {
+            Assert.That(alphabet, Does.Not.Contain(ambiguous));
+        }
+
+        for (var i = 0; i < 50; i++)
+        {
+            Assert.That(CheckInTokenGenerator.Generate(), Does.Match("^[A-HJKM-NP-Z2-9]{6}$"));
+        }
     }
 }

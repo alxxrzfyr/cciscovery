@@ -58,6 +58,65 @@ public sealed class AttendanceTests : IDisposable
     }
 
     [Test]
+    public async Task Online_event_ticket_has_no_qr_or_code_and_scan_endpoints_reject_it()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        int onlineEventId;
+        int registrationId;
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var evt = await db.Events.SingleAsync(e => e.Title == "Web Security Tech Talk");
+            Assert.That(evt.EventType, Is.EqualTo(EventType.Online));
+            onlineEventId = evt.EventId;
+            var student = await db.Users.SingleAsync(u => u.Email == DemoDataSeeder.StudentEmail);
+            var registration = new Registration
+            {
+                EventId = evt.EventId,
+                UserId = student.Id,
+                Status = RegistrationStatus.Confirmed,
+                CheckInToken = CheckInTokenGenerator.Generate(),
+            };
+            db.Registrations.Add(registration);
+            await db.SaveChangesAsync();
+            registrationId = registration.RegistrationId;
+        }
+
+        using (var student = isolated.CreateNoRedirectClient())
+        {
+            await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+            var ticketHtml = await student.GetStringAsync($"/Attendance/Ticket/{registrationId}");
+            Assert.That(ticketHtml, Does.Contain("Online event"));
+            Assert.That(ticketHtml, Does.Not.Contain("data:image/svg+xml;base64,"));
+            Assert.That(ticketHtml, Does.Not.Contain("data-copy-token"));
+            Assert.That(ticketHtml, Does.Not.Contain("alt=\"QR code for your check-in code\""));
+            Assert.That(ticketHtml, Does.Not.Contain("Manual entry code"));
+        }
+
+        using var ibits = isolated.CreateNoRedirectClient();
+        await ibits.LoginAsync(DemoDataSeeder.IbitsOrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        using var scan = await ibits.GetAsync($"/Attendance/Scan/{onlineEventId}");
+        Assert.That(scan.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        var manageHtml = await ibits.GetStringAsync("/Organizations/Manage");
+        Assert.That(manageHtml, Does.Not.Contain($"/Attendance/Scan/{onlineEventId}"));
+        var participantsHtml = await ibits.GetStringAsync($"/Organizations/Events/Participants/{onlineEventId}");
+        Assert.That(participantsHtml, Does.Not.Contain("Check in attendees"));
+
+        var checkInFields = new Dictionary<string, string>
+        {
+            ["eventId"] = onlineEventId.ToString(CultureInfo.InvariantCulture),
+            ["token"] = CheckInTokenGenerator.Generate(),
+        };
+        using var directPost = await ibits.PostFormAsync(
+            "/Attendance/CheckIn",
+            checkInFields,
+            tokenFromPage: "/Organizations/Manage"
+        );
+        Assert.That(directPost.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
     public async Task Ticket_requires_a_student_and_a_confirmed_registration_they_own()
     {
         var registration = await RegistrationAsync(AwsEvent);
@@ -115,6 +174,11 @@ public sealed class AttendanceTests : IDisposable
         var before = await client.GetStringAsync(scanUrl);
         Assert.That(before, Does.Contain("Checked in: 0 of 1 confirmed registrations"));
         Assert.That(before, Does.Contain("action=\"/Attendance/CheckIn\""));
+        Assert.That(before, Does.Contain("data-qr-scanner"));
+        Assert.That(before, Does.Contain("data-scanner-disabled=\"false\""));
+        Assert.That(before, Does.Contain("Enter code instead"));
+        Assert.That(before, Does.Not.Contain("handheld").IgnoreCase);
+        Assert.That(before, Does.Not.Contain("<script src=\"http").IgnoreCase);
 
         var earliest = DateTime.UtcNow;
         using var first = await client.PostFormAsync("/Attendance/CheckIn", CheckInFields(registration), scanUrl);
@@ -181,7 +245,7 @@ public sealed class AttendanceTests : IDisposable
     }
 
     [Test]
-    public async Task Check_in_rejects_unknown_wrong_event_and_cancelled_tokens()
+    public async Task Check_in_rejects_invalid_unknown_wrong_event_and_cancelled_tokens_with_distinct_states()
     {
         using var isolated = new CCIScoveryWebApplicationFactory();
         await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent);
@@ -190,23 +254,213 @@ public sealed class AttendanceTests : IDisposable
         var scanUrl = $"/Attendance/Scan/{ownEvent.EventId}";
         using var organizer = isolated.CreateNoRedirectClient();
         await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
-        await SetTicketAsync(ownEvent.CheckInToken, RegistrationStatus.Cancelled, isolated);
-        foreach (var token in new[] { "UNKNOWN", otherEvent.CheckInToken, ownEvent.CheckInToken })
+        var antiforgeryToken = await organizer.GetAntiforgeryTokenAsync(scanUrl);
+
+        async Task AssertRejectedAsync(string token, string reason, string expectedMessage)
         {
-            var fields = CheckInFields(ownEvent);
-            fields["token"] = token;
-            using var response = await organizer.PostFormAsync("/Attendance/CheckIn", fields, scanUrl);
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
-            Assert.That(response.Headers.Location!.OriginalString, Is.EqualTo(scanUrl));
-            Assert.That(
-                await organizer.GetStringAsync(scanUrl),
-                Does.Contain("does not match a confirmed registration")
-            );
+            using var response = await PostJsonCheckInAsync(organizer, ownEvent.EventId, token, antiforgeryToken);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var root = json.RootElement;
+            Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("error"));
+            Assert.That(root.GetProperty("reason").GetString(), Is.EqualTo(reason));
+            Assert.That(root.GetProperty("message").GetString(), Does.Contain(expectedMessage));
+            Assert.That(root.GetProperty("presentCount").GetInt32(), Is.EqualTo(0));
         }
+
+        await AssertRejectedAsync("BAD-TOK", "invalid", "Enter a valid check-in token.");
+        await AssertRejectedAsync("BADTOK", "unknown", "does not match a confirmed registration");
+        await AssertRejectedAsync(otherEvent.CheckInToken, "wrong-event", "belongs to a different event");
+
+        await SetTicketAsync(ownEvent.CheckInToken, RegistrationStatus.Cancelled, isolated);
+        await AssertRejectedAsync(ownEvent.CheckInToken, "cancelled", "has been cancelled");
 
         var unchanged = await RegistrationAsync(AwsEvent, isolated);
         Assert.That(unchanged.AttendanceStatus, Is.EqualTo(AttendanceStatus.Pending));
         Assert.That(unchanged.CheckedInAtUtc, Is.Null);
+    }
+
+    [Test]
+    public async Task Scan_page_renders_required_camera_controls_without_peripheral_copy_or_external_scripts()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent);
+        var registration = await RegistrationAsync(AwsEvent, isolated);
+        using var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        var html = await organizer.GetStringAsync($"/Attendance/Scan/{registration.EventId}");
+
+        Assert.That(html, Does.Contain("data-qr-scanner"));
+        Assert.That(html, Does.Contain("playsinline"));
+        Assert.That(html, Does.Contain(" muted"));
+        Assert.That(html, Does.Contain("Switch camera"));
+        Assert.That(html, Does.Contain("Enter code instead"));
+        Assert.That(html, Does.Contain("name=\"token\""));
+        Assert.That(html, Does.Match("/js/attendance-scanner\\.js\\?v="));
+        Assert.That(html, Does.Match("/lib/jsqr/jsQR\\.min\\.js\\?v="));
+        Assert.That(html, Does.Not.Contain("handheld").IgnoreCase);
+        Assert.That(html, Does.Not.Contain("Select camera"));
+        Assert.That(html, Does.Not.Contain("src=\"http").IgnoreCase);
+        Assert.That(html, Does.Not.Contain("src='http").IgnoreCase);
+    }
+
+    [Test]
+    public async Task Check_in_accepts_lowercase_legacy_six_character_code_with_letter_l()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent);
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var registration = await db.Registrations.SingleAsync(r => r.Event.Title == AwsEvent);
+            registration.CheckInToken = "L2M3N4";
+            await db.SaveChangesAsync();
+        }
+
+        var seeded = await RegistrationAsync(AwsEvent, isolated);
+        using var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        var scanUrl = $"/Attendance/Scan/{seeded.EventId}";
+        var fields = CheckInFields(seeded);
+        fields["token"] = "l2m3n4";
+
+        using var response = await organizer.PostFormAsync("/Attendance/CheckIn", fields, scanUrl);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location!.OriginalString, Is.EqualTo(scanUrl));
+        var checkedIn = await RegistrationAsync(AwsEvent, isolated);
+        Assert.That(checkedIn.AttendanceStatus, Is.EqualTo(AttendanceStatus.Present));
+        Assert.That(checkedIn.CheckedInAtUtc, Is.Not.Null);
+    }
+
+    [Test]
+    public async Task Organizer_can_manually_close_and_reopen_check_in_with_ownership_enforced()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        await ShiftEventIntoCheckInWindowAsync(isolated, AwsEvent);
+        var registration = await RegistrationAsync(AwsEvent, isolated);
+        var scanUrl = $"/Attendance/Scan/{registration.EventId}";
+        var closeFields = new Dictionary<string, string>
+        {
+            ["eventId"] = registration.EventId.ToString(CultureInfo.InvariantCulture),
+        };
+
+        using var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        Assert.That(await organizer.GetStringAsync(scanUrl), Does.Contain("Close check-in"));
+
+        using var student = isolated.CreateNoRedirectClient();
+        await student.LoginAsync(DemoDataSeeder.StudentEmail, DemoDataSeeder.StudentPassword);
+        using var studentClose = await student.PostFormAsync("/Attendance/CloseCheckIn", closeFields, "/Events");
+        Assert.That(studentClose.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(studentClose.Headers.Location!.OriginalString, Does.Contain("/Auth/AccessDenied"));
+
+        using var otherOrganizer = isolated.CreateNoRedirectClient();
+        await otherOrganizer.LoginAsync(DemoDataSeeder.GdgOrganizerEmail, DemoDataSeeder.OrganizerPassword);
+        using var otherClose = await otherOrganizer.PostFormAsync(
+            "/Attendance/CloseCheckIn",
+            closeFields,
+            "/Organizations/Manage"
+        );
+        Assert.That(otherClose.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        using var close = await organizer.PostFormAsync("/Attendance/CloseCheckIn", closeFields, scanUrl);
+        Assert.That(close.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(close.Headers.Location!.OriginalString, Is.EqualTo(scanUrl));
+        var closedHtml = await organizer.GetStringAsync(scanUrl);
+        Assert.That(closedHtml, Does.Contain("Attendance check-in has been manually closed by the organizer."));
+        Assert.That(closedHtml, Does.Contain("data-scanner-disabled=\"true\""));
+        Assert.That(closedHtml, Does.Contain("Reopen check-in"));
+        Assert.That(closedHtml, Does.Contain("data-qr-scanner"));
+        Assert.That(closedHtml, Does.Not.Contain("action=\"/Attendance/CheckIn\""));
+        Assert.That(closedHtml, Does.Not.Contain("name=\"token\""));
+
+        using var blocked = await organizer.PostFormAsync("/Attendance/CheckIn", CheckInFields(registration), scanUrl);
+        Assert.That(blocked.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(
+            (await RegistrationAsync(AwsEvent, isolated)).AttendanceStatus,
+            Is.EqualTo(AttendanceStatus.Pending)
+        );
+        Assert.That(await organizer.GetStringAsync(scanUrl), Does.Contain("manually closed by the organizer"));
+
+        using var reopen = await organizer.PostFormAsync("/Attendance/ReopenCheckIn", closeFields, scanUrl);
+        Assert.That(reopen.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(reopen.Headers.Location!.OriginalString, Is.EqualTo(scanUrl));
+        var reopenedHtml = await organizer.GetStringAsync(scanUrl);
+        Assert.That(reopenedHtml, Does.Contain("Close check-in"));
+        Assert.That(reopenedHtml, Does.Contain("action=\"/Attendance/CheckIn\""));
+
+        using var accepted = await organizer.PostFormAsync("/Attendance/CheckIn", CheckInFields(registration), scanUrl);
+        Assert.That(accepted.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(
+            (await RegistrationAsync(AwsEvent, isolated)).AttendanceStatus,
+            Is.EqualTo(AttendanceStatus.Present)
+        );
+    }
+
+    [Test]
+    public async Task Check_in_stays_open_in_last_minute_and_post_end_grace_then_closes_after_grace()
+    {
+        using var isolated = new CCIScoveryWebApplicationFactory();
+        var registration = await RegistrationAsync(AwsEvent, isolated);
+        var scanUrl = $"/Attendance/Scan/{registration.EventId}";
+        using var organizer = isolated.CreateNoRedirectClient();
+        await organizer.LoginAsync(DemoDataSeeder.OrganizerEmail, DemoDataSeeder.OrganizerPassword);
+
+        async Task SetWindowAsync(TimeSpan startOffset, TimeSpan endOffset)
+        {
+            using var scope = isolated.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var evt = await db.Events.SingleAsync(e => e.EventId == registration.EventId);
+            var now = DateTime.UtcNow;
+            evt.StartDateUtc = now + startOffset;
+            evt.EndDateUtc = now + endOffset;
+            await db.SaveChangesAsync();
+        }
+
+        async Task ResetRegistrationAsync()
+        {
+            using var scope = isolated.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var reg = await db.Registrations.SingleAsync(r => r.RegistrationId == registration.RegistrationId);
+            reg.AttendanceStatus = AttendanceStatus.Pending;
+            reg.CheckedInAtUtc = null;
+            await db.SaveChangesAsync();
+        }
+
+        await SetWindowAsync(TimeSpan.FromHours(-1), TimeSpan.FromSeconds(30));
+        using (
+            var lastMinute = await organizer.PostFormAsync("/Attendance/CheckIn", CheckInFields(registration), scanUrl)
+        )
+        {
+            Assert.That(lastMinute.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        }
+        Assert.That(
+            (await RegistrationAsync(AwsEvent, isolated)).AttendanceStatus,
+            Is.EqualTo(AttendanceStatus.Present)
+        );
+
+        await ResetRegistrationAsync();
+        await SetWindowAsync(TimeSpan.FromHours(-2), TimeSpan.FromMinutes(-2));
+        using (var grace = await organizer.PostFormAsync("/Attendance/CheckIn", CheckInFields(registration), scanUrl))
+        {
+            Assert.That(grace.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        }
+        Assert.That(
+            (await RegistrationAsync(AwsEvent, isolated)).AttendanceStatus,
+            Is.EqualTo(AttendanceStatus.Present)
+        );
+
+        await ResetRegistrationAsync();
+        await SetWindowAsync(TimeSpan.FromHours(-2), TimeSpan.FromMinutes(-6));
+        using (var ended = await organizer.PostFormAsync("/Attendance/CheckIn", CheckInFields(registration), scanUrl))
+        {
+            Assert.That(ended.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        }
+        Assert.That(
+            (await RegistrationAsync(AwsEvent, isolated)).AttendanceStatus,
+            Is.EqualTo(AttendanceStatus.Pending)
+        );
     }
 
     [Test]
@@ -319,6 +573,9 @@ public sealed class AttendanceTests : IDisposable
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var html = await response.Content.ReadAsStringAsync();
         Assert.That(html, Does.Contain("Attendance check-in is closed because this event has ended."));
+        Assert.That(html, Does.Contain("data-qr-scanner"));
+        Assert.That(html, Does.Contain("data-scanner-disabled=\"true\""));
+        Assert.That(html, Does.Contain("data-scanner-toggle"));
         Assert.That(html, Does.Not.Contain("action=\"/Attendance/CheckIn\""));
         Assert.That(html, Does.Not.Contain("name=\"token\""));
     }
@@ -338,6 +595,8 @@ public sealed class AttendanceTests : IDisposable
         Assert.That(earlyScan.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var earlyHtml = await earlyScan.Content.ReadAsStringAsync();
         Assert.That(earlyHtml, Does.Contain("Attendance check-in opens 2 hours before the event starts"));
+        Assert.That(earlyHtml, Does.Contain("data-qr-scanner"));
+        Assert.That(earlyHtml, Does.Contain("data-scanner-disabled=\"true\""));
         Assert.That(earlyHtml, Does.Not.Contain("action=\"/Attendance/CheckIn\""));
 
         using var earlyPost = await organizer.PostFormAsync(
@@ -402,7 +661,7 @@ public sealed class AttendanceTests : IDisposable
                 .SingleAsync(r => r.EventId == workshopId && r.User.Email == DemoDataSeeder.StudentEmail);
         }
 
-        Assert.That(created.CheckInToken, Does.Match("^[A-HJ-NP-Z2-9]{6}$"));
+        Assert.That(created.CheckInToken, Does.Match("^[A-HJKM-NP-Z2-9]{6}$"));
 
         using var ticketResponse = await student.GetAsync($"/Attendance/Ticket/{created.RegistrationId}");
         Assert.That(ticketResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -502,14 +761,18 @@ public sealed class AttendanceTests : IDisposable
         using (var json = JsonDocument.Parse(await duplicateResponse.Content.ReadAsStringAsync()))
         {
             var root = json.RootElement;
+            var localCheckedIn = PhilippineTime.ToLocal(checkedIn.CheckedInAtUtc!.Value);
+            var expectedLabel = $"{localCheckedIn.ToString("h:mm tt", CultureInfo.InvariantCulture)} PHT";
             Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("duplicate"));
             Assert.That(
                 root.GetProperty("message").GetString(),
-                Is.EqualTo("This registration is already checked in.")
+                Is.EqualTo($"This registration is already checked in at {expectedLabel}.")
             );
+            Assert.That(root.GetProperty("message").GetString(), Does.Contain("already checked in").IgnoreCase);
             Assert.That(root.GetProperty("token").GetString(), Is.EqualTo(registration.CheckInToken));
             Assert.That(root.GetProperty("attendeeName").GetString(), Is.EqualTo("Demo Student"));
             Assert.That(root.GetProperty("studentNumber").GetString(), Is.EqualTo("2023-00001-MN-0"));
+            Assert.That(root.GetProperty("checkedInAtLabel").GetString(), Is.EqualTo(expectedLabel));
             Assert.That(root.GetProperty("confirmedCount").GetInt32(), Is.EqualTo(2));
             Assert.That(root.GetProperty("presentCount").GetInt32(), Is.EqualTo(1));
             Assert.That(root.GetProperty("remainingCount").GetInt32(), Is.EqualTo(1));
@@ -531,6 +794,7 @@ public sealed class AttendanceTests : IDisposable
         {
             var root = json.RootElement;
             Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("error"));
+            Assert.That(root.GetProperty("reason").GetString(), Is.EqualTo("invalid"));
             Assert.That(root.GetProperty("message").GetString(), Is.EqualTo("Enter a valid check-in token."));
             Assert.That(root.GetProperty("attendeeName").ValueKind, Is.EqualTo(JsonValueKind.Null));
             Assert.That(root.GetProperty("studentNumber").ValueKind, Is.EqualTo(JsonValueKind.Null));
@@ -549,6 +813,7 @@ public sealed class AttendanceTests : IDisposable
         {
             var root = json.RootElement;
             Assert.That(root.GetProperty("status").GetString(), Is.EqualTo("error"));
+            Assert.That(root.GetProperty("reason").GetString(), Is.EqualTo("unknown"));
             Assert.That(
                 root.GetProperty("message").GetString(),
                 Does.Contain("does not match a confirmed registration")

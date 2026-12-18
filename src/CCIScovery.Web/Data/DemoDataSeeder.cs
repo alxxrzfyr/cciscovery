@@ -145,11 +145,6 @@ public static partial class DemoDataSeeder
 
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        if (await db.Events.AnyAsync(cancellationToken))
-        {
-            return;
-        }
-
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var creator = (await users.GetUsersInRoleAsync(AppRoles.Administrator)).OrderBy(u => u.Id).FirstOrDefault();
         if (creator is null)
@@ -179,11 +174,40 @@ public static partial class DemoDataSeeder
             return;
         }
 
-        var todayLocal = PhilippineTime.ToLocal(DateTime.UtcNow).Date;
-        db.Events.AddRange(BuildWeeklyShowcaseEvents(todayLocal, byCode, _ => creator, fullEventCapacity: 50));
+        var nowUtc = DateTime.UtcNow;
+        var todayLocal = PhilippineTime.ToLocal(nowUtc).Date;
+        var existingEvents = await db.Events.ToListAsync(cancellationToken);
+        var wasEmpty = existingEvents.Count == 0;
+
+        foreach (var todayEvent in BuildTodayShowcaseEvents(nowUtc, todayLocal, byCode, _ => creator))
+        {
+            var current = existingEvents.FirstOrDefault(existing => MatchesDemoIdentity(existing, todayEvent));
+            if (current is not null)
+            {
+                current.StartDateUtc = todayEvent.StartDateUtc;
+                current.EndDateUtc = todayEvent.EndDateUtc;
+                current.RegistrationDeadlineUtc = todayEvent.RegistrationDeadlineUtc;
+            }
+            else
+            {
+                db.Events.Add(todayEvent);
+                existingEvents.Add(todayEvent);
+            }
+        }
+
+        if (wasEmpty)
+        {
+            db.Events.AddRange(BuildWeeklyShowcaseEvents(todayLocal, byCode, _ => creator, fullEventCapacity: 50));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Idempotently seeds demo accounts, the weekly showcase events, and student registrations.
+    /// When demo events already exist, their dates are re-anchored to the current Philippine week so
+    /// today's on-site events always fall inside the attendance check-in window.
+    /// </summary>
     public static async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
         await EnsureRolesAsync(services, cancellationToken);
@@ -192,11 +216,6 @@ public static partial class DemoDataSeeder
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-
-        if (await db.Events.AnyAsync(cancellationToken))
-        {
-            return;
-        }
 
         var organizations = await db.Organizations.ToListAsync(cancellationToken);
         var byCode = organizations.ToDictionary(o => o.ShortCode, StringComparer.OrdinalIgnoreCase);
@@ -266,6 +285,112 @@ public static partial class DemoDataSeeder
 
         var nowUtc = DateTime.UtcNow;
         var todayLocal = PhilippineTime.ToLocal(nowUtc).Date;
+        var todayDemoEvents = BuildTodayShowcaseEvents(nowUtc, todayLocal, byCode, code => orgCreators[code]);
+        var weeklyShowcaseEvents = BuildWeeklyShowcaseEvents(
+            todayLocal,
+            byCode,
+            code => orgCreators[code],
+            fullEventCapacity: 1
+        );
+
+        var existingEvents = await db.Events.ToListAsync(cancellationToken);
+        var existingByTitle = new Dictionary<string, Event>(StringComparer.Ordinal);
+        foreach (var existing in existingEvents)
+        {
+            existingByTitle.TryAdd(existing.Title, existing);
+        }
+
+        // Only the two seeded "today" events are re-anchored on startup, matched by their exact seeded identity.
+        foreach (var demoEvent in todayDemoEvents)
+        {
+            var current = existingEvents.FirstOrDefault(existing => MatchesDemoIdentity(existing, demoEvent));
+            if (current is not null)
+            {
+                current.StartDateUtc = demoEvent.StartDateUtc;
+                current.EndDateUtc = demoEvent.EndDateUtc;
+                current.RegistrationDeadlineUtc = demoEvent.RegistrationDeadlineUtc;
+                existingByTitle[demoEvent.Title] = current;
+            }
+            else
+            {
+                db.Events.Add(demoEvent);
+                existingEvents.Add(demoEvent);
+                existingByTitle[demoEvent.Title] = demoEvent;
+            }
+        }
+
+        // Weekly showcase events are added only when the exact seeded event is missing; existing rows are never re-dated.
+        foreach (var showcaseEvent in weeklyShowcaseEvents)
+        {
+            var current = existingEvents.FirstOrDefault(existing => MatchesDemoIdentity(existing, showcaseEvent))
+                ?? showcaseEvent;
+            if (current == showcaseEvent)
+            {
+                db.Events.Add(showcaseEvent);
+                existingEvents.Add(showcaseEvent);
+            }
+            existingByTitle[showcaseEvent.Title] = current;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        var usedTokens = (
+            await db.Registrations.AsNoTracking().Select(r => r.CheckInToken).ToListAsync(cancellationToken)
+        ).ToHashSet(StringComparer.Ordinal);
+        var existingRegistrations = (
+            await db
+                .Registrations.AsNoTracking()
+                .Select(r => new { r.UserId, r.EventId })
+                .ToListAsync(cancellationToken)
+        )
+            .Select(r => (r.UserId, r.EventId))
+            .ToHashSet();
+
+        foreach (
+            var title in new[]
+            {
+                "AWS Cloud Live Check-In Jam",
+                "GDG Evening Dev Mixer",
+                "AWS Cloud Practitioner Study Jam",
+                FullEventTitle,
+            }
+        )
+        {
+            if (!existingByTitle.TryGetValue(title, out var evt))
+            {
+                continue;
+            }
+
+            if (!existingRegistrations.Add((student.Id, evt.EventId)))
+            {
+                continue;
+            }
+
+            db.Registrations.Add(Reg(student, evt, usedTokens));
+            // The freshly added event (if it was missing) now has a real key after SaveChanges; keep tokens unique.
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static bool MatchesDemoIdentity(Event existing, Event template) =>
+        string.Equals(existing.Title, template.Title, StringComparison.Ordinal)
+        && existing.OrganizationId == template.OrganizationId
+        && existing.CreatedByUserId == template.CreatedByUserId
+        && existing.EventType == template.EventType
+        && existing.Category == template.Category
+        && string.Equals(existing.Venue, template.Venue, StringComparison.Ordinal);
+
+    private static DateTime PhtToUtc(DateTime localPht) =>
+        DateTime.SpecifyKind(localPht - PhilippineTime.Offset, DateTimeKind.Utc);
+
+    private static Event[] BuildTodayShowcaseEvents(
+        DateTime nowUtc,
+        DateTime todayLocal,
+        Dictionary<string, Organization> byCode,
+        Func<string, ApplicationUser> creatorFor
+    )
+    {
         var todayStartUtc = PhtToUtc(todayLocal.AddHours(17));
         var todayEndUtc = PhtToUtc(todayLocal.AddHours(20));
         if (todayEndUtc <= nowUtc.AddMinutes(30))
@@ -274,11 +399,11 @@ public static partial class DemoDataSeeder
             todayEndUtc = todayStartUtc.AddHours(3);
         }
 
-        var events = new List<Event>
-        {
+        return
+        [
             Evt(
                 byCode["AWSCC"],
-                orgCreators["AWSCC"],
+                creatorFor("AWSCC"),
                 "AWS Cloud Live Check-In Jam",
                 "Live hands-on AWS Cloud check-in session and interactive campus demo for CCIS students.",
                 EventCategory.Workshop,
@@ -293,7 +418,7 @@ public static partial class DemoDataSeeder
             ),
             Evt(
                 byCode["GDG"],
-                orgCreators["GDG"],
+                creatorFor("GDG"),
                 "GDG Evening Dev Mixer",
                 "Evening developer mixer and lightning tech talks hosted by Google Developer Group PUP.",
                 EventCategory.TechTalk,
@@ -306,23 +431,8 @@ public static partial class DemoDataSeeder
                 50,
                 EventStatus.Approved
             ),
-        };
-        events.AddRange(BuildWeeklyShowcaseEvents(todayLocal, byCode, code => orgCreators[code], fullEventCapacity: 1));
-        db.Events.AddRange(events);
-        await db.SaveChangesAsync(cancellationToken);
-
-        var usedTokens = new HashSet<string>(StringComparer.Ordinal);
-        db.Registrations.AddRange(
-            Reg(student, events.Single(e => e.Title == "AWS Cloud Live Check-In Jam"), usedTokens),
-            Reg(student, events.Single(e => e.Title == "GDG Evening Dev Mixer"), usedTokens),
-            Reg(student, events.Single(e => e.Title == "AWS Cloud Practitioner Study Jam"), usedTokens),
-            Reg(student, events.Single(e => e.Title == FullEventTitle), usedTokens)
-        );
-        await db.SaveChangesAsync(cancellationToken);
+        ];
     }
-
-    private static DateTime PhtToUtc(DateTime localPht) =>
-        DateTime.SpecifyKind(localPht - PhilippineTime.Offset, DateTimeKind.Utc);
 
     private static Event[] BuildWeeklyShowcaseEvents(
         DateTime todayLocal,

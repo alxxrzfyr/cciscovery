@@ -9,7 +9,8 @@ public sealed record OrganizerEventRowViewModel(
     DateTime StartDateUtc,
     int Capacity,
     int ConfirmedRegistrations,
-    string? ReturnReason = null
+    string? ReturnReason = null,
+    EventType EventType = EventType.OnSite
 );
 
 public sealed record OrganizerWorkspaceViewModel(

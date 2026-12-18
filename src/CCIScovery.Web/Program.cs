@@ -109,6 +109,7 @@ builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<RoleRevocationTracker>();
 builder.Services.AddSingleton<UnknownAccountLockoutTracker>();
 builder.Services.AddSingleton<LiveUpdateTracker>();
+builder.Services.AddSingleton<CheckInControlTracker>();
 var keyDir = builder.Configuration["DataProtection:KeyDirectory"];
 if (
     string.IsNullOrWhiteSpace(keyDir)

@@ -6,7 +6,28 @@
         : 0;
     var remaining = Math.Max(0, Model.ConfirmedCount - Model.PresentCount);
     var progressMax = Math.Max(1, Model.ConfirmedCount);
-    var isCheckInOpen = !Model.IsCheckInClosed && !Model.IsCheckInNotYetOpen;
+    var isNaturallyOpen = !Model.IsCheckInClosed && !Model.IsCheckInNotYetOpen;
+    var isManuallyClosed = Model.IsCheckInManuallyClosed;
+    var isCheckInOpen = isNaturallyOpen && !isManuallyClosed;
+    var opensLocal = PhilippineTime.ToLocal(Model.CheckInOpensUtc);
+    var closedNotice = "Attendance check-in is closed because this event has ended.";
+    var manualClosedNotice = "Attendance check-in has been manually closed by the organizer.";
+    var notYetOpenNotice =
+        $"Attendance check-in opens 2 hours before the event starts (opens {opensLocal.ToString("MMM d, yyyy 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture)} PHT).";
+    var overlayNotice = Model.IsCheckInClosed
+        ? closedNotice
+        : Model.IsCheckInNotYetOpen
+            ? notYetOpenNotice
+            : isManuallyClosed
+                ? manualClosedNotice
+                : "Point the webcam at the student's QR ticket.";
+    var statusLabel = Model.IsCheckInClosed
+        ? "Closed"
+        : Model.IsCheckInNotYetOpen
+            ? "Not open yet"
+            : isManuallyClosed
+                ? "Closed"
+                : "Ready";
 }
 
 <header class="cci-workspace-head cci-scan-head">
@@ -15,6 +36,13 @@
         <p class="text-muted mb-0 text-break">@Model.EventTitle</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
+        @if (isNaturallyOpen)
+        {
+            <form asp-action="@(isManuallyClosed ? "ReopenCheckIn" : "CloseCheckIn")" method="post" class="d-inline-flex">
+                <input type="hidden" name="eventId" value="@Model.EventId" />
+                <button type="submit" class="btn btn-outline-secondary py-2" data-scanner-manual-toggle>@(isManuallyClosed ? "Reopen check-in" : "Close check-in")</button>
+            </form>
+        }
         <a class="btn btn-outline-secondary py-2" asp-controller="Organizations" asp-action="Participants" asp-route-id="@Model.EventId">Event participants</a>
         <a class="btn btn-outline-secondary py-2" asp-controller="Organizations" asp-action="Manage">Organizer workspace</a>
     </div>
@@ -22,77 +50,71 @@
 
 <div class="row g-4 align-items-start">
     <div class="col-12 col-lg-7">
-        @if (Model.IsCheckInClosed)
-        {
-            <section class="cci-card p-3 p-md-4" aria-labelledby="scan-form-heading">
-                <h2 id="scan-form-heading" class="h5 fw-semibold mb-2">Record attendance</h2>
-                <div class="alert alert-secondary mb-0" role="status">
-                    Attendance check-in is closed because this event has ended.
-                </div>
-            </section>
-        }
-        else if (Model.IsCheckInNotYetOpen)
-        {
-            var opensLocal = PhilippineTime.ToLocal(Model.CheckInOpensUtc);
-            <section class="cci-card p-3 p-md-4" aria-labelledby="scan-form-heading">
-                <h2 id="scan-form-heading" class="h5 fw-semibold mb-2">Record attendance</h2>
-                <div class="alert alert-secondary mb-0" role="status">
-                    Attendance check-in opens 2 hours before the event starts (<time datetime="@(new DateTimeOffset(opensLocal.Ticks, PhilippineTime.Offset).ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture))">@opensLocal.ToString("MMM d, yyyy 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture)</time> PHT).
-                </div>
-            </section>
-        }
-        else
-        {
-            <section class="cci-card cci-qr-scanner p-3 p-md-4 mb-4"
-                     aria-labelledby="qr-scanner-heading"
-                     data-qr-scanner
-                     data-checkin-url="@Url.Action("CheckIn", "Attendance")"
-                     data-event-id="@Model.EventId">
-                <div class="cci-qr-head">
-                    <div class="min-w-0">
-                        <div class="cci-qr-title-row">
-                            <h2 id="qr-scanner-heading" class="h5 fw-semibold mb-0">Camera QR scanner</h2>
-                            <span class="cci-qr-status" data-scanner-status data-tone="idle">Ready</span>
-                        </div>
-                        <p class="small text-muted mb-0">Scan student QR passes continuously without reloading.</p>
+        <section class="cci-card cci-qr-scanner p-3 p-md-4 mb-4"
+                 aria-labelledby="qr-scanner-heading"
+                 data-qr-scanner
+                 data-checkin-url="@Url.Action("CheckIn", "Attendance")"
+                 data-event-id="@Model.EventId"
+                 data-scanner-disabled="@(isCheckInOpen ? "false" : "true")">
+            <div class="cci-qr-head">
+                <div class="min-w-0">
+                    <div class="cci-qr-title-row">
+                        <h2 id="qr-scanner-heading" class="h5 fw-semibold mb-0">Camera QR scanner</h2>
+                        <span class="cci-qr-status" data-scanner-status data-tone="@(isCheckInOpen ? "idle" : "error")">@statusLabel</span>
                     </div>
-                    <button type="button"
-                            class="btn btn-cci-gold cci-qr-toggle"
-                            data-scanner-toggle
-                            aria-pressed="false">
-                        <svg class="cci-qr-icon" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                            <path d="M208,208H48a16,16,0,0,1-16-16V80A16,16,0,0,1,48,64H80L96,40h64l16,24h32a16,16,0,0,1,16,16V192A16,16,0,0,1,208,208Z" />
-                            <circle cx="128" cy="132" r="36" />
-                        </svg>
-                        <span data-scanner-toggle-label>Start camera</span>
-                    </button>
+                    <p class="small text-muted mb-0">
+                        @(isCheckInOpen
+                            ? "Scan student QR passes continuously with this device's camera."
+                            : isManuallyClosed
+                                ? "Reopen check-in to resume scanning with this device's camera."
+                                : "The camera scanner is available during the check-in window only.")
+                    </p>
                 </div>
+                <button type="button"
+                        class="btn btn-cci-gold cci-qr-toggle"
+                        data-scanner-toggle
+                        aria-pressed="false"
+                        disabled="@(!isCheckInOpen)">
+                    <svg class="cci-qr-icon" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M208,208H48a16,16,0,0,1-16-16V80A16,16,0,0,1,48,64H80L96,40h64l16,24h32a16,16,0,0,1,16,16V192A16,16,0,0,1,208,208Z" />
+                        <circle cx="128" cy="132" r="36" />
+                    </svg>
+                    <span data-scanner-toggle-label>Start camera</span>
+                </button>
+            </div>
 
-                <div class="cci-qr-stage" data-scanner-stage>
-                    <video class="cci-qr-video" data-scanner-video playsinline muted autoplay hidden></video>
-                    <div class="cci-qr-reticle" aria-hidden="true">
-                        <span class="cci-qr-corner cci-qr-corner-tl"></span>
-                        <span class="cci-qr-corner cci-qr-corner-tr"></span>
-                        <span class="cci-qr-corner cci-qr-corner-bl"></span>
-                        <span class="cci-qr-corner cci-qr-corner-br"></span>
-                        <span class="cci-qr-beam"></span>
-                    </div>
-                    <div class="cci-qr-overlay" data-scanner-overlay>
-                        <svg class="cci-qr-overlay-icon" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                            <rect x="48" y="48" width="64" height="64" rx="8" />
-                            <rect x="48" y="144" width="64" height="64" rx="8" />
-                            <rect x="144" y="48" width="64" height="64" rx="8" />
-                            <path d="M144,144h32v32h-32zM176,176h32v32h-32zM144,208h16M208,144v16" />
-                        </svg>
-                        <p class="mb-0" data-scanner-overlay-text>Point your camera at the student's QR ticket.</p>
+            <div class="cci-qr-feedback" data-scanner-feedback role="status" aria-live="polite" hidden></div>
+
+            <div class="cci-qr-stage @(isCheckInOpen ? null : "is-dormant")" data-scanner-stage>
+                <video class="cci-qr-video" data-scanner-video playsinline muted autoplay hidden></video>
+                <div class="cci-qr-reticle" aria-hidden="true">
+                    <span class="cci-qr-corner cci-qr-corner-tl"></span>
+                    <span class="cci-qr-corner cci-qr-corner-tr"></span>
+                    <span class="cci-qr-corner cci-qr-corner-bl"></span>
+                    <span class="cci-qr-corner cci-qr-corner-br"></span>
+                    <span class="cci-qr-beam"></span>
+                </div>
+                <div class="cci-qr-overlay" data-scanner-overlay role="status">
+                    <svg class="cci-qr-overlay-icon" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <rect x="48" y="48" width="64" height="64" rx="8" />
+                        <rect x="48" y="144" width="64" height="64" rx="8" />
+                        <rect x="144" y="48" width="64" height="64" rx="8" />
+                        <path d="M144,144h32v32h-32zM176,176h32v32h-32zM144,208h16M208,144v16" />
+                    </svg>
+                    <p class="mb-0" data-scanner-overlay-text>@overlayNotice</p>
+                    @if (isCheckInOpen)
+                    {
                         <button type="button" class="btn btn-cci-gold btn-sm" data-scanner-overlay-start>Start camera</button>
-                    </div>
+                    }
                 </div>
+            </div>
 
+            @if (isCheckInOpen)
+            {
                 <div class="cci-qr-toolbar">
-                    <label class="visually-hidden" for="qr-camera-select">Select camera</label>
-                    <select id="qr-camera-select" class="form-select form-select-sm cci-qr-select" data-scanner-camera hidden></select>
-
+                    <button type="button" class="btn btn-outline-secondary btn-sm cci-qr-tool" data-scanner-switch-camera hidden>
+                        Switch camera
+                    </button>
                     <button type="button" class="btn btn-outline-secondary btn-sm cci-qr-tool" data-scanner-mirror aria-pressed="false">
                         Mirror
                     </button>
@@ -103,13 +125,14 @@
                         <span data-scanner-sound-label>Sound on</span>
                     </button>
                 </div>
+            }
+        </section>
 
-                <div class="cci-qr-feedback" data-scanner-feedback role="status" aria-live="polite" hidden></div>
-            </section>
-
+        @if (isCheckInOpen)
+        {
             <section class="cci-card p-3 p-md-4" aria-labelledby="scan-form-heading">
-                <h2 id="scan-form-heading" class="h5 fw-semibold mb-2">Record attendance</h2>
-                <p id="scan-help" class="small text-muted mb-4">Scan the student's QR ticket with a handheld reader or enter the code printed below it.</p>
+                <h2 id="scan-form-heading" class="h5 fw-semibold mb-2">Enter code instead</h2>
+                <p id="scan-help" class="small text-muted mb-4">If the QR won't scan, type the 6-character code printed on the student's pass. Letters are case-insensitive; codes omit 0/O, 1/I, and L.</p>
 
                 <form asp-action="CheckIn" method="post" class="cci-scan-form">
                     <input type="hidden" name="eventId" value="@Model.EventId" />
@@ -119,19 +142,21 @@
                             <input id="token"
                                    name="token"
                                    value="@Model.Token"
-                                   maxlength="64"
+                                   maxlength="6"
                                    autocomplete="off"
                                    autocapitalize="characters"
                                    spellcheck="false"
+                                   inputmode="text"
                                    aria-describedby="scan-help"
                                    required
                                    class="form-control form-control-lg cci-token-input"
-                                   placeholder="Enter 6-character code (e.g. K7M9P2)"
+                                   placeholder="6-character code (e.g. K7M9P2)"
+                                   data-code-input
                                    data-autofocus-scan />
                             <button type="submit" class="btn btn-cci-gold btn-lg cci-scan-submit">Check in</button>
                         </div>
                     </div>
-                    <p class="small text-muted mb-0">Press Enter after typing or scanning. Repeat scans keep the original check-in timestamp.</p>
+                    <p class="small text-muted mb-0">Press Enter after typing. Repeat scans keep the original check-in timestamp.</p>
                 </form>
             </section>
         }

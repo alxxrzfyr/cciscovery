@@ -315,7 +315,7 @@
   background: var(--evpass-stub);
 }
 .cci-evpass-stub-title { margin: 0; font-size: 1rem; font-weight: 700; text-align: center; }
-/* White plate with a generous quiet zone, so phone cameras and handheld readers lock on quickly. */
+/* White plate with a generous quiet zone, so QR scanners lock on quickly. */
 .cci-evpass-qr {
   inline-size: min(100%, 15rem);
   padding: .9rem;
@@ -324,6 +324,13 @@
   box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 12px 24px -12px rgb(0 0 0 / 70%);
 }
 .cci-evpass-qr-image { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; }
+.cci-evpass-online-note {
+  margin: 0;
+  color: var(--evpass-quiet);
+  font-size: .9rem;
+  line-height: 1.5;
+  text-align: center;
+}
 .cci-evpass-code {
   display: grid;
   gap: .5rem;

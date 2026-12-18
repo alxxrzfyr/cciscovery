@@ -24,7 +24,7 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
 
 1. **Stage 1 (Backend — Complete on `dev`):** Owns `sealed` Controllers, `sealed` ViewModels, pure Helpers, and NUnit tests.
 2. **Stage 2 (Frontend UI — Complete on `dev`):** Owns Razor views in `Views/` and assets in `wwwroot/`.
-3. **Post-Implementation Polish Guardrail:** Any polishment or bug fix on `dev` MUST preserve every `@model`, route, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery binding below so the 288 NUnit 4 tests stay green.
+3. **Post-Implementation Polish Guardrail:** Any polishment or bug fix on `dev` MUST preserve every `@model`, route, `asp-action`, `asp-for`/`name`, `TempData` key, and antiforgery binding below so the NUnit 4 suite stays green.
 
 ---
 
@@ -128,16 +128,20 @@ This document is the authoritative **Live Contract Reference** for `src/CCIScove
   - `GET /Attendance/Ticket/{registrationId:int}` (`asp-action="Ticket"`, `[ResponseCache(NoStore = true)]`, `@model AttendanceTicketViewModel`)
   - `GET /Attendance/Scan/{eventId:int}` (`asp-action="Scan"`, `@model AttendanceScanViewModel`)
   - `POST /Attendance/CheckIn` (`asp-action="CheckIn"`, `[EnableRateLimiting("checkin")]`)
+  - `POST /Attendance/CloseCheckIn` & `POST /Attendance/ReopenCheckIn` (`asp-action="CloseCheckIn"`/`"ReopenCheckIn"`, `[ValidateAntiForgeryToken]`, `[EnableRateLimiting("checkin")]`)
 - **Policies:**
-  - `Ticket`: `[Authorize(Policy = AppPolicies.RequireStudent)]` — requires `registration.UserId == currentUserId`, `Status == RegistrationStatus.Confirmed`, and `Event.Status == EventStatus.Approved` (otherwise `NotFound()`).
-  - `Scan` and `CheckIn`: `[Authorize(Policy = AppPolicies.RequireOrganization)]` with `[ValidateAntiForgeryToken]` on `CheckIn` — requires `Event.Status == EventStatus.Approved`, `Organization.Status == OrganizationStatus.Verified`, organizer's `ApplicationUser.OrganizationId == Event.OrganizationId` (otherwise `NotFound()`), and active `AttendanceWindow` (`2 hours` before `StartDateUtc` through `EndDateUtc`).
+  - `Ticket`: `[Authorize(Policy = AppPolicies.RequireStudent)]` — requires `registration.UserId == currentUserId`, `Status == RegistrationStatus.Confirmed`, and `Event.Status == EventStatus.Approved` (otherwise `NotFound()`). Online events (`EventType.Online`) render the ticket with `SupportsCheckIn = false` and no QR/code; on-site and hybrid events render the QR and 6-character code.
+  - `Scan`, `CheckIn`, `CloseCheckIn`, and `ReopenCheckIn`: `[Authorize(Policy = AppPolicies.RequireOrganization)]` with `[ValidateAntiForgeryToken]` on POST — requires `Event.Status == EventStatus.Approved`, `Organization.Status == OrganizationStatus.Verified`, organizer's `ApplicationUser.OrganizationId == Event.OrganizationId`, and an on-site or hybrid event (`EventType.Online` returns `NotFound()`). `CheckIn` also enforces the `AttendanceWindow` (`2 hours` before `StartDateUtc` through the scheduled `EndDateUtc` plus a `5 minute` post-end grace period). `Scan` always renders the scanner card, with disabled/notice state outside the window or when manually closed.
+  - Manual close/reopen state is tracked in-memory per event (`CheckInControlTracker` singleton) because the locked 5-table schema has no override column; it resets when the app restarts. `ReopenCheckIn` and `CloseCheckIn` are only exposed on `Scan.cshtml` while the event is naturally within its check-in window.
 - **POST Form Input Names (`Views/Attendance/Scan.cshtml`):**
   - `CheckIn`: `[FromForm] int eventId`, `[FromForm] string? token`
+  - `CloseCheckIn` / `ReopenCheckIn`: `[FromForm] int eventId`
 - **ViewModel Contract (`src/CCIScovery.Web/Models/ViewModels/AttendanceViewModels.cs`):**
-  - `AttendanceTicketViewModel`: `RegistrationId`, `EventId`, `EventTitle`, `OrganizationShortCode`, `StartDateUtc`, `Venue`, `CheckInToken`, `AttendanceStatus`, `QrSvgOrDataUri` (in-process Version 4-L SVG data URI encoding `CheckInToken` only—zero external packages or PII).
-  - `AttendanceScanViewModel`: `EventId`, `EventTitle`, `ConfirmedCount`, `PresentCount`, `StartDateUtc`, `CheckInOpensUtc`, `EndDateUtc`, `IsCheckInNotYetOpen`, `IsCheckInClosed`, `Token`.
+  - `AttendanceTicketViewModel`: `RegistrationId`, `EventId`, `EventTitle`, `OrganizationShortCode`, `StartDateUtc`, `Venue`, `CheckInToken`, `AttendanceStatus`, `QrSvgOrDataUri` (in-process Version 4-L SVG data URI encoding `CheckInToken` only—zero external packages or PII), `SupportsCheckIn` (`false` for online events).
+  - `AttendanceScanViewModel`: `EventId`, `EventTitle`, `ConfirmedCount`, `PresentCount`, `StartDateUtc`, `CheckInOpensUtc`, `EndDateUtc`, `IsCheckInNotYetOpen`, `IsCheckInClosed`, `IsCheckInManuallyClosed`, `Token`.
 - **TempData Keys & Redirects:**
-  - `CheckIn` redirects to `Attendance/Scan/{eventId}` with `TempData["SuccessMessage"] = "Attendance recorded."`, `TempData["InfoMessage"] = "This registration is already checked in."`, or `TempData["ErrorMessage"]` (invalid/wrong-event/cancelled token, before 2-hour pre-start window, or closed after `EndDateUtc`).
+  - `CheckIn` redirects to `Attendance/Scan/{eventId}` with `TempData["SuccessMessage"] = "Attendance recorded."`, `TempData["InfoMessage"] = "This registration is already checked in."` or `"This registration is already checked in at h:mm tt PHT."`, or `TempData["ErrorMessage"]` (invalid/wrong-event/cancelled token, before 2-hour pre-start window, after the post-end grace period, or manually closed). `CloseCheckIn`/`ReopenCheckIn` redirect to `Attendance/Scan/{eventId}` with `TempData["InfoMessage"]`.
+  - JSON `CheckIn` responses mirror those states, include a `reason` (`invalid`, `wrong-event`, `cancelled`, `unknown`, `window-closed`, `window-not-open`, `manually-closed`) for rejected scans, and include `checkedInAtLabel` (Philippine time) for duplicate scans so the scanner can show when the attendee was first checked in.
 
 ---
 

@@ -13,6 +13,9 @@ public sealed class AttendanceTicketViewModel
     public required string CheckInToken { get; init; }
     public required AttendanceStatus AttendanceStatus { get; init; }
     public string? QrSvgOrDataUri { get; init; }
+
+    /// <summary>False for online events: no QR code, no check-in code, and no scan page.</summary>
+    public bool SupportsCheckIn { get; init; } = true;
 }
 
 public sealed class AttendanceScanViewModel
@@ -26,5 +29,6 @@ public sealed class AttendanceScanViewModel
     public DateTime EndDateUtc { get; init; }
     public bool IsCheckInNotYetOpen { get; init; }
     public bool IsCheckInClosed { get; init; }
+    public bool IsCheckInManuallyClosed { get; set; }
     public string? Token { get; set; }
 }
