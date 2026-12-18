@@ -55,7 +55,7 @@
   .cci-student-links { display: none; }
 }
 
-.cci-student-shell:has(.cci-board-page) .cci-app-content { max-inline-size: 83rem; }
+.cci-student-shell:has(.cci-board-page) .cci-app-content { max-inline-size: 92rem; }
 
 /* Shared profile editor. Picture changes have a separate save action. */
 .cci-profile {

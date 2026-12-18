@@ -71,7 +71,7 @@ dotnet test tests/CCIScovery.Tests/CCIScovery.Tests.csproj --configuration Relea
 - `BookmarksTests.cs` — bookmark toggle, `My Bookmarks`, `/Schedule` conflict detection, past/unapproved event rejection.
 - `CloudReadinessTests.cs` — production config guards, `EnsureBootstrapAdminAsync`, `EnsureOrganizationsAsync`, `EnsureSampleEventsAsync`, `Logging:DisableFileSink`.
 - `DatabaseConstraintsTests.cs` — SQL-layer `UNIQUE` constraints (`(UserId, EventId)`, `CheckInToken`, `ShortCode`) and foreign-key delete rules.
-- `DemoSeederTests.cs` — demo event/registration seeding invariants, idempotent re-seeding of the two exact today demo events only, PHT rollover behavior, and `SeedDemoData=false` gating.
+- `DemoSeederTests.cs` — demo event/registration seeding invariants, idempotent re-seeding of the two exact today demo events only (including the production sample-event seeder), registration for those events staying open until they end, PHT rollover behavior, and `SeedDemoData=false` gating.
 - `EventDiscoveryTests.cs` — search, org/category/type/date filters, pagination, student status hooks, unapproved/past event hiding.
 - `EventLifecycleIntegrationTests.cs` — end-to-end Draft → PendingApproval → Approved → Registration → Cancellation → Attendance flow.
 - `HealthEndpointTests.cs` — `/health` JSON payload (`status`, `database`) and rate limiting.

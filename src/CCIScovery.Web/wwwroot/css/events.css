@@ -946,17 +946,17 @@
   --ev-radius: 1.25rem;
   --ev-mat: 0.625rem;
   --ev-notch: 0.4375rem;
-  max-inline-size: 76rem;
+  max-inline-size: 88rem;
   margin-inline: auto;
 }
 
 .cci-home-main > .cci-discover {
-  inline-size: min(100% - 2rem, 76rem);
+  inline-size: min(100% - 2rem, 88rem);
 }
 
 .cci-shell-app .cci-discover {
   margin-inline: 0;
-  max-inline-size: 76rem;
+  max-inline-size: 88rem;
 }
 
 .cci-ev-icon {

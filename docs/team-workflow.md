@@ -1,13 +1,13 @@
 # Team Workflow
 
-> **At a Glance:** Developed by the 5-member AppDev Group for **COMP 019 – Applications Development and Emerging Technologies** (PUP CCIS – Main Campus). Core implementation is **complete on `dev`** (`288` NUnit 4 tests). Documentation is led by **Xander Rodriguez**, QA results live inside [`docs/qa-test-plan.md`](qa-test-plan.md) (**Charlotte Almieda**), and engineering polish/fixes use targeted **`polish/*` / `fix/*`** PRs branched fresh from `dev`.
+> **At a Glance:** Developed by the 5-member AppDev Group for **COMP 019 – Applications Development and Emerging Technologies** (PUP CCIS – Main Campus). Core implementation is **complete on `dev`** (`311` NUnit 4 tests). Documentation is led by **Xander Rodriguez**, QA results live inside [`docs/qa-test-plan.md`](qa-test-plan.md) (**Charlotte Almieda**), and engineering polish/fixes use targeted **`polish/*` / `fix/*`** PRs branched fresh from `dev`.
 
 | Key | Value |
 | --- | --- |
 | **Current Phase** | Polish, QA (inside docs) & Documentation |
 | **Default / Integration Branch** | `dev` (`prod` receives merges from `dev` at milestones) |
 | **Active Branches** | `polish/*`, `fix/*`, `docs/*`, `qa/*` (archived `feat/*` branches are frozen) |
-| **Test & Format Gate** | CSharpier + Release `/warnaserror` + NUnit 4 (`288` tests) + `node scripts/verify-docs.mjs` |
+| **Test & Format Gate** | CSharpier + Release `/warnaserror` + NUnit 4 (`311` tests) + `node scripts/verify-docs.mjs` |
 
 ---
 

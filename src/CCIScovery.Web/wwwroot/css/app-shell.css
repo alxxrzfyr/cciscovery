@@ -301,7 +301,8 @@
 .cci-app-content {
   flex: 1;
   inline-size: 100%;
-  max-inline-size: 78rem;
+  margin-inline: auto;
+  max-inline-size: 88rem;
   padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2.5rem) 3rem;
 }
 

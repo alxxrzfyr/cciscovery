@@ -22,6 +22,13 @@
 | `events.css` | `Events`, `Bookmarks`, `Registrations` (or `ViewData["NeedsEventsCss"] == true`) | Landing campus hero (`.cci-campus-hero`, `.cci-campus-field`), discovery search/filters/category pills (`.cci-discover*`, `.cci-sheet-finder`, `.cci-sheet-cats`), event cards (`.cci-board`, `.cci-board-card`, `.cci-board-status`, `.cci-event-poster`), and event details layout (`.cci-evd*`) |
 | `app-shell.css` | Always | Signed-in sidebar & topbar shell (`.cci-shell-app`, `.cci-app`, `.cci-app-sidebar`, `.cci-app-nav`, `.cci-app-topbar`, `.cci-app-content`), public header, and split auth screens (`.cci-auth-shell`, `.cci-auth-visual`, `.cci-auth-content`) |
 | `workspace.css` | Signed-in app shell (`useAppShell == true`) | Student desktop horizontal rail (`.cci-student-shell` at `>=992px`), notification bell dropdown (`.cci-notif*`), and shared profile editor (`.cci-profile`, `.cci-profile-grid`, `.cci-profile-picture`, `.cci-profile-form`) |
+
+### Desktop scaling and content width
+
+- `site.css` sets the root font size to `93.75%` and steps it up on large desktop viewports: `100%` from `1440px`, `106.25%` from `1680px`, `112.5%` from `2000px`, and `118.75%` from `2400px`. Browser zoom changes the CSS viewport width, so the interface stays balanced when zooming in or out. Mobile keeps `80%` below `768px`.
+- Public pages widen Bootstrap's `main.container` to `min(100% - 3rem, 88rem)` from `1440px` and `104rem` from `2000px`. Discovery (`.cci-discover`), workspace content (`.cci-app-content`, centered), and the student board use matching caps (`88rem`/`92rem`, then `104rem`/`108rem`).
+- Components use uniform neutral borders (`var(--cci-border)`) on every side; status is conveyed by badges, icons, and text rather than colored side stripes.
+- The organizer scanner (`/Attendance/Scan/{id}`) uses a formal, structured layout: a divided scanner header, an uppercase status pill with a state dot, a softly lit camera stage with a framed placeholder icon, a separated toolbar, evenly spaced check-in code input, and aligned stat tiles with uppercase labels. Scanner behavior and routes are unchanged.
 | `operations.css` | `Admin`, `Organizations`, `Attendance` | Operational panels, queues, and action rows (`.cci-admin-content`, `.cci-operations-panel`, `.cci-operations-head`, `.cci-operations-list`, `.cci-operations-row`, `.cci-operations-actions`) |
 
 ### Verified CSS Tokens & Semantic Hooks

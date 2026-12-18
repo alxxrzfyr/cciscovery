@@ -32,5 +32,5 @@ Migrate `tests/CCIScovery.Tests/` from xUnit to **NUnit 4** (`NUnit` `4.6.1`, `N
 - `dotnet list CCIScovery.sln package --vulnerable --include-transitive`
 - `dotnet csharpier check .`
 - `dotnet build CCIScovery.sln --configuration Release /warnaserror`
-- `dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal` (all 270 tests pass under NUnit Adapter)
+- `dotnet test CCIScovery.sln --no-build --configuration Release --verbosity normal` (all 311 tests pass under NUnit Adapter)
 - `node scripts/verify-docs.mjs`
