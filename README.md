@@ -203,7 +203,7 @@ Read [`docs/architecture.md`](docs/architecture.md) and [`docs/decisions/README.
 | Hosting and CI/CD | Azure App Service and GitHub Actions | Provides managed HTTPS cloud hosting, SHA-pinned verification workflows, automated `prod` deployments, and post-deploy smoke checks |
 | Logging and diagnostics | Serilog (`Serilog.AspNetCore`) and EF Core Health Checks | Writes structured console logs (Azure Monitor in cloud, 14-day rolling `logs/` locally) and exposes SQL readiness checks at `GET /health` |
 | Linting and formatting | Roslyn Analyzers (`latest-recommended`, `/warnaserror`), CSharpier `1.4.1`, and `verify-docs.mjs` | Enforces zero-warning static analysis, `.editorconfig` rules, consistent C# formatting, locked Central Package Management, and Markdown integrity |
-| Testing | NUnit 4, `NUnit3TestAdapter`, `WebApplicationFactory`, EF Core SQLite, and Coverlet | Runs 311 automated tests (62 Arrange-Act-Assert unit tests and 249 real-HTTP in-process integration tests) alongside NuGet vulnerability checks in CI |
+| Testing | NUnit 4, `NUnit3TestAdapter`, `WebApplicationFactory`, EF Core SQLite, and Coverlet | Runs 312 automated tests (62 Arrange-Act-Assert unit tests and 250 real-HTTP in-process integration tests) alongside NuGet vulnerability checks in CI |
 
 <br>
 

@@ -9,6 +9,7 @@ TestResults/
 # IDE
 .vs/
 .vscode/
+.idea/
 *.user
 *.suo
 *.rsuser

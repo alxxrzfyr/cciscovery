@@ -83,6 +83,31 @@ public sealed class CloudReadinessTests
     }
 
     [Test]
+    public async Task Azure_assigned_website_hostname_is_allowed_without_explicit_AllowedHosts_override()
+    {
+        using var factory = CCIScoveryWebApplicationFactory.CreateWithConfiguration(
+            new Dictionary<string, string?> { ["WEBSITE_HOSTNAME"] = "cciscovery-smoke.azurewebsites.net" }
+        );
+        using var client = factory.CreateNoRedirectClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/health");
+        request.Headers.Host = "cciscovery-smoke.azurewebsites.net";
+        request.Headers.Add("X-Forwarded-Proto", "https");
+        request.Headers.Add("X-Forwarded-For", "203.0.113.10");
+
+        using var response = await client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        using var rejectedRequest = new HttpRequestMessage(HttpMethod.Get, "/health");
+        rejectedRequest.Headers.Host = "untrusted.example.com";
+        rejectedRequest.Headers.Add("X-Forwarded-Proto", "https");
+        rejectedRequest.Headers.Add("X-Forwarded-For", "203.0.113.10");
+
+        using var rejectedResponse = await client.SendAsync(rejectedRequest);
+        Assert.That(rejectedResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
     public async Task Forwarded_https_header_returns_ok_without_redirect_loop()
     {
         using var factory = CCIScoveryWebApplicationFactory.CreateUnseeded();
