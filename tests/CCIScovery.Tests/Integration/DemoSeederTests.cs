@@ -250,7 +250,9 @@ public sealed partial class DemoSeederTests : IDisposable
                 .SingleAsync();
         }
 
+        var seedStartedUtc = DateTime.UtcNow;
         await DemoDataSeeder.SeedAsync(factory.Services);
+        var seedFinishedUtc = DateTime.UtcNow;
 
         using (var scope = factory.Services.CreateScope())
         {
@@ -265,13 +267,41 @@ public sealed partial class DemoSeederTests : IDisposable
                 Is.EqualTo(originalToken)
             );
             var evt = await db.Events.AsNoTracking().SingleAsync(e => e.EventId == todayEventId);
-            var now = DateTime.UtcNow;
-            Assert.That(AttendanceWindow.IsOpen(evt.StartDateUtc, evt.EndDateUtc, now), Is.True);
+            var startUtc = DateTime.SpecifyKind(evt.StartDateUtc, DateTimeKind.Utc);
+            var endUtc = DateTime.SpecifyKind(evt.EndDateUtc, DateTimeKind.Utc);
             Assert.That(evt.RegistrationDeadlineUtc, Is.EqualTo(evt.EndDateUtc));
+            Assert.That(endUtc - startUtc, Is.EqualTo(TimeSpan.FromHours(3)));
+
+            // The showcase slot is today 17:00-20:00 PHT, or (after 19:30 PHT) a fallback starting 15 minutes after seeding.
+            var seedStartedLocal = PhilippineTime.ToLocal(seedStartedUtc);
+            var seedFinishedLocal = PhilippineTime.ToLocal(seedFinishedUtc);
+            var startLocal = PhilippineTime.ToLocal(startUtc);
+            var endLocal = PhilippineTime.ToLocal(endUtc);
+            var isAfternoonSlot =
+                startLocal.TimeOfDay == TimeSpan.FromHours(17)
+                && endLocal.TimeOfDay == TimeSpan.FromHours(20)
+                && startLocal.Date == endLocal.Date
+                && (startLocal.Date == seedStartedLocal.Date || startLocal.Date == seedFinishedLocal.Date);
+            var isFallbackSlot =
+                startUtc >= seedStartedUtc.AddMinutes(15).AddSeconds(-1)
+                && startUtc <= seedFinishedUtc.AddMinutes(15).AddSeconds(1);
             Assert.That(
-                PhilippineTime.ToLocal(DateTime.SpecifyKind(evt.StartDateUtc, DateTimeKind.Utc)).Date,
-                Is.EqualTo(PhilippineTime.ToLocal(now).Date)
+                isAfternoonSlot || isFallbackSlot,
+                Is.True,
+                $"Reseeded today event should use the 17:00 PHT slot or the late fallback slot, got {startLocal:O}."
             );
+
+            // The attendance window invariants never depend on the wall-clock time the test happens to run at.
+            Assert.That(AttendanceWindow.IsOpen(startUtc, endUtc, startUtc), Is.True);
+            Assert.That(AttendanceWindow.IsOpen(startUtc, endUtc, startUtc.AddHours(-2)), Is.True);
+            Assert.That(AttendanceWindow.IsOpen(startUtc, endUtc, startUtc.AddHours(-2).AddSeconds(-1)), Is.False);
+            Assert.That(AttendanceWindow.IsOpen(startUtc, endUtc, endUtc), Is.True);
+            Assert.That(AttendanceWindow.IsOpen(startUtc, endUtc, endUtc.AddMinutes(5).AddTicks(-1)), Is.True);
+            Assert.That(AttendanceWindow.IsOpen(startUtc, endUtc, endUtc.AddMinutes(5)), Is.False);
+            if (isFallbackSlot)
+            {
+                Assert.That(AttendanceWindow.IsOpen(startUtc, endUtc, seedFinishedUtc), Is.True);
+            }
 
             var decoy = await db.Events.AsNoTracking().SingleAsync(e => e.EventId == decoyEventId);
             Assert.That(decoy.StartDateUtc, Is.EqualTo(decoyStartUtc));

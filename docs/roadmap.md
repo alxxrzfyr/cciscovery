@@ -10,7 +10,7 @@
 | **Default / Base Branch** | `dev` (all `feat/be-*` and `feat/fe-*` branches are archived — never reuse them) |
 | **Active Focus** | Documentation (Xander Rodriguez, Documentation Lead) and QA records inside `docs/qa-test-plan.md` (Charlotte Almieda) |
 | **Completed Engineering** | `DB-C0`, `BE-L1..L5`, `BE-C1..C5`, `FE-A1..A6` (live on `dev`) |
-| **Automated Test Suite** | **NUnit 4** (`311` tests: `62` Unit + `249` Integration) |
+| **Automated Test Suite** | **NUnit 4** (`312` tests: `62` Unit + `250` Integration) |
 | **New Branch Prefixes** | `polish/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, `qa/<short-name>` |
 
 This roadmap records the completed implementation slices and tracks the remaining QA, documentation, and final release work aligned with [`../AGENTS.md`](../AGENTS.md), [`feature-contracts.md`](feature-contracts.md), [`mvc-development-guide.md`](mvc-development-guide.md), [`frontend-ui-guide.md`](frontend-ui-guide.md), [ADR 0004](decisions/0004-standard-mvc-folder-structure.md), [ADR 0005](decisions/0005-azure-blob-storage-for-uploads.md), and [ADR 0006](decisions/0006-nunit-test-framework.md).

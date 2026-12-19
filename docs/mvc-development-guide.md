@@ -1,6 +1,6 @@
 # MVC Development Guide
 
-> **At a Glance:** CCIScovery uses standard **ASP.NET Core MVC (`.NET 10 LTS / C# 14`)** under `src/CCIScovery.Web/` with `AppDbContext` used directly in `sealed` controllers (no repositories, services, or MediatR). All core feature slices are **live on `dev`**. New backend/frontend changes use `polish/*` or `fix/*` branches off `dev`, preserve existing contracts in [`feature-contracts.md`](feature-contracts.md), and are verified by **311 NUnit 4 tests** (`62` Unit + `249` Integration).
+> **At a Glance:** CCIScovery uses standard **ASP.NET Core MVC (`.NET 10 LTS / C# 14`)** under `src/CCIScovery.Web/` with `AppDbContext` used directly in `sealed` controllers (no repositories, services, or MediatR). All core feature slices are **live on `dev`**. New backend/frontend changes use `polish/*` or `fix/*` branches off `dev`, preserve existing contracts in [`feature-contracts.md`](feature-contracts.md), and are verified by **312 NUnit 4 tests** (`62` Unit + `250` Integration).
 
 | Folder (`src/CCIScovery.Web/`) | Owns | Key Rule |
 | --- | --- | --- |
