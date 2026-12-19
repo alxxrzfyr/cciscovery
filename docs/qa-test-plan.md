@@ -4,7 +4,7 @@
 >
 > | Area | Coverage & Status | Owner / Reference |
 > | --- | --- | --- |
-> | **Automated NUnit 4 Suite** | **311 tests total** (`62` Unit across 7 files + `249` Integration across 18 files) | [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md) |
+> | **Automated NUnit 4 Suite** | **312 tests total** (`62` Unit across 7 files + `250` Integration across 18 files) | [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md) |
 > | **Manual QA Verification (Inside Docs)** | Live Azure deployment walkthrough across Guest, Student, Organization, and Administrator flows (17 Dec 2026) | Charlotte Almieda (QA) / Xander Rodriguez (Docs Lead) |
 > | **Student Usability Testing** | 5+ CCIS student participants completing the end-to-end journey | Charlotte Almieda (QA) / Xander Rodriguez (Docs Lead) |
 >
@@ -72,9 +72,9 @@ Record completion time, friction points, and any failed steps inside this docume
 
 ## Automated suite breakdown & verification commands
 
-The NUnit 4 suite in [`tests/CCIScovery.Tests/`](../tests/CCIScovery.Tests/README.md) contains **311 tests**:
+The NUnit 4 suite in [`tests/CCIScovery.Tests/`](../tests/CCIScovery.Tests/README.md) contains **312 tests**:
 - **Unit (`62` tests across 7 files):** `AttendanceWindowTests`, `BlobUploadStoreTests`, `EventCapacityCalculatorTests`, `LiveUpdateTrackerTests`, `ModelAndHelperTests`, `PhilippineTimeTests`, `ScheduleConflictDetectorTests`.
-- **Integration (`249` tests across 18 files):** `AdminTests`, `AttendanceTests`, `AuthAndRbacTests`, `BookmarksTests`, `CloudReadinessTests`, `DatabaseConstraintsTests`, `DemoSeederTests`, `EventDiscoveryTests`, `EventLifecycleIntegrationTests`, `HealthEndpointTests`, `InfoPagesTests`, `LiveUpdatesTests`, `OrganizationRegistrationAndFeedTests`, `OrganizationsTests`, `PosterUploadTests`, `ProfileTests`, `RegistrationsTests`, `SecurityAndRemediationTests`.
+- **Integration (`250` tests across 18 files):** `AdminTests`, `AttendanceTests`, `AuthAndRbacTests`, `BookmarksTests`, `CloudReadinessTests`, `DatabaseConstraintsTests`, `DemoSeederTests`, `EventDiscoveryTests`, `EventLifecycleIntegrationTests`, `HealthEndpointTests`, `InfoPagesTests`, `LiveUpdatesTests`, `OrganizationRegistrationAndFeedTests`, `OrganizationsTests`, `PosterUploadTests`, `ProfileTests`, `RegistrationsTests`, `SecurityAndRemediationTests`.
 
 > **Scanner QA complete:** NUnit verifies the rendered scanner markup, check-in state transitions, manual close/reopen, token handling, and role isolation, and manual QA confirmed the webcam scanner, 6-character code fallback, and scanner layout on desktop and mobile browsers.
 

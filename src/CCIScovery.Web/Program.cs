@@ -11,6 +11,7 @@ using CCIScovery.Web.Models.Enums;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.HttpsPolicy;
@@ -24,6 +25,50 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
+// Azure App Service exposes the assigned hostname as WEBSITE_HOSTNAME. Allow that host automatically so a deployed
+// app still serves requests when AllowedHosts was not overridden in the App Service environment variables.
+builder
+    .Services.AddOptions<HostFilteringOptions>()
+    .PostConfigure<IConfiguration>(
+        (options, config) =>
+        {
+            var assignedHost = config["WEBSITE_HOSTNAME"]?.Trim();
+            if (string.IsNullOrWhiteSpace(assignedHost))
+            {
+                return;
+            }
+
+            var hosts = new List<string>(options.AllowedHosts);
+            foreach (
+                var configuredHost in (config["AllowedHosts"] ?? string.Empty).Split(
+                    ';',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
+            )
+            {
+                if (!hosts.Contains(configuredHost, StringComparer.OrdinalIgnoreCase))
+                {
+                    hosts.Add(configuredHost);
+                }
+            }
+
+            if (hosts.Count == 0)
+            {
+                hosts.Add("*");
+            }
+            else if (
+                !hosts.Contains("*", StringComparer.Ordinal)
+                && !hosts.Contains(assignedHost, StringComparer.OrdinalIgnoreCase)
+            )
+            {
+                hosts.Add(assignedHost);
+            }
+
+            options.AllowedHosts = hosts;
+        }
+    );
+
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
     kestrel.AddServerHeader = false;

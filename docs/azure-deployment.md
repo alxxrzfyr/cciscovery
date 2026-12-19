@@ -125,7 +125,7 @@ Under **Azure for Students**, Blob Storage includes a **12-month Free Tier**: **
 | `Logging__DisableFileSink` | `true` | Avoids writing to a read-only `logs/` directory when deployed via Run-From-Package; `WEBSITE_INSTANCE_ID` also auto-disables the file sink so logs stream to Azure Log Stream |
 | `Uploads__BlobConnectionString` | `<storage-connection-string>` | Connects `PosterStorage` and `ProfileImages` to your private Azure Blob Storage container (`Standard` / `LRS` / `Hot` free tier) so uploads persist across redeploys |
 | `Uploads__BlobContainer` | `uploads` | Private Azure Blob container holding `posters/` and `profiles/` blobs (defaults to `uploads`) |
-| `AllowedHosts` | `<your-app-name>.azurewebsites.net` | Required in production because `appsettings.json` defaults to localhost-only hosts |
+| `AllowedHosts` | `<your-app-name>.azurewebsites.net` | Optional on Azure App Service: the app automatically allows the platform-assigned `WEBSITE_HOSTNAME`. Set this explicitly when using a custom domain or when you want the full allow-list visible in App Service settings |
 
 > [!IMPORTANT]
 > Keep `Database__SeedDemoData` unset (or `false`). `DatabaseInitializer` refuses demo password seeding outside `Development` and `Testing`.
@@ -141,7 +141,7 @@ Under **Azure for Students**, Blob Storage includes a **12-month Free Tier**: **
 
 ### Option A: GitHub Actions (`deploy-azure.yml`, OIDC-first with Publish Profile fallback)
 
-The repository includes [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml), configured for pushes to `prod` and manual **Run workflow** dispatch with the `production` environment. Before deploying, it runs static verification (`dotnet csharpier check`, Release build `/warnaserror`, NuGet vulnerability scan, `verify-docs.mjs`) and all 311 NUnit tests (`dotnet test`), then runs post-deploy dynamic smoke checks (`/health`, `/`, `/Events`, `/Admin` auth redirect, security headers, and HTTPS redirection):
+The repository includes [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml), configured for pushes to `prod` and manual **Run workflow** dispatch with the `production` environment. Before deploying, it runs static verification (`dotnet csharpier check`, Release build `/warnaserror`, NuGet vulnerability scan, `verify-docs.mjs`) and all 312 NUnit tests (`dotnet test`), then runs post-deploy dynamic smoke checks (`/health`, `/`, `/Events`, `/Admin` auth redirect, security headers, and HTTPS redirection):
 
 1. **Required variable:** In GitHub → **Repository Settings → Secrets and variables → Actions → Variables**, add `AZURE_WEBAPP_NAME` = your App Service name (for example `cciscovery`). Optionally add `AZURE_WEBAPP_URL` if your App Service uses a regional or custom hostname.
 2. **Preferred auth (OIDC federated credentials):** Create a Microsoft Entra App Registration / Managed Identity with a federated credential for your GitHub repository (`environment:production`), grant it **Website Contributor** on the App Service, and add `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` under **Actions → Secrets**.
