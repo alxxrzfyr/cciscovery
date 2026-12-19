@@ -9,7 +9,7 @@
 > | **Section III** | OOP & SOLID Principles | `Helpers/`, `Data/AppDbContext.cs`, `Data/DatabaseInitializer.cs`, `Controllers/` |
 > | **Section IV** | Database Design & EF Core Code-First Migrations | [`database-schema.md`](database-schema.md), `Data/AppDbContext.cs`, `Data/Migrations/` (3 migrations) |
 > | **Section V** | Version Control (Git), PR Governance & CI/CD | [`git-and-pr-guide.md`](git-and-pr-guide.md), [`CONTRIBUTING.md`](../CONTRIBUTING.md), `.github/workflows/ci.yml`, `deploy-azure.yml` |
-> | **Section VI** | Quality Assurance & Automated Testing | [`qa-test-plan.md`](qa-test-plan.md), [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md) (**311** NUnit 4 tests: **62** Unit + **249** Integration), [ADR 0006](decisions/0006-nunit-test-framework.md) |
+> | **Section VI** | Quality Assurance & Automated Testing | [`qa-test-plan.md`](qa-test-plan.md), [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md) (**312** NUnit 4 tests: **62** Unit + **250** Integration), [ADR 0006](decisions/0006-nunit-test-framework.md) |
 > | **Section VII** | Security Hardening, Cloud Deployment & Operations | [`runbook.md`](runbook.md), [`azure-deployment.md`](azure-deployment.md), `Program.cs`, `Helpers/BlobUploadStore.cs`, `SecurityHeadersMiddleware.cs` |
 
 ---
@@ -23,7 +23,7 @@ COMP 019 (*Applications Development and Emerging Technologies*) requires the fin
 | **Planning & Requirements** | Nov 22 – 25 | Scope, role roster, feature contracts, issue templates | [`docs/team-workflow.md`](team-workflow.md), [`docs/architecture.md`](architecture.md), [`docs/feature-contracts.md`](feature-contracts.md), [`docs/roadmap.md`](roadmap.md), [`.github/ISSUE_TEMPLATE/feature_request.yml`](../.github/ISSUE_TEMPLATE/feature_request.yml) |
 | **Design** | Nov 22 – 25 | 5-table ERD, ADRs (`0001`–`0006`), MVC conventions | [`docs/database-schema.md`](database-schema.md), [`docs/decisions/README.md`](decisions/README.md), [`docs/mvc-development-guide.md`](mvc-development-guide.md), [`docs/frontend-ui-guide.md`](frontend-ui-guide.md) |
 | **Implementation** | Nov 26 – Dec 8 | 2-stage parallel feature-sliced build (Track A: Levy Delos Reyes; Track B: Charles Galano; Frontend & Coordinator: Alex Berin) | [`docs/roadmap.md`](roadmap.md), `src/CCIScovery.Web/Models/`, `Data/`, `Helpers/`, `Controllers/`, `Views/`, `wwwroot/` |
-| **Testing & QA** | Nov 22 – Dec 12 | 311 automated NUnit 4 tests + manual Criteria for Finals & usability (`QA-CH1`, `QA-CH2` by Charlotte Almieda) | [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md), [`docs/qa-test-plan.md`](qa-test-plan.md), [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) |
+| **Testing & QA** | Nov 22 – Dec 12 | 312 automated NUnit 4 tests + manual Criteria for Finals & usability (`QA-CH1`, `QA-CH2` by Charlotte Almieda) | [`tests/CCIScovery.Tests/README.md`](../tests/CCIScovery.Tests/README.md), [`docs/qa-test-plan.md`](qa-test-plan.md), [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) |
 | **Documentation, Deployment & Handover** | Dec 1 – Dec 15 | COMP 019 final report & PDF (`DOC-X1`, `DOC-X2` by Xander Rodriguez), Azure cutover, LocalDB offline fallback | [`docs/runbook.md`](runbook.md), [`docs/azure-deployment.md`](azure-deployment.md), [`README.md`](../README.md), [`CHANGELOG.md`](../CHANGELOG.md), [`logs/README.md`](../logs/README.md) |
 
 ---
@@ -71,14 +71,14 @@ CCIScovery follows standard ASP.NET Core MVC folder conventions ([ADR 0004](deci
 
 - **Branching Strategy:** `prod` (protected release branch), `dev` (default integration branch), historical feature branches (`feat/be-*`, `feat/fe-*` — now frozen/archived), and active post-implementation branches from `dev` (`polish/<short-name>`, `fix/<short-name>`, `docs/<short-name>`, `qa/<short-name>`). Documented in [`docs/git-and-pr-guide.md`](git-and-pr-guide.md), [`docs/team-workflow.md`](team-workflow.md), and [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 - **PR & Issue Governance:** Standardized pull request template ([`.github/PULL_REQUEST_TEMPLATE.md`](../.github/PULL_REQUEST_TEMPLATE.md)), code ownership ([`.github/CODEOWNERS`](../.github/CODEOWNERS)), and issue templates ([`.github/ISSUE_TEMPLATE/`](../.github/ISSUE_TEMPLATE/config.yml)).
-- **Automated CI/CD:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) enforces CSharpier formatting, Release build `/warnaserror`, NuGet vulnerability scan, `verify-docs.mjs`, and all 311 NUnit 4 tests; [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml) deploys to Azure App Service (OIDC-first with Publish Profile fallback) and runs post-deploy HTTP/security smoke checks.
+- **Automated CI/CD:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) enforces CSharpier formatting, Release build `/warnaserror`, NuGet vulnerability scan, `verify-docs.mjs`, and all 312 NUnit 4 tests; [`.github/workflows/deploy-azure.yml`](../.github/workflows/deploy-azure.yml) deploys to Azure App Service (OIDC-first with Publish Profile fallback) and runs post-deploy HTTP/security smoke checks.
 
 ---
 
 ## Section VI: Quality Assurance & Automated Testing
 
 - **Test Suite ([ADR 0006](decisions/0006-nunit-test-framework.md)):** NUnit 4 (`NUnit`, `NUnit3TestAdapter`, `NUnit.Analyzers`) following the Arrange-Act-Assert (AAA) pattern, runnable via Visual Studio Test Explorer or `dotnet test`.
-- **NUnit 4 Patterns Used Across the 311 Tests:**
+- **NUnit 4 Patterns Used Across the 312 Tests:**
   - `[assembly: Parallelizable(ParallelScope.Fixtures)]` in [`tests/CCIScovery.Tests/TestAssembly.cs`](../tests/CCIScovery.Tests/TestAssembly.cs) for parallel fixture execution.
   - `[TestFixture]`, `[Test]`, `[TestCase]`, `[TestCaseSource]` (e.g., `ModelAndHelperTests.cs`, `PosterUploadTests.cs`), and `[OneTimeSetUp]` / `[OneTimeTearDown]` + `IDisposable` for shared `WebApplicationFactory` hosts.
 - **Unit Tests (`tests/CCIScovery.Tests/Unit/`, `50` tests across `6` files):**
